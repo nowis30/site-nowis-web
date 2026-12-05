@@ -46,6 +46,8 @@ const parchesiContentSecurityPolicy = [
 const parchesiPermissionsPolicy = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=(), fullscreen=(self)';
 
 const nextConfig = {
+  // Keep local previews and validation builds separate when running together.
+  distDir: process.env.NOWIS_NEXT_DIST_DIR || '.next',
   // Output config for Vercel
   output: 'standalone',
   turbopack: { root: __dirname },
@@ -206,7 +208,7 @@ const nextConfig = {
           "style-src 'self' 'unsafe-inline'",
           "img-src 'self' data: blob: https:",
           "font-src 'self' data:",
-          "frame-src 'self' https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https://nowis-crm-files.s3.us-east-1.amazonaws.com https://calendar.google.com https://calendly.com https://village-ia.vercel.app",
+          "frame-src 'self' https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https://open.spotify.com https://w.soundcloud.com https://nowis-crm-files.s3.us-east-1.amazonaws.com https://calendar.google.com https://calendly.com https://village-ia.vercel.app",
           "frame-ancestors 'self'",
           "connect-src 'self' https://nowis-crm-files.s3.us-east-1.amazonaws.com https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net",
           "media-src 'self' blob: https: https://nowis-crm-files.s3.us-east-1.amazonaws.com",
@@ -233,6 +235,9 @@ const nextConfig = {
         '/crm/:path*', '/client/:path*',
         '/api/crm/:path*', '/api/client/:path*', '/api/client-portal/:path*',
         '/api/client-auth/:path*', '/api/auth/:path*', '/api/public/:path*',
+        '/api/ai-music/:path*', '/communaute-ia/compte', '/communaute-ia/profil',
+        '/communaute-ia/messages', '/communaute-ia/moderation',
+        '/communaute-ia/mes-creations',
       ].map((source) => ({
         source,
         headers: [

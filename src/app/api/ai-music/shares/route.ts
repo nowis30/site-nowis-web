@@ -1,8 +1,11 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { consumeContactRateLimit } from '@/lib/contact-rate-limit';
 import { getRadioUser, radioError, RadioHttpError, radioIpHash, radioJson, readRadioJson } from '@/lib/radio-api';
+import { approvedShare, assertCommunityOrigin } from '@/lib/ai-community-api';
+import { communityModerationReason, ratingSummary } from '@/lib/ai-community-policy';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,11 +34,41 @@ const shareSchema = z.object({
   website: z.string().max(0).optional(),
 }).strict();
 
-async function listPublicShares(userId?: string) {
-  const shares = await prisma.aiMusicShare.findMany({
-    where: { isPublished: true, rightsConfirmed: true },
+const searchSchema = z.object({ q: z.string().trim().max(80).default(''), tool: z.string().trim().max(80).default(''),
+  sort: z.enum(['recent', 'rating']).default('recent'), page: z.coerce.number().int().min(1).max(10000).default(1) });
+
+async function listPublicShares(userId: string | undefined, search: z.infer<typeof searchSchema>) {
+  const queryTerm = search.q.replace(/[\\%_]/g, '\\$&');
+  const where: Prisma.AiMusicShareWhereInput = { AND: [approvedShare,
+    ...(search.tool ? [{ aiTool: search.tool }] : []),
+    ...(search.q ? [{ OR: [
+      { title: { contains: queryTerm, mode: 'insensitive' as const } },
+      { artistName: { contains: queryTerm, mode: 'insensitive' as const } },
+      { genre: { contains: queryTerm, mode: 'insensitive' as const } },
+      { artistProfile: { displayName: { contains: queryTerm, mode: 'insensitive' as const } } },
+    ] }] : []),
+  ] };
+  // Aggregate ordering must happen across the full matching catalogue before
+  // pagination. All user values remain SQL parameters, including search text.
+  const term = `%${queryTerm}%`;
+  const ratingIds = search.sort === 'rating' ? await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+    SELECT s.id FROM ai_music_shares s
+    LEFT JOIN ai_artist_profiles p ON p.id = s."artistProfileId"
+    LEFT JOIN users u ON u.id = p."userId"
+    LEFT JOIN ai_music_ratings r ON r."shareId" = s.id
+    WHERE s."isPublished" = true AND s."rightsConfirmed" = true AND s."moderationStatus" = 'APPROVED'
+      AND s."withdrawnAt" IS NULL
+      AND (s."artistProfileId" IS NULL OR (p."moderationStatus" = 'APPROVED' AND u."isActive" = true))
+      ${search.tool ? Prisma.sql`AND s."aiTool" = ${search.tool}` : Prisma.empty}
+      ${search.q ? Prisma.sql`AND (s.title ILIKE ${term} OR s."artistName" ILIKE ${term} OR s.genre ILIKE ${term} OR p."displayName" ILIKE ${term})` : Prisma.empty}
+    GROUP BY s.id ORDER BY COALESCE(AVG(r.rating), 0) DESC, COUNT(r.rating) DESC, s."createdAt" DESC, s.id DESC
+    LIMIT 61 OFFSET ${(search.page - 1) * 60}
+  `) : null;
+  const rows = await prisma.aiMusicShare.findMany({
+    where: ratingIds ? { AND: [where, { id: { in: ratingIds.map((row) => row.id) } }] } : where,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: 60,
+    take: 61,
+    ...(!ratingIds ? { skip: (search.page - 1) * 60 } : {}),
     select: {
       id: true,
       artistName: true,
@@ -53,14 +86,22 @@ async function listPublicShares(userId?: string) {
           avatarUrl: true,
         },
       },
-      _count: { select: { likes: true, comments: true } },
+      _count: { select: { likes: true, comments: { where: { moderationStatus: 'APPROVED' } } } },
       comments: {
+        where: { moderationStatus: 'APPROVED' },
         orderBy: { createdAt: 'desc' },
         take: 3,
         select: { id: true, displayName: true, message: true, createdAt: true },
       },
     },
   });
+
+  if (ratingIds) {
+    const order = new Map(ratingIds.map((row, index) => [row.id, index]));
+    rows.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+  }
+
+  const shares = rows.slice(0, 60);
 
   const likedIds = userId && shares.length
     ? new Set((await prisma.aiMusicLike.findMany({
@@ -69,7 +110,17 @@ async function listPublicShares(userId?: string) {
       })).map((like) => like.shareId))
     : new Set<string>();
 
-  return shares.map((share) => ({
+  const ids = shares.map((share) => share.id);
+  const [ratings, ownRatings] = ids.length ? await Promise.all([
+    prisma.aiMusicRating.groupBy({ by: ['shareId'], where: { shareId: { in: ids } }, _avg: { rating: true }, _count: { rating: true } }),
+    userId ? prisma.aiMusicRating.findMany({ where: { userId, shareId: { in: ids } }, select: { shareId: true, rating: true } }) : [],
+  ]) : [[], []];
+  const ratingByShare = new Map(ratings.map((rating) => [rating.shareId, rating]));
+  const ownByShare = new Map(ownRatings.map((rating) => [rating.shareId, rating.rating]));
+
+  const tools = await prisma.aiMusicShare.findMany({ where: approvedShare, distinct: ['aiTool'], select: { aiTool: true }, orderBy: { aiTool: 'asc' }, take: 100 });
+  return { hasMore: rows.length > 60, nextPage: rows.length > 60 ? search.page + 1 : null, page: search.page,
+    tools: tools.map((tool) => tool.aiTool), shares: shares.map((share) => ({
     id: share.id,
     artistName: share.artistName,
     title: share.title,
@@ -84,13 +135,15 @@ async function listPublicShares(userId?: string) {
     commentsCount: share._count.comments,
     likedByMe: likedIds.has(share.id),
     comments: share.comments,
-  }));
+    ...ratingSummary(ratingByShare.get(share.id)?._avg.rating ?? null, ratingByShare.get(share.id)?._count.rating ?? 0, ownByShare.get(share.id) ?? null),
+  })) };
 }
 
 export async function GET(request: NextRequest) {
   try {
     const user = await getRadioUser(request);
-    return radioJson({ shares: await listPublicShares(user?.id) });
+    const search = searchSchema.parse(Object.fromEntries(request.nextUrl.searchParams));
+    return radioJson(await listPublicShares(user?.id, search));
   } catch (error) {
     return radioError(error);
   }
@@ -98,11 +151,14 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    assertCommunityOrigin(request);
     const payload = shareSchema.parse(await readRadioJson(request));
     const user = await getRadioUser(request);
+    if (!user) return radioJson({ message: 'Connectez-vous pour publier une création.' }, 401);
     const profile = user
       ? await prisma.aiArtistProfile.findUnique({ where: { userId: user.id }, select: { id: true, displayName: true, slug: true, avatarUrl: true } })
       : null;
+    if (!profile) return radioJson({ message: 'Créez votre profil artiste avant de publier.' }, 409);
 
     const rateLimit = await consumeContactRateLimit({
       scope: 'ai-music:share',
@@ -130,7 +186,9 @@ export async function POST(request: NextRequest) {
         coverUrl: payload.coverUrl || null,
         description: payload.description || null,
         rightsConfirmed: true,
-        isPublished: true,
+        isPublished: false,
+        moderationStatus: 'PENDING',
+        moderationReason: communityModerationReason(`${payload.title} ${payload.aiTool} ${payload.genre || ''} ${payload.description || ''}`),
         ipHash: radioIpHash(request),
       },
       select: {
@@ -147,6 +205,8 @@ export async function POST(request: NextRequest) {
     });
 
     return radioJson({
+      pending: true,
+      message: 'Votre création a été reçue. Elle apparaîtra après modération.',
       share: {
         ...share,
         artistProfile: profile ? { slug: profile.slug, displayName: profile.displayName, avatarUrl: profile.avatarUrl } : null,
@@ -154,6 +214,10 @@ export async function POST(request: NextRequest) {
         commentsCount: 0,
         likedByMe: false,
         comments: [],
+        averageRating: null,
+        ratingsCount: 0,
+        myRating: null,
+        moderationStatus: 'PENDING',
       },
     }, 201);
   } catch (error) {

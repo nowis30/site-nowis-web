@@ -17,7 +17,7 @@ export const legalConfig = {
   companyRegion: 'Québec, Canada',
   currency: 'dollars canadiens',
   legalLastUpdated: '20 mars 2026',
-  privacyLastUpdated: '24 octobre 2026',
+  privacyLastUpdated: '5 décembre 2026',
 };
 
 export const privacyCollectionNotice = {
@@ -37,6 +37,12 @@ export const legalLinks = {
 };
 
 export const essentialCookies = [
+  {
+    name: 'nowis_community_session',
+    purpose: 'Maintenir votre connexion à la communauté musicale et protéger les échanges entre membres.',
+    duration: '14 jours maximum, révocable à la déconnexion',
+    required: true,
+  },
   {
     name: 'nowis_session',
     purpose: 'Maintenir la session utilisateur dans les sections nécessitant une authentification.',

@@ -8,6 +8,9 @@ test('private account and document route families forbid response storage and re
     '/facture/:path*', '/soumission/:path*', '/facturation/:path*',
     '/crm/:path*', '/client/:path*', '/api/crm/:path*', '/api/client/:path*',
     '/api/client-portal/:path*', '/api/client-auth/:path*', '/api/auth/:path*', '/api/public/:path*',
+    '/api/ai-music/:path*', '/communaute-ia/compte', '/communaute-ia/profil',
+    '/communaute-ia/messages', '/communaute-ia/moderation',
+    '/communaute-ia/mes-creations',
   ]) {
     const headers = rules.filter(rule => rule.source === source).flatMap(rule => rule.headers);
     assert.equal(headers.find(header => header.key === 'Cache-Control')?.value, 'private, no-store', source);

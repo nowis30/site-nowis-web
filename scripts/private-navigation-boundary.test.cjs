@@ -4,6 +4,11 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 
+const privatePathExports = {};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/private-page-path.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText, { exports: privatePathExports });
+
 function boundary(initialPath) {
   let pathname = initialPath, state, initialized = false, effects = [], click;
   const navigations = [], replacements = [], children = 'sensitive-private-content';
@@ -20,7 +25,7 @@ function boundary(initialPath) {
       if (name === 'react') return { useState: initializer => { if (!initialized) { state = initializer(); initialized = true; } return [state]; }, useEffect: action => effects.push(action) };
       if (name === 'react/jsx-runtime') return require(name);
       if (name === 'next/navigation') return { usePathname: () => pathname };
-      if (name.endsWith('/private-page-path')) return { isPrivatePagePath: path => /^\/(crm|client|connexion|facture)(\/|$)/.test(path) };
+      if (name.endsWith('/private-page-path')) return privatePathExports;
       throw new Error('Unexpected dependency');
     },
   });
@@ -47,4 +52,46 @@ test('private CRM navigation reuses its strict document; returning to public gam
   assert.equal(ui.navigate('/crm/settings'), false);
   assert.equal(ui.render('/crm/settings'), ui.children);
   assert.equal(ui.navigate('/jeux'), true);
+});
+
+test('community account and conversations use a fresh private document while public music keeps its players', () => {
+  for (const page of ['compte', 'profil', 'messages', 'moderation', 'mes-creations']) {
+    const ui = boundary('/communaute-ia/artiste/demo');
+    const destination = `/communaute-ia/${page}`;
+    assert.equal(ui.navigate(destination), true, destination);
+    assert.notEqual(ui.render(destination), ui.children, 'Sensitive content cannot render beneath previously loaded marketing scripts');
+  }
+  const publicUi = boundary('/communaute-ia');
+  for (const path of ['/communaute-ia/artiste/demo', '/communaute-ia/artistes', '/communaute-ia/salon', '/radio']) {
+    assert.equal(publicUi.navigate(path), false, path);
+  }
+  const privateUi = boundary('/communaute-ia/messages');
+  assert.equal(privateUi.navigate('/communaute-ia/profil'), false);
+  assert.equal(privateUi.navigate('/communaute-ia/artiste/demo'), true);
+});
+
+test('Google tags do not initialize on private community screens even with marketing consent', () => {
+  const code = ts.transpileModule(fs.readFileSync('src/components/analytics/ConsentGoogleTags.tsx', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  for (const page of ['compte', 'profil', 'messages', 'moderation', 'mes-creations']) {
+    const pathname = `/communaute-ia/${page}`;
+    const exports = {}, effects = [], loadedScripts = [];
+    const browser = { location: { origin: 'https://nowis.store', href: `https://nowis.store${pathname}#verification=secret` } };
+    vm.runInNewContext(code, { exports, window: browser,
+      document: { getElementById: () => null, createElement: () => ({}), head: { appendChild: (script) => loadedScripts.push(script) } },
+      require: name => {
+        if (name === 'react') return { useEffect: action => effects.push(action), useRef: value => ({ current: value }) };
+        if (name === 'next/navigation') return { usePathname: () => pathname };
+        if (name.endsWith('/useCookieConsent')) return { useCookieConsent: () => ({ analytics: true, advertising: true }) };
+        if (name.endsWith('/private-page-path')) return privatePathExports;
+        if (name.endsWith('/tracking/google')) return {};
+        throw new Error(`Unexpected dependency: ${name}`);
+      },
+    });
+    exports.ConsentGoogleTags({ measurementId: 'G-TEST123', adsId: 'AW-1234' });
+    effects.forEach(effect => effect());
+    assert.equal(browser.gtag, undefined, pathname);
+    assert.equal(loadedScripts.length, 0, pathname);
+  }
 });

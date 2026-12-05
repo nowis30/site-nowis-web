@@ -5,6 +5,8 @@ node_modules/
 
 ### Builds / Next.js / Vite
 .next/
+.next-community-build/
+.next-community-preview/
 out/
 dist/
 build/
@@ -45,3 +47,5 @@ manifest-checksum.txt
 *test.png
 store_icon.png
 .local-review/
+/tmp/community-validation/
+/tmp/community-backend/

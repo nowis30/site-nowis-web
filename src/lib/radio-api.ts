@@ -6,6 +6,7 @@ import { consumeContactRateLimit } from '@/lib/contact-rate-limit';
 import { publicInquiryOriginAllowed } from '@/lib/public-inquiry-security';
 import { CLIENT_PORTAL_COOKIE_NAME, verifyClientPortalSession } from '@/features/client-portal/auth/session';
 import tracks from '@/data/radio-tracks.json';
+import { COMMUNITY_COOKIE, getCommunityUser } from '@/lib/community-auth';
 
 const trackIds = new Set(tracks.map(track => track.id));
 export const radioTrackIdSchema = z.string().refine(id => trackIds.has(id), 'Cette chanson ne fait pas partie de la radio.');
@@ -60,6 +61,8 @@ export async function limitRadio(request: NextRequest, scope: 'radio:comment' | 
   if (!limit.allowed) throw new RadioHttpError(429, 'Trop de demandes. Réessayez dans quelques minutes.', limit.retryAfterSeconds);
 }
 export async function getRadioUser(request: NextRequest) {
+  const communityToken = request.cookies.get(COMMUNITY_COOKIE)?.value;
+  if (communityToken) return getCommunityUser(communityToken);
   const token = request.cookies.get(CLIENT_PORTAL_COOKIE_NAME)?.value;
   const session = token ? await verifyClientPortalSession(token) : null;
   if (!session || !z.string().uuid().safeParse(session.contactId).success) return null;
