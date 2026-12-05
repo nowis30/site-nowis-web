@@ -5,6 +5,7 @@ import { consumeContactRateLimit } from '@/lib/contact-rate-limit';
 import { getRadioUser, radioError, radioJson, readRadioJson } from '@/lib/radio-api';
 import { approvedShare, assertCommunityOrigin } from '@/lib/ai-community-api';
 import { communityModerationReason } from '@/lib/ai-community-policy';
+import { scheduleCommunityActivityNotifications } from '@/lib/community-activity-notifications';
 
 const schema = z.object({
   message: z.string().trim().min(2, 'Écrivez au moins quelques mots.').max(500),
@@ -45,6 +46,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
       },
       select: { id: true, displayName: true, message: true, createdAt: true },
     });
+    // No email event for pending text. Approval records it transactionally.
+    scheduleCommunityActivityNotifications();
     return radioJson({ pending: true, message: 'Merci ! Votre commentaire sera visible après modération.' }, 202);
   } catch (error) {
     return radioError(error);

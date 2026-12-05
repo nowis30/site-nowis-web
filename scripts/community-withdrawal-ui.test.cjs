@@ -35,6 +35,7 @@ function mount() {
       if (name === 'react/jsx-runtime') return require(name);
       if (name === 'next/link') return 'a';
       if (name === './CommunityNavigation') return { CommunityNavigation: 'nav' };
+      if (name === './CommunityOwnershipClaims') return { CommunityOwnershipClaims: 'ownership-claims' };
       throw new Error(`Unexpected import: ${name}`);
     },
   });

@@ -16,6 +16,7 @@ type Profile = {
   contactEmailPublic: boolean;
   allowMessages: boolean;
   contactByNowis: boolean;
+  emailActivityNotifications: boolean;
   moderationStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
   _count?: { shares: number };
 };
@@ -31,6 +32,7 @@ export function AiArtistProfileEditor() {
   const [contactEmailPublic, setContactEmailPublic] = useState(false);
   const [allowMessages, setAllowMessages] = useState(true);
   const [contactByNowis, setContactByNowis] = useState(false);
+  const [emailActivityNotifications, setEmailActivityNotifications] = useState(true);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
   const [message, setMessage] = useState('');
@@ -56,6 +58,7 @@ export function AiArtistProfileEditor() {
           setContactEmailPublic(data.profile.contactEmailPublic);
           setAllowMessages(data.profile.allowMessages);
           setContactByNowis(data.profile.contactByNowis);
+          setEmailActivityNotifications(data.profile.emailActivityNotifications);
         } else {
           setDisplayName(data.user?.fullName || '');
         }
@@ -105,12 +108,13 @@ export function AiArtistProfileEditor() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ displayName, bio: bio.trim() || null, avatarUrl, bannerUrl,
           contactEmail: contactEmail.trim() || null, contactEmailPublic: Boolean(contactEmail.trim()) && contactEmailPublic,
-          allowMessages, contactByNowis }),
+          allowMessages, contactByNowis, emailActivityNotifications }),
       });
       const data = await response.json() as { profile?: Profile; message?: string };
       if (!response.ok || !data.profile) throw new Error(data.message || 'Impossible d’enregistrer le profil.');
       setProfile(data.profile);
       setContactEmailPublic(data.profile.contactEmailPublic);
+      setEmailActivityNotifications(data.profile.emailActivityNotifications);
       setMessage(data.message || (data.profile.moderationStatus === 'PENDING'
         ? 'Profil enregistré. Votre présentation sera visible après validation par la modération.' : 'Profil enregistré.'));
     } catch (error) {
@@ -192,6 +196,15 @@ export function AiArtistProfileEditor() {
           <label className="mt-4 flex items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 h-4 w-4" checked={contactEmailPublic} disabled={!contactEmail.trim()} onChange={(event) => setContactEmailPublic(event.target.checked)} /><span>Afficher ce courriel sur ma page publique. Toute personne visitant la page pourra le consulter.</span></label>
           <label className="mt-4 flex items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 h-4 w-4" checked={allowMessages} onChange={(event) => setAllowMessages(event.target.checked)} /><span>Accepter les messages privés des membres, après modération.</span></label>
           <label className="mt-4 flex items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 h-4 w-4" checked={contactByNowis} onChange={(event) => setContactByNowis(event.target.checked)} /><span>J’accepte que l’équipe NOWIS me contacte au sujet de mes créations et de collaborations. Je peux retirer ce choix ici à tout moment.</span></label>
+        </fieldset>
+        <fieldset className="mt-7 rounded-2xl border border-[color:var(--site-border)] p-5">
+          <legend className="px-2 font-semibold text-[color:var(--site-heading)]">Alertes par courriel</legend>
+          <label className="flex items-start gap-3 text-sm leading-6">
+            <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={emailActivityNotifications}
+              disabled={busy} aria-describedby="activity-notifications-help" onChange={(event) => setEmailActivityNotifications(event.target.checked)} />
+            <span>Recevoir une alerte lorsqu’un commentaire sur une de mes musiques ou un message privé est approuvé, ou lorsqu’une nouvelle note est donnée à une de mes musiques ou à mon profil.</span>
+          </label>
+          <p id="activity-notifications-help" className="mt-3 text-sm leading-6 text-[color:var(--site-muted)]">Ces alertes sont envoyées au courriel privé utilisé pour vous connecter. Cette adresse n’est pas affichée sur votre page artiste. Pour arrêter les alertes, décochez cette option et enregistrez votre profil. Ce choix ne change pas la validation de votre présentation.</p>
         </fieldset>
         {message ? <p role={isError ? 'alert' : 'status'} className={`mt-4 text-sm ${isError ? 'text-red-700' : 'text-[color:var(--site-accent-strong)]'}`}>{message}</p> : null}
         <button className="cta-primary mt-5" disabled={busy || Boolean(uploading)}>{busy ? 'Enregistrement…' : 'Enregistrer mon profil'}</button>
