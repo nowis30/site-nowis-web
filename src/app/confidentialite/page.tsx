@@ -91,6 +91,16 @@ const privacySections = [
     ],
   },
   {
+    title: 'Communauté musicale IA',
+    content: [
+      'La communauté utilise votre courriel pour vous envoyer un lien de connexion personnel, valable 20 minutes et utilisable une seule fois. Ce courriel de connexion reste privé. Une session de communauté dure au maximum 14 jours. Les liens et sessions expirés sont supprimés lors des demandes de connexion suivantes.',
+      'Votre profil artiste, vos créations, vos commentaires et vos messages dans le salon sont publics après approbation. Votre courriel de contact n’est public que si vous activez cette option dans votre profil. L’autorisation de recevoir des prises de contact de NOWIS au sujet de la communauté est distincte et peut être retirée dans votre profil.',
+      'Les messages privés sont accessibles à leur auteur, à leur destinataire après approbation et aux responsables de la modération. Ils ne sont pas chiffrés de bout en bout. Les textes en attente ou refusés ne sont pas présentés au public. Évitez d’envoyer des renseignements sensibles dans les échanges.',
+      'Les lecteurs YouTube, Spotify, SoundCloud et les fichiers hébergés ailleurs se chargent lorsque vous choisissez de lancer le lecteur. Votre navigateur se connecte alors au service concerné, qui applique ses propres pratiques de confidentialité. Vous pouvez également ouvrir le lien sur la plateforme d’origine.',
+      `Pour demander l’accès, la correction ou le retrait d’un compte, d’un contenu ou d’un message de la communauté, communiquez avec ${legalConfig.privacyEmail}.`,
+    ],
+  },
+  {
     title: '9. Mise à jour de la politique',
     content: [
       'Cette politique peut être ajustée si les pratiques du site évoluent ou si des clarifications deviennent nécessaires. La version la plus récente reste publiée sur cette page.',

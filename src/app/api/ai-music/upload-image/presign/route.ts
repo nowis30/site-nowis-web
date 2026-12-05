@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { createPresignedUploadUrl } from '@/lib/file-storage';
 import { getRadioUser, radioError, radioJson, readRadioJson } from '@/lib/radio-api';
+import { assertCommunityOrigin, communityLimit } from '@/lib/ai-community-api';
 
 const MAX_IMAGE_SIZE = 8 * 1024 * 1024;
 const ALLOWED_IMAGES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -15,8 +16,10 @@ const schema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    assertCommunityOrigin(request);
     const user = await getRadioUser(request);
     if (!user) return radioJson({ message: 'Connectez-vous pour envoyer une image.' }, 401);
+    await communityLimit(user.id, 'image', 15);
 
     const payload = schema.parse(await readRadioJson(request));
     if (!ALLOWED_IMAGES.has(payload.mimeType)) {

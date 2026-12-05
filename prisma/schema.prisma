@@ -354,6 +354,12 @@ model User {
   aiArtistProfile            AiArtistProfile?
   aiMusicLikes               AiMusicLike[]
   aiMusicComments            AiMusicComment[]
+  aiMusicRatings             AiMusicRating[]
+  aiArtistRatings            AiArtistRating[]
+  aiChatMessages             AiCommunityChatMessage[]
+  aiMessagesSent             AiCommunityMessage[] @relation("AiMessageSender")
+  aiMessagesReceived         AiCommunityMessage[] @relation("AiMessageRecipient")
+  aiCommunitySessions        AiCommunitySession[]
 
   @@map("users")
 }
@@ -1376,6 +1382,12 @@ model RadioFavorite {
 }
 
 
+enum AiModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model AiArtistProfile {
   id          String         @id @default(uuid()) @db.Uuid
   userId      String         @unique @db.Uuid
@@ -1384,11 +1396,18 @@ model AiArtistProfile {
   bio         String?
   avatarUrl   String?
   bannerUrl   String?
+  contactEmail String?
+  contactEmailPublic Boolean @default(false)
+  allowMessages Boolean @default(true)
+  contactByNowis Boolean @default(false)
+  moderationStatus AiModerationStatus @default(PENDING)
+  moderationReason String?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 
   user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   shares      AiMusicShare[]
+  ratings     AiArtistRating[]
 
   @@index([displayName])
   @@map("ai_artist_profiles")
@@ -1406,6 +1425,9 @@ model AiMusicShare {
   description     String?
   rightsConfirmed Boolean          @default(false)
   isPublished     Boolean          @default(true)
+  withdrawnAt     DateTime?
+  moderationStatus AiModerationStatus @default(PENDING)
+  moderationReason String?
   ipHash          String?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
@@ -1413,6 +1435,7 @@ model AiMusicShare {
   artistProfile   AiArtistProfile? @relation(fields: [artistProfileId], references: [id], onDelete: SetNull)
   likes           AiMusicLike[]
   comments        AiMusicComment[]
+  ratings         AiMusicRating[]
 
   @@index([isPublished, createdAt])
   @@index([aiTool])
@@ -1439,6 +1462,8 @@ model AiMusicComment {
   userId      String       @db.Uuid
   displayName String
   message     String
+  moderationStatus AiModerationStatus @default(PENDING)
+  moderationReason String?
   createdAt   DateTime     @default(now())
 
   share       AiMusicShare @relation(fields: [shareId], references: [id], onDelete: Cascade)
@@ -1447,6 +1472,82 @@ model AiMusicComment {
   @@index([shareId, createdAt])
   @@index([userId, createdAt])
   @@map("ai_music_comments")
+}
+
+model AiMusicRating {
+  shareId String @db.Uuid
+  userId String @db.Uuid
+  rating Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  share AiMusicShare @relation(fields: [shareId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([shareId, userId])
+  @@map("ai_music_ratings")
+}
+
+model AiArtistRating {
+  artistProfileId String @db.Uuid
+  userId String @db.Uuid
+  rating Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  artistProfile AiArtistProfile @relation(fields: [artistProfileId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([artistProfileId, userId])
+  @@map("ai_artist_ratings")
+}
+
+model AiCommunityChatMessage {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  displayName String
+  message String
+  moderationStatus AiModerationStatus @default(PENDING)
+  moderationReason String?
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([moderationStatus, createdAt])
+  @@map("ai_community_chat_messages")
+}
+
+model AiCommunityMessage {
+  id String @id @default(uuid()) @db.Uuid
+  senderId String @db.Uuid
+  recipientId String @db.Uuid
+  message String
+  moderationStatus AiModerationStatus @default(PENDING)
+  moderationReason String?
+  createdAt DateTime @default(now())
+  sender User @relation("AiMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient User @relation("AiMessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  @@index([senderId, createdAt])
+  @@index([recipientId, moderationStatus, createdAt])
+  @@map("ai_community_messages")
+}
+
+model AiCommunitySession {
+  id String @id @default(uuid()) @db.Uuid
+  tokenHash String @unique
+  userId String @db.Uuid
+  identityHash String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([expiresAt])
+  @@map("ai_community_sessions")
+}
+
+model AiCommunityLoginToken {
+  id String @id @default(uuid()) @db.Uuid
+  tokenHash String @unique
+  email String
+  displayName String
+  identityHash String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([expiresAt])
+  @@map("ai_community_login_tokens")
 }
 
 // Anonymous audience data is isolated between the public site and previews.

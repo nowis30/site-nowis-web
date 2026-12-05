@@ -6,8 +6,8 @@ const ts = require('typescript');
 
 // Exercise actual React handlers with deterministic hooks and fake API replies.
 // No DOM, email provider, database or browser network is required.
-function loadComponent(file, name, data, initial = [], search = '?verification=sent') {
-  const states = [...initial], navigation = [], requests = [];
+function loadComponent(file, name, data, initial = [], search = '?verification=sent', hash = '') {
+  const states = [...initial], navigation = [], requests = [], history = [];
   let cursor = 0, mounted = false;
   const verification = function ExistingContactVerification() {};
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: {
@@ -20,7 +20,9 @@ function loadComponent(file, name, data, initial = [], search = '?verification=s
       return [states[index], value => { states[index] = typeof value === 'function' ? value(states[index]) : value; }]; },
     useEffect: callback => { if (!mounted) callback(); },
   };
-  vm.runInNewContext(code, { module, exports: exported, URLSearchParams, TextEncoder, window: { location: { search: '?verification=sent' } },
+  const location = { search, hash, pathname: '/communaute-ia/compte' };
+  vm.runInNewContext(code, { module, exports: exported, URLSearchParams, TextEncoder,
+    window: { location, history: { replaceState: (_state, _title, path) => { history.push(path); location.hash = ''; } } },
     FormData: class { constructor(values) { this.values = values; } get(name) { return this.values[name]; } },
     fetch: async (url, options) => { requests.push({ url, body: JSON.parse(options.body) }); return { ok: data.status < 400, status: data.status, json: async () => data.body }; },
     require: name => {
@@ -49,12 +51,11 @@ function loadComponent(file, name, data, initial = [], search = '?verification=s
     return find(node.props?.children, predicate);
   };
   const text = node => typeof node === 'string' ? node : Array.isArray(node) ? node.map(text).join(' ') : node?.props ? text(node.props.children) : '';
-  return { states, navigation, requests, verification, render, find, text };
+  return { states, navigation, requests, verification, render, find, text, history, location };
 }
 
 for (const [file, name] of [
   ['src/components/radio/RadioAccount.tsx', 'RadioAccount'],
-  ['src/components/community/AiCommunityAccount.tsx', 'AiCommunityAccount'],
 ]) {
   test(name + ' offers existing login and has no signup action', () => {
     const ui = loadComponent(file, name, { status: 200, body: {} });
@@ -74,6 +75,85 @@ for (const [file, name] of [
     assert.ok(pending.find(pending.render(), node => node.type === 'a' && node.props.href.startsWith('/connexion?next=')));
   });
 }
+
+const communityAccount = (data, hash = '') => loadComponent('src/components/community/AiCommunityAccount.tsx', 'AiCommunityAccount', data, [], '', hash);
+
+test('community account uses an explicit charter and private email choice without a legacy password or CRM signup', () => {
+  const ui = communityAccount({ status: 200, body: {} });
+  const tree = ui.render();
+  assert.ok(ui.find(tree, node => node.type === 'input' && node.props.name === 'displayName' && node.props.required));
+  assert.ok(ui.find(tree, node => node.type === 'input' && node.props.name === 'email' && node.props.type === 'email' && node.props.required));
+  assert.ok(ui.find(tree, node => node.type === 'input' && node.props.name === 'acceptedRules' && node.props.type === 'checkbox' && node.props.required));
+  assert.ok(ui.find(tree, node => node.type === 'a' && node.props.href === '/communaute-ia/charte'));
+  assert.ok(ui.find(tree, node => node.type === 'a' && node.props.href === '/confidentialite'));
+  assert.equal(ui.find(tree, node => node.type === 'input' && node.props.type === 'password'), null);
+  assert.match(ui.text(tree), /adresse de connexion reste privée/);
+  assert.match(ui.text(tree), /séparément vos coordonnées publiques/);
+  assert.doesNotMatch(ui.text(tree), /inscriptions sont fermées/);
+  assert.deepEqual(ui.requests, []);
+});
+
+test('community link request submits consent and profile name only to its dedicated endpoint, without signing in', async () => {
+  const ui = communityAccount({ status: 200, body: { message: 'Consultez votre courriel pour continuer.', redirectTo: 'https://external.invalid' } });
+  await ui.find(ui.render(), node => node.type === 'form').props.onSubmit({ preventDefault() {}, currentTarget: {
+    email: 'artist@example.test', displayName: 'Nom public choisi', acceptedRules: 'on', website: '',
+  } });
+  assert.deepEqual(ui.requests, [{ url: '/api/ai-music/account/request-link', body: {
+    email: 'artist@example.test', displayName: 'Nom public choisi', acceptedRules: true, website: '',
+  } }]);
+  assert.deepEqual(ui.navigation, []);
+  assert.match(ui.text(ui.find(ui.render(), node => node.props?.role === 'status')), /Consultez votre courriel/);
+});
+
+test('community displays a rejected consent response and preserves the unauthenticated state', async () => {
+  const ui = communityAccount({ status: 400, body: { message: 'Acceptez la charte avant de continuer.' } });
+  await ui.find(ui.render(), node => node.type === 'form').props.onSubmit({ preventDefault() {}, currentTarget: {
+    email: 'artist@example.test', displayName: 'Artiste', acceptedRules: null,
+  } });
+  assert.equal(ui.requests[0].body.acceptedRules, false);
+  assert.match(ui.text(ui.find(ui.render(), node => node.props?.role === 'alert')), /Acceptez la charte/);
+  assert.deepEqual(ui.navigation, []);
+  assert.equal(ui.find(ui.render(), node => node.type === 'button').props.disabled, false);
+});
+
+test('community removes a valid token fragment immediately and verifies only after an explicit click', async () => {
+  const token = 'a'.repeat(64);
+  const ui = communityAccount({ status: 200, body: { ok: true, redirectTo: 'https://external.invalid' } }, `#verification=${token}`);
+  ui.render();
+  assert.equal(ui.location.hash, '');
+  assert.deepEqual(ui.history, ['/communaute-ia/compte']);
+  assert.deepEqual(ui.requests, []);
+  assert.deepEqual(ui.navigation, []);
+  const button = ui.find(ui.render(), node => node.type === 'button' && /Entrer dans la communauté/.test(ui.text(node)));
+  assert.ok(button);
+  button.props.onClick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(ui.requests, [{ url: '/api/ai-music/account/verify', body: { token } }]);
+  assert.deepEqual(ui.navigation, ['/communaute-ia/profil']);
+  ui.render();
+  assert.equal(ui.requests.length, 1, 'rerender must never consume a token automatically');
+});
+
+test('community discards malformed fragments and offers a new link without making a verification request', () => {
+  const ui = communityAccount({ status: 200, body: {} }, '#verification=malformed-token');
+  ui.render();
+  assert.equal(ui.location.hash, '');
+  assert.match(ui.text(ui.find(ui.render(), node => node.props?.role === 'alert')), /lien est invalide/);
+  assert.ok(ui.find(ui.render(), node => node.type === 'form'));
+  assert.deepEqual(ui.requests, []);
+  assert.deepEqual(ui.navigation, []);
+});
+
+test('community handles an expired link without navigation and restores the link-request form', async () => {
+  const ui = communityAccount({ status: 400, body: { message: 'Ce lien a expiré. Demandez un nouveau lien.' } }, `#verification=${'b'.repeat(64)}`);
+  ui.render();
+  ui.find(ui.render(), node => node.type === 'button').props.onClick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(ui.navigation, []);
+  assert.match(ui.text(ui.find(ui.render(), node => node.props?.role === 'alert')), /lien a expiré/);
+  assert.ok(ui.find(ui.render(), node => node.type === 'form'));
+  assert.equal(ui.find(ui.render(), node => node.type === 'button').props.disabled, false);
+});
 
 test('connexion shows the sent-email confirmation and offers proof after an unverified login response', async () => {
   const ui = loadComponent('src/app/connexion/page.tsx', 'default', { status: 401, body: { code: 'EMAIL_VERIFICATION_REQUIRED', error: 'Vérifiez votre courriel.' } }, ['owner@example.test', 'OwnerPassword1']);
