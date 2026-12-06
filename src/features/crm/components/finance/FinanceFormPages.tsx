@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { FileUploader } from '@/features/crm/components/shared/FileUploader';
 import {
   FINANCE_ENTRY_STATUS_LABELS,
@@ -14,6 +14,7 @@ import {
   FINANCE_SALE_TYPES,
   getInventoryCategoryLabel,
 } from '@/features/crm/finance/constants';
+import { SUPPORTED_FOREIGN_CURRENCIES, convertToCad, type BankOfCanadaRate } from '@/features/crm/finance/exchange-rate';
 
 export type FinanceSelectItem = { id: string; label: string };
 
@@ -324,6 +325,46 @@ export function FinanceExpenseFormPage() {
   const expenseOptions = useMemo(() => FINANCE_EXPENSE_CATEGORIES.map((value) => ({ value, label: FINANCE_EXPENSE_CATEGORY_LABELS[value] })), []);
   const paymentOptions = useMemo(() => FINANCE_PAYMENT_METHODS.map((value) => ({ value, label: FINANCE_PAYMENT_METHOD_LABELS[value] })), []);
 
+  const [entryDate, setEntryDate] = useState('');
+  const [currency, setCurrency] = useState<'CAD' | (typeof SUPPORTED_FOREIGN_CURRENCIES)[number]>('CAD');
+  const [amountDraft, setAmountDraft] = useState('');
+  const [taxDraft, setTaxDraft] = useState('');
+  const [fxRate, setFxRate] = useState<BankOfCanadaRate | null>(null);
+  const [fxLoading, setFxLoading] = useState(false);
+  const [fxError, setFxError] = useState<string | null>(null);
+  const isForeign = currency !== 'CAD';
+
+  // Va chercher automatiquement le taux de la Banque du Canada dès que la date ou la devise change.
+  useEffect(() => {
+    setFxRate(null);
+    setFxError(null);
+    if (!isForeign) return;
+    const date = entryDate || new Date().toLocaleDateString('en-CA');
+    const controller = new AbortController();
+    setFxLoading(true);
+    fetch(`/api/crm/finance/exchange-rate?currency=${currency}&date=${date}`, { signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Taux introuvable');
+        setFxRate(data.rate as BankOfCanadaRate);
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setFxError(error instanceof Error ? error.message : 'Taux introuvable');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setFxLoading(false);
+      });
+    return () => controller.abort();
+  }, [currency, entryDate, isForeign]);
+
+  const foreignAmount = Number(amountDraft || 0);
+  const foreignTax = Number(taxDraft || 0);
+  const cadAmount = fxRate ? convertToCad(foreignAmount, fxRate.rate) : null;
+  const cadTax = fxRate ? convertToCad(foreignTax, fxRate.rate) : null;
+  const foreignMoney = new Intl.NumberFormat('fr-CA', { style: 'currency', currency: isForeign ? currency : 'CAD' });
+  const formatRateDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' });
+
   return (
     <FormShell title="Ajouter une dépense" description="Enregistrer une dépense avec catégorie, mode de paiement et reçu.">
       <form
@@ -334,6 +375,15 @@ export function FinanceExpenseFormPage() {
           const form = new FormData(formElement);
           setExpenseError(null);
           setExpenseSuccess(null);
+          if (isForeign && !fxRate) {
+            setExpenseError(`Taux de change ${currency}→CAD pas encore disponible pour cette date.`);
+            return;
+          }
+          const userNotes = String(form.get('notes') || '').trim();
+          const fxNote = isForeign && fxRate
+            ? `Montant d'origine: ${foreignMoney.format(foreignAmount)} + taxes ${foreignMoney.format(foreignTax)} (${currency}). `
+              + `Taux Banque du Canada du ${fxRate.rateDate}: 1 ${currency} = ${fxRate.rate.toFixed(4)} CAD.`
+            : '';
           (async () => {
             try {
               await submitJson('/api/crm/finance/entries', {
@@ -345,16 +395,20 @@ export function FinanceExpenseFormPage() {
                 category: String(form.get('category') || 'OTHER'),
                 description: String(form.get('description') || '').trim() || null,
                 quantity: 1,
-                amountBeforeTax: Number(form.get('amountBeforeTax') || 0),
-                taxAmount: Number(form.get('taxAmount') || 0),
+                amountBeforeTax: isForeign ? (cadAmount ?? 0) : foreignAmount,
+                taxAmount: isForeign ? (cadTax ?? 0) : foreignTax,
                 paymentMethod: String(form.get('paymentMethod') || 'OTHER'),
                 status: String(form.get('status') || 'PAID'),
-                notes: String(form.get('notes') || '').trim() || null,
-                entryDate: String(form.get('entryDate') || '') || undefined,
+                notes: [fxNote, userNotes].filter(Boolean).join('\n') || null,
+                entryDate: entryDate || undefined,
               });
-              setExpenseSuccess('Dépense enregistrée.');
+              setExpenseSuccess(isForeign && cadAmount !== null
+                ? `Dépense enregistrée: ${money.format((cadAmount ?? 0) + (cadTax ?? 0))} CAD.`
+                : 'Dépense enregistrée.');
               formElement.reset();
               setExpenseReceipt(null);
+              setAmountDraft('');
+              setTaxDraft('');
             } catch (error) {
               setExpenseError(error instanceof Error ? error.message : 'Erreur inconnue');
             }
@@ -362,14 +416,74 @@ export function FinanceExpenseFormPage() {
         }}
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <input name="entryDate" type="date" className="rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm text-white" />
+          <input
+            name="entryDate"
+            type="date"
+            value={entryDate}
+            max={new Date().toLocaleDateString('en-CA')}
+            onChange={(event) => setEntryDate(event.target.value)}
+            className="rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm text-white"
+          />
           <input name="supplier" placeholder="Fournisseur" className="rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm text-white" />
           <select name="category" className="rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm text-white sm:col-span-2">
             {expenseOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
           <input name="description" placeholder="Description" className="rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm text-white sm:col-span-2" />
-          <input name="amountBeforeTax" type="number" step="0.01" min="0" placeholder="Montant avant taxes" className="rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm text-white" />
-          <input name="taxAmount" type="number" step="0.01" min="0" placeholder="Taxes" className="rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm text-white" />
+          <label className="flex flex-col gap-1 text-xs text-slate-400 sm:col-span-2">
+            Devise de la facture
+            <select
+              name="currency"
+              value={currency}
+              onChange={(event) => setCurrency(event.target.value as typeof currency)}
+              className="rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm text-white"
+            >
+              <option value="CAD">CAD · dollar canadien</option>
+              {SUPPORTED_FOREIGN_CURRENCIES.map((code) => (
+                <option key={code} value={code}>{code} · converti automatiquement en CAD</option>
+              ))}
+            </select>
+          </label>
+          <input
+            name="amountBeforeTax"
+            type="number"
+            step="0.01"
+            min="0"
+            value={amountDraft}
+            onChange={(event) => setAmountDraft(event.target.value)}
+            placeholder={isForeign ? `Montant avant taxes (${currency})` : 'Montant avant taxes'}
+            className="rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm text-white"
+          />
+          <input
+            name="taxAmount"
+            type="number"
+            step="0.01"
+            min="0"
+            value={taxDraft}
+            onChange={(event) => setTaxDraft(event.target.value)}
+            placeholder={isForeign ? `Taxes (${currency})` : 'Taxes'}
+            className="rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm text-white"
+          />
+          {isForeign ? (
+            <div className="rounded-xl border border-primary-500/30 bg-primary-500/5 px-3 py-2 text-sm text-slate-200 sm:col-span-2">
+              {fxLoading ? <p className="text-slate-400">Recherche du taux à la Banque du Canada…</p> : null}
+              {fxError ? <p className="text-red-300">{fxError}</p> : null}
+              {fxRate && !fxLoading ? (
+                <>
+                  <p>
+                    Taux Banque du Canada du <strong>{formatRateDate(fxRate.rateDate)}</strong> : 1 {currency} = <strong>{fxRate.rate.toFixed(4)} $ CA</strong>
+                  </p>
+                  {fxRate.rateDate !== fxRate.requestedDate ? (
+                    <p className="text-xs text-slate-400">Aucun taux publié le {formatRateDate(fxRate.requestedDate)} (fin de semaine ou férié) : dernier taux disponible utilisé.</p>
+                  ) : null}
+                  <p className="mt-1">
+                    {foreignMoney.format(foreignAmount + foreignTax)} → <strong className="text-emerald-300">{money.format((cadAmount ?? 0) + (cadTax ?? 0))}</strong>
+                    <span className="text-xs text-slate-400"> (avant taxes {money.format(cadAmount ?? 0)} · taxes {money.format(cadTax ?? 0)})</span>
+                  </p>
+                </>
+              ) : null}
+              {!entryDate ? <p className="text-xs text-slate-400">Aucune date choisie : taux d’aujourd’hui (ou du dernier jour ouvrable).</p> : null}
+            </div>
+          ) : null}
           <select name="paymentMethod" className="rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-sm text-white">
             {paymentOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
