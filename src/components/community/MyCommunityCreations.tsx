@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { CommunityNavigation } from './CommunityNavigation';
+import { CommunityOwnershipClaims } from './CommunityOwnershipClaims';
 
 type OwnedShare = { id: string; title: string; aiTool: string; moderationStatus: 'PENDING' | 'APPROVED' | 'REJECTED'; moderationReason: string | null };
 type CreationsPage = { shares: OwnedShare[]; nextPage: number | null };
@@ -132,5 +133,6 @@ export function MyCommunityCreations() {
         {data.nextPage ? <button type="button" className="cta-secondary mt-6" disabled={loadingMore || Boolean(busyId)} onClick={() => void loadMore()}>{loadingMore ? 'Chargement…' : 'Voir plus de créations'}</button> : null}
       </> : null}
     </>}
+    <CommunityOwnershipClaims />
   </section>;
 }
