@@ -50,7 +50,7 @@ const privacySections = [
       'la base de données PostgreSQL du site, pour conserver les dossiers, les demandes et les comptes ;',
       'Amazon S3, pour le stockage des fichiers et des médias ;',
       'PayPal, lorsque ce mode de paiement est utilisé ;',
-      'Resend, pour l’envoi des courriels du dossier client, y compris l’image qui indique une ouverture ;',
+      'Resend, pour les courriels de connexion et d’alerte de la communauté, ainsi que les courriels du dossier client et leur image de suivi d’ouverture ;',
       'Twilio, pour les messages texte de vérification de l’accès au dossier interne ;',
       'le serveur SMTP configuré pour le formulaire de contact, afin de transmettre les demandes reçues par ce formulaire.',
     ],
@@ -95,7 +95,9 @@ const privacySections = [
     content: [
       'La communauté utilise votre courriel pour vous envoyer un lien de connexion personnel, valable 20 minutes et utilisable une seule fois. Ce courriel de connexion reste privé. Une session de communauté dure au maximum 14 jours. Les liens et sessions expirés sont supprimés lors des demandes de connexion suivantes.',
       'Votre profil artiste, vos créations, vos commentaires et vos messages dans le salon sont publics après approbation. Votre courriel de contact n’est public que si vous activez cette option dans votre profil. L’autorisation de recevoir des prises de contact de NOWIS au sujet de la communauté est distincte et peut être retirée dans votre profil.',
+      'Les alertes d’activité sont envoyées à votre courriel privé de connexion lorsqu’un commentaire sur votre musique ou un message privé est approuvé, ou lorsqu’une nouvelle note est donnée à votre musique ou à votre profil. Cette préférence est activée par défaut et reste distincte de l’affichage de votre courriel de contact et des prises de contact de NOWIS. Pour arrêter ces alertes, désactivez l’option dans la section Alertes par courriel de votre profil artiste et enregistrez votre choix. Ce changement ne remet pas votre présentation en attente de validation.',
       'Les messages privés sont accessibles à leur auteur, à leur destinataire après approbation et aux responsables de la modération. Ils ne sont pas chiffrés de bout en bout. Les textes en attente ou refusés ne sont pas présentés au public. Évitez d’envoyer des renseignements sensibles dans les échanges.',
+      'Pour retrouver une ancienne publication sans propriétaire associé, une empreinte technique de connexion peut servir à suggérer des morceaux. Cet indice peut correspondre à plusieurs personnes et ne prouve pas une identité ou une propriété. Une revendication exige un compte au courriel vérifié et une preuve de contrôle de la source, examinée par un administrateur. La demande, son code, son lien de preuve et la décision sont privés : ils sont accessibles au demandeur et aux administrateurs. Le courriel du compte est visible par ces administrateurs pour vérifier le rattachement; il ne devient pas public. Ne transmettez aucun mot de passe ni code de connexion dans une preuve.',
       'Les lecteurs YouTube, Spotify, SoundCloud et les fichiers hébergés ailleurs se chargent lorsque vous choisissez de lancer le lecteur. Votre navigateur se connecte alors au service concerné, qui applique ses propres pratiques de confidentialité. Vous pouvez également ouvrir le lien sur la plateforme d’origine.',
       `Pour demander l’accès, la correction ou le retrait d’un compte, d’un contenu ou d’un message de la communauté, communiquez avec ${legalConfig.privacyEmail}.`,
     ],

@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { getRadioUser, radioError, RadioHttpError, radioJson, readRadioJson } from '@/lib/radio-api';
 import { assertCommunityOrigin, communityLimit } from '@/lib/ai-community-api';
 import { communityModerationReason } from '@/lib/ai-community-policy';
+import { scheduleCommunityActivityNotifications } from '@/lib/community-activity-notifications';
 
 const httpsUrl = z.string().trim().url().max(1200).refine((value) => new URL(value).protocol === 'https:', 'Le lien doit utiliser HTTPS.');
 
@@ -17,11 +18,13 @@ const profileSchema = z.object({
   contactEmailPublic: z.boolean().optional().default(false),
   allowMessages: z.boolean().optional().default(true),
   contactByNowis: z.boolean().optional().default(false),
+  emailActivityNotifications: z.boolean().optional(),
 }).strict().refine((profile) => !(profile.contactEmailPublic || profile.contactByNowis) || Boolean(profile.contactEmail),
   'Ajoutez un courriel de contact pour autoriser son affichage ou le contact par NOWIS.');
 
 const profileSelect = { id: true, slug: true, displayName: true, bio: true, avatarUrl: true, bannerUrl: true,
-  contactEmail: true, contactEmailPublic: true, allowMessages: true, contactByNowis: true, moderationStatus: true } as const;
+  contactEmail: true, contactEmailPublic: true, allowMessages: true, contactByNowis: true,
+  emailActivityNotifications: true, moderationStatus: true } as const;
 
 function makeSlug(displayName: string) {
   const base = displayName
@@ -45,6 +48,7 @@ export async function GET(request: NextRequest) {
     });
 
     const account = await prisma.user.findUnique({ where: { id: user.id }, select: { role: true } });
+    scheduleCommunityActivityNotifications();
     return radioJson({ authenticated: true, user, profile, canModerate: account?.role === 'ADMIN' });
   } catch (error) {
     return radioError(error);
@@ -78,6 +82,8 @@ export async function PUT(request: NextRequest) {
       contactEmailPublic: payload.contactEmailPublic,
       allowMessages: payload.allowMessages,
       contactByNowis: payload.contactByNowis,
+      // Older clients may omit this private preference; never undo an opt-out.
+      emailActivityNotifications: payload.emailActivityNotifications ?? existing?.emailActivityNotifications ?? true,
       moderationStatus,
       moderationReason,
     };
@@ -101,6 +107,7 @@ export async function PUT(request: NextRequest) {
           select: profileSelect,
         });
 
+    scheduleCommunityActivityNotifications();
     return radioJson({ profile, pending: moderationStatus === 'PENDING', message: moderationStatus === 'PENDING'
       ? 'Profil enregistré. Sa présentation sera visible après modération.' : 'Préférences enregistrées.' });
   } catch (error) {

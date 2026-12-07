@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { getApiSession } from '@/features/crm/auth/api-guard';
 import { getRadioUser, radioError, radioJson, RadioHttpError, readRadioJson } from '@/lib/radio-api';
 import { assertCommunityOrigin } from '@/lib/ai-community-api';
+import { enqueueApprovedCommunityActivity, scheduleCommunityActivityNotifications } from '@/lib/community-activity-notifications';
 
 async function requireModerator(request: NextRequest) {
   const user = await getRadioUser(request);
@@ -58,15 +59,23 @@ export async function PATCH(request: NextRequest) {
     assertCommunityOrigin(request);
     await requireModerator(request);
     const { kind, id, status, expectedStatus, expectedUpdatedAt } = schema.parse(await readRadioJson(request));
+    if (status === expectedStatus) return radioJson({ message: 'Cet élément possède déjà ce statut.' }, 409);
     if (kind === 'profile' && !expectedUpdatedAt) return radioJson({ message: 'Rechargez le profil avant de le modérer.' }, 400);
     const where = { id, moderationStatus: expectedStatus };
     const data = { moderationStatus: status };
-    const result = kind === 'profile' ? await prisma.aiArtistProfile.updateMany({ where: { ...where, updatedAt: new Date(expectedUpdatedAt!) }, data })
-      : kind === 'share' ? await prisma.aiMusicShare.updateMany({ where: { ...where, withdrawnAt: null }, data: { ...data, isPublished: status === 'APPROVED' } })
-        : kind === 'comment' ? await prisma.aiMusicComment.updateMany({ where, data })
-          : kind === 'chat' ? await prisma.aiCommunityChatMessage.updateMany({ where, data })
-            : await prisma.aiCommunityMessage.updateMany({ where, data });
+    const result = await prisma.$transaction(async (tx) => {
+      const updated = kind === 'profile' ? await tx.aiArtistProfile.updateMany({ where: { ...where, updatedAt: new Date(expectedUpdatedAt!) }, data })
+        : kind === 'share' ? await tx.aiMusicShare.updateMany({ where: { ...where, withdrawnAt: null }, data: { ...data, isPublished: status === 'APPROVED' } })
+          : kind === 'comment' ? await tx.aiMusicComment.updateMany({ where, data })
+            : kind === 'chat' ? await tx.aiCommunityChatMessage.updateMany({ where, data })
+              : await tx.aiCommunityMessage.updateMany({ where, data });
+      if (updated.count && status === 'APPROVED' && (kind === 'comment' || kind === 'message')) {
+        await enqueueApprovedCommunityActivity(tx, kind, id);
+      }
+      return updated;
+    });
     if (!result.count) return radioJson({ message: 'Cet élément a déjà été traité ou est introuvable.' }, 409);
+    scheduleCommunityActivityNotifications();
     return radioJson({ ok: true, message: status === 'APPROVED' ? 'Contenu approuvé.' : 'Contenu refusé.' });
   } catch (error) { return radioError(error); }
 }

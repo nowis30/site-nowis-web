@@ -53,9 +53,14 @@ jobs:
       - name: Check types and lint
         run: npm run type-check && npm run lint
       - name: Security and business regressions
-        run: npm test && npm run test:public-media
+        run: npm test && npm run test:public-media && npm run test:community
       - name: Verify actual Prisma authentication and concurrent quota
         run: npm run test:security-postgres
+      - name: Verify community email and ownership with the disposable database
+        env:
+          COMMUNITY_ACTIVITY_EMAIL_DELIVERY: disabled
+          RESEND_API_KEY: ""
+        run: npm run test:community-postgres
       - name: Reject known dependency vulnerabilities at every severity
         run: npx --yes npm@11.21.0 audit --audit-level=low
       - name: Build without production credentials or automatic database changes

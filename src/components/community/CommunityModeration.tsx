@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { CommunityNavigation } from './CommunityNavigation';
+import { CommunityOwnershipModeration } from './CommunityOwnershipModeration';
+import { CommunityNotificationDispatch } from './CommunityNotificationDispatch';
 import { communityDate, useCommunityPoll } from './useCommunityPoll';
 
 type Kind = 'profile' | 'share' | 'comment' | 'chat' | 'message';
@@ -76,6 +78,8 @@ export function CommunityModeration() {
           </div>
         </li>)}</ul>
         {page > 1 || data.hasMore ? <nav aria-label="Pages de modération" className="mt-8 flex flex-wrap items-center justify-center gap-4"><button type="button" className="cta-secondary" disabled={page <= 1 || Boolean(busy)} onClick={() => { setPage((value) => value - 1); setFeedback(''); }}>← Précédente</button><p className="text-sm">Page {data.page}</p><button type="button" className="cta-secondary" disabled={!data.hasMore || Boolean(busy)} onClick={() => { if (data.nextPage) setPage(data.nextPage); setFeedback(''); }}>Suivante →</button></nav> : null}
+        <CommunityOwnershipModeration />
+        <CommunityNotificationDispatch />
         <section className="mt-12 border-t border-[color:var(--site-border)] pt-8" aria-labelledby="community-contacts">
           <h2 id="community-contacts" className="font-display text-2xl">Artistes acceptant un contact de NOWIS</h2>
           <p className="mt-3 text-sm leading-6 text-[color:var(--site-muted)]">Ces coordonnées sont réservées à l’équipe et aux échanges acceptés par les artistes. Cette liste ne constitue pas une inscription à une infolettre.</p>
