@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
 import { requireApiPermission } from '@/features/crm/auth/api-guard';
-import { fetchBankOfCanadaRate, isForeignCurrency } from '@/features/crm/finance/exchange-rate';
+import { isForeignCurrency } from '@/features/crm/finance/exchange-rate';
+import { getBankOfCanadaRate } from '@/lib/server/exchange-rates';
 
 // GET /api/crm/finance/exchange-rate?currency=USD&date=2025-10-10
 export async function GET(request: NextRequest) {
@@ -21,7 +23,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const rate = await fetchBankOfCanadaRate(currency, date);
+    const rate = await getBankOfCanadaRate(prisma, currency, date);
     if (!rate) {
       return NextResponse.json({ error: 'Aucun taux publié par la Banque du Canada pour cette date' }, { status: 404 });
     }

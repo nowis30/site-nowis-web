@@ -339,6 +339,7 @@ test('finance amount follows inventory and quantity while preserving a manual pr
   const { FinanceSaleFormPage } = ui.load('src/features/crm/components/finance/FinanceFormPages.tsx', {
     '@/features/crm/components/shared/FileUploader': { FileUploader: 'file-uploader' },
     '@/features/crm/finance/constants': ui.load('src/features/crm/finance/constants.ts'),
+    '@/features/crm/finance/exchange-rate': ui.load('src/features/crm/finance/exchange-rate.ts'),
   });
   const inventory = [{ id: 'usb', label: 'Clé USB', category: 'USB_16GB', salePrice: '10', quantityRemaining: 10, lowStockThreshold: 1 }];
   const props = { contacts: [], invoices: [], inventory };
@@ -359,6 +360,19 @@ test('finance amount follows inventory and quantity while preserving a manual pr
   tree = ui.render();
   assert.equal(field(tree, 'amountBeforeTax').props.value, '0');
   assert.equal(field(tree, 'category').props.value, 'OTHER');
+  // Une vente de produit d'inventaire reste en CAD ; sinon, une facture en USD
+  // demande la date du paiement pour prendre le taux de ce jour-là.
+  const fxFields = (root) => { const node = find(root, (n) => n.type?.name === 'ForeignInvoiceFields'); return node.type(node.props); };
+  assert.equal(field(fxFields(tree), 'paidAt'), null);
+  field(fxFields(tree), 'currency').props.onChange({ target: { value: 'USD' } });
+  tree = ui.render();
+  assert.ok(field(fxFields(tree), 'paidAt'), 'USD invoice must ask for the payment date');
+  assert.match(ui.requests.at(-1).url, /exchange-rate\?currency=USD&date=\d{4}-\d{2}-\d{2}/);
+  field(tree, 'inventoryItemId').props.onChange({ target: { value: 'usb' } });
+  tree = ui.render();
+  assert.equal(field(fxFields(tree), 'currency').props.disabled, true);
+  assert.equal(field(fxFields(tree), 'currency').props.value, 'CAD');
+  assert.equal(field(fxFields(tree), 'paidAt'), null);
 });
 
 test('radio bootstrap restores paused selection and position without overwriting active playback', async () => {
