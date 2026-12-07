@@ -14,6 +14,13 @@ import {
   isFinancePaymentMethod,
   isFinanceSaleType,
 } from '@/features/crm/finance/constants';
+import { SUPPORTED_FOREIGN_CURRENCIES, isForeignCurrency } from '@/features/crm/finance/exchange-rate';
+import { convertForeignInvoice } from '@/lib/server/exchange-rates';
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+  const date = new Date(`${value}T12:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}, 'Date invalide');
 
 const entrySchema = z.object({
   kind: z.enum(['SALE', 'EXPENSE']),
@@ -31,7 +38,13 @@ const entrySchema = z.object({
   paymentMethod: z.string().trim().optional(),
   status: z.string().trim().optional(),
   notes: z.string().trim().max(1000).optional().nullable(),
+  // Devise de la facture. Hors CAD, les montants reçus sont dans cette devise et
+  // sont convertis au taux Banque du Canada du jour du paiement (paidAt).
+  currency: z.enum(['CAD', ...SUPPORTED_FOREIGN_CURRENCIES]).default('CAD'),
+  paidAt: isoDate.optional().nullable(),
 });
+
+const fxMoney = (amount: number, currency: string) => new Intl.NumberFormat('fr-CA', { style: 'currency', currency }).format(amount);
 
 export async function POST(request: NextRequest) {
   const guard = await requireApiPermission(request, 'finance', 'create');
@@ -47,9 +60,29 @@ export async function POST(request: NextRequest) {
       ? (isFinanceExpenseCategory(payloadCategory) ? payloadCategory : 'OTHER')
       : (isFinanceSaleType(payloadCategory) || isFinanceInventoryCategory(payloadCategory) ? payloadCategory : 'OTHER');
 
+    // Conversion faite hors transaction : elle peut interroger la Banque du Canada.
+    let foreign: Awaited<ReturnType<typeof convertForeignInvoice>> | null = null;
+    if (isForeignCurrency(payload.currency)) {
+      if (payload.kind === 'SALE' && payload.inventoryItemId) throw new Error('FOREIGN_CURRENCY_INVENTORY');
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
+      const entryIso = payload.entryDate && /^\d{4}-\d{2}-\d{2}/.test(payload.entryDate) ? payload.entryDate.slice(0, 10) : null;
+      const paidDate = payload.paidAt || entryIso || today;
+      if (paidDate > today) throw new Error('PAID_DATE_IN_FUTURE');
+      foreign = await convertForeignInvoice(prisma, {
+        currency: payload.currency,
+        paidDate,
+        amountBeforeTax: payload.amountBeforeTax,
+        taxAmount: payload.taxAmount ?? 0,
+      });
+    }
+    const fxNote = foreign
+      ? `Montant d'origine: ${fxMoney(payload.amountBeforeTax + (payload.taxAmount ?? 0), payload.currency)} (${payload.currency}), payé le ${foreign.fields.paidAt.toISOString().slice(0, 10)}. `
+        + `Taux Banque du Canada du ${foreign.rate.rateDate}: 1 ${payload.currency} = ${foreign.rate.rate.toFixed(4)} CAD.`
+      : null;
+
     const item = await prisma.$transaction(async (tx) => {
-      let amountBeforeTax = payload.amountBeforeTax;
-      const taxAmount = payload.taxAmount ?? 0;
+      let amountBeforeTax = foreign ? foreign.cadBeforeTax : payload.amountBeforeTax;
+      const taxAmount = foreign ? foreign.cadTax : (payload.taxAmount ?? 0);
       let category = fallbackCategory;
       let description = payload.description?.trim() || null;
 
@@ -128,7 +161,7 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      const totalAmount = amountBeforeTax + taxAmount;
+      const totalAmount = Math.round((amountBeforeTax + taxAmount) * 100) / 100;
 
       const created = await tx.financeEntry.create({
         data: {
@@ -147,7 +180,8 @@ export async function POST(request: NextRequest) {
           totalAmount: new Prisma.Decimal(totalAmount),
           paymentMethod,
           status,
-          notes: payload.notes?.trim() || null,
+          notes: [fxNote, payload.notes?.trim()].filter(Boolean).join('\n') || null,
+          ...(foreign ? foreign.fields : {}),
         },
       });
 
@@ -215,6 +249,10 @@ export async function POST(request: NextRequest) {
       if (error.message === 'INVENTORY_ITEM_NOT_FOUND') return NextResponse.json({ error: 'Produit d’inventaire introuvable' }, { status: 404 });
       if (error.message === 'INVENTORY_ITEM_INACTIVE') return NextResponse.json({ error: 'Ce produit est inactif et ne peut pas être vendu' }, { status: 400 });
       if (error.message === 'INSUFFICIENT_STOCK') return NextResponse.json({ error: 'Stock insuffisant pour la quantité demandée' }, { status: 400 });
+      if (error.message === 'FOREIGN_CURRENCY_INVENTORY') return NextResponse.json({ error: 'Une vente de produit d’inventaire se fait en CAD' }, { status: 400 });
+      if (error.message === 'PAID_DATE_IN_FUTURE') return NextResponse.json({ error: 'La date du paiement ne peut pas être dans le futur' }, { status: 400 });
+      if (error.message === 'EXCHANGE_RATE_NOT_FOUND') return NextResponse.json({ error: 'Aucun taux publié par la Banque du Canada pour la date du paiement' }, { status: 404 });
+      if (error.message.startsWith('BANK_OF_CANADA_HTTP_') || error instanceof TypeError) return NextResponse.json({ error: 'Banque du Canada injoignable, réessaie plus tard' }, { status: 502 });
     }
 
     console.error('[CRM_FINANCE_ENTRY_POST]', error);

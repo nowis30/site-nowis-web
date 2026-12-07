@@ -60,6 +60,11 @@ export async function GET(request: NextRequest) {
     'paymentMethod',
     'status',
     'invoiceNumber',
+    'currency',
+    'originalTotalAmount',
+    'paidAt',
+    'exchangeRate',
+    'exchangeRateDate',
   ];
 
   const entryRows = entries.map((entry) => ({
@@ -77,6 +82,11 @@ export async function GET(request: NextRequest) {
       entry.paymentMethod,
       entry.status,
       entry.invoice?.number || '',
+      entry.currency,
+      entry.originalTotalAmount?.toString() || '',
+      entry.paidAt?.toISOString().slice(0, 10) || '',
+      entry.exchangeRate?.toString() || '',
+      entry.exchangeRateDate?.toISOString().slice(0, 10) || '',
     ],
   }));
 
@@ -95,6 +105,11 @@ export async function GET(request: NextRequest) {
       payment.paymentMethod,
       'PAID',
       payment.invoice.number,
+      'CAD',
+      '',
+      '',
+      '',
+      '',
     ],
   }));
 
