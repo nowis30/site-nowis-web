@@ -5,7 +5,7 @@ export const flowCookieOptions = {
 };
 
 export function getCommunityGoogleConfig() {
-  const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret, COMMUNITY_GOOGLE_REDIRECT_URI: redirectUri } = process.env;
+  const { COMMUNITY_GOOGLE_CLIENT_ID: clientId, COMMUNITY_GOOGLE_CLIENT_SECRET: clientSecret, COMMUNITY_GOOGLE_REDIRECT_URI: redirectUri } = process.env;
   if (!clientId || !clientSecret || !redirectUri) return null;
   try {
     const url = new URL(redirectUri);
