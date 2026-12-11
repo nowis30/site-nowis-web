@@ -1,4 +1,5 @@
 import { AiCommunityAccount } from '@/components/community/AiCommunityAccount';
+import { getCommunityGoogleConfig } from '@/lib/community-google';
 import { buildMetadata } from '@/lib/seo';
 
 // Each private document needs fresh CSP nonces for its hydration scripts.
@@ -11,6 +12,10 @@ export const metadata = buildMetadata({
   noIndex: true,
 });
 
-export default function AiCommunityAccountPage() {
-  return <article className="nm-page"><AiCommunityAccount /></article>;
+export default async function AiCommunityAccountPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+  const { google } = await searchParams;
+  const googleMessage = google === 'cancelled' ? 'La connexion Google a été annulée.'
+    : google === 'gmail-required' ? 'Choisissez un compte Google associé à une adresse Gmail vérifiée.'
+    : google === 'failed' ? 'La connexion Google a échoué. Réessayez ou utilisez le lien par courriel.' : '';
+  return <article className="nm-page"><AiCommunityAccount googleEnabled={Boolean(getCommunityGoogleConfig())} googleMessage={googleMessage} /></article>;
 }

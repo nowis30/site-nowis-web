@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { User } from '@prisma/client';
+import { Prisma, type User } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 
 export const COMMUNITY_COOKIE = 'nowis_community_session';
@@ -48,13 +48,47 @@ export async function redeemCommunityLink(token: string) {
     } else if (!user.emailVerifiedAt) {
       user = await tx.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() }, include: { contact: { select: { deletedAt: true } } } });
     }
-    const sessionToken = communityToken();
-    await tx.aiCommunitySession.create({ data: {
-      userId: user.id, tokenHash: communityTokenHash(sessionToken), identityHash: communityIdentityHash(user),
-      expiresAt: new Date(Date.now() + COMMUNITY_SESSION_SECONDS * 1000),
-    } });
-    return sessionToken;
+    return createCommunitySession(tx, user);
   });
+}
+
+async function createCommunitySession(tx: Prisma.TransactionClient, user: User) {
+  const sessionToken = communityToken();
+  await tx.aiCommunitySession.create({ data: {
+    userId: user.id, tokenHash: communityTokenHash(sessionToken), identityHash: communityIdentityHash(user),
+    expiresAt: new Date(Date.now() + COMMUNITY_SESSION_SECONDS * 1000),
+  } });
+  return sessionToken;
+}
+
+export async function signInCommunityWithGmail(email: string, displayName: string) {
+  // Google is authoritative for verified Gmail addresses. Keep the supplied
+  // address intact, including dots or plus aliases.
+  const signIn = () => prisma.$transaction(async (tx) => {
+    const matches = await tx.user.findMany({
+      where: { email: { equals: email, mode: 'insensitive' } },
+      include: { contact: { select: { deletedAt: true } } },
+      take: 2,
+    });
+    if (matches.length > 1) return null;
+    const [user] = matches;
+    if (user) {
+      if (user.role !== 'PORTAL_USER' || !user.isActive || !user.emailVerifiedAt || user.contact?.deletedAt) return null;
+      return createCommunitySession(tx, user);
+    }
+    const created = await tx.user.create({ data: {
+      email, fullName: displayName, role: 'PORTAL_USER', emailVerifiedAt: new Date(),
+      passwordHash: `community-only:${communityToken()}`,
+    } });
+    return createCommunitySession(tx, created);
+  });
+  try {
+    return await signIn();
+  } catch (error) {
+    // A concurrent registration may have created the same address first.
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
+    return signIn();
+  }
 }
 
 export function communitySessionCookie(token: string, clear = false) {
