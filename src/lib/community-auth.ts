@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { User } from '@prisma/client';
+import type { Prisma, User } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 
 export const COMMUNITY_COOKIE = 'nowis_community_session';
@@ -48,12 +48,44 @@ export async function redeemCommunityLink(token: string) {
     } else if (!user.emailVerifiedAt) {
       user = await tx.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() }, include: { contact: { select: { deletedAt: true } } } });
     }
-    const sessionToken = communityToken();
-    await tx.aiCommunitySession.create({ data: {
-      userId: user.id, tokenHash: communityTokenHash(sessionToken), identityHash: communityIdentityHash(user),
-      expiresAt: new Date(Date.now() + COMMUNITY_SESSION_SECONDS * 1000),
-    } });
-    return sessionToken;
+    return createCommunitySession(tx, user);
+  });
+}
+
+async function createCommunitySession(tx: Prisma.TransactionClient, user: User) {
+  const sessionToken = communityToken();
+  await tx.aiCommunitySession.create({ data: {
+    userId: user.id, tokenHash: communityTokenHash(sessionToken), identityHash: communityIdentityHash(user),
+    expiresAt: new Date(Date.now() + COMMUNITY_SESSION_SECONDS * 1000),
+  } });
+  return sessionToken;
+}
+
+// Google has verified that the person owns this address. Same account rules as
+// an email link. An unverified password signup with this address may have been
+// made by someone else: its password, reset links and provider bindings are
+// discarded before the owner enters (the same adoption as the client portal).
+export async function signInCommunityWithVerifiedEmail(input: { email: string; displayName: string }) {
+  const email = input.email.trim().toLowerCase();
+  const displayName = input.displayName.trim().slice(0, 80) || email.split('@')[0];
+  return prisma.$transaction(async (tx) => {
+    let user = await tx.user.findUnique({ where: { email }, include: { contact: { select: { deletedAt: true } } } });
+    if (user && (!user.isActive || !['PORTAL_USER', 'ADMIN'].includes(user.role) || user.contact?.deletedAt)) return null;
+    if (!user) {
+      user = await tx.user.create({ data: {
+        email, fullName: displayName,
+        passwordHash: `community-only:${communityToken()}`, role: 'PORTAL_USER', emailVerifiedAt: new Date(),
+      }, include: { contact: { select: { deletedAt: true } } } });
+    } else if (!user.emailVerifiedAt) {
+      await tx.user.update({ where: { id: user.id, authVersion: user.authVersion }, data: {
+        passwordHash: `community-only:${communityToken()}`, emailVerifiedAt: new Date(), authVersion: { increment: 1 },
+      } });
+      await tx.passwordResetToken.deleteMany({ where: { userId: user.id } });
+      await tx.clientOAuthAccount.deleteMany({ where: { userId: user.id } });
+      await tx.aiCommunitySession.deleteMany({ where: { userId: user.id } });
+      user = await tx.user.findUniqueOrThrow({ where: { id: user.id }, include: { contact: { select: { deletedAt: true } } } });
+    }
+    return createCommunitySession(tx, user);
   });
 }
 

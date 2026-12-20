@@ -3,6 +3,16 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
+import { GoogleIcon } from '@/features/client-portal/components/GoogleClientAuthCard';
+
+const GOOGLE_ERRORS: Record<string, string> = {
+  'google-annule': 'La connexion Google a été annulée. Vous pouvez réessayer ou utiliser votre courriel.',
+  'google-indisponible': 'La connexion avec Google est momentanément indisponible. Utilisez votre courriel ci-dessous.',
+  'google-expire': 'La connexion Google a expiré. Cliquez de nouveau sur « Continuer avec Google ».',
+  'google-courriel': 'Votre compte Google n’a pas d’adresse courriel vérifiée. Utilisez votre courriel ci-dessous.',
+  'compte-indisponible': 'Ce compte ne peut pas rejoindre la communauté. Écrivez-nous si vous pensez que c’est une erreur.',
+  'google-erreur': 'La connexion avec Google n’a pas fonctionné. Réessayez ou utilisez votre courriel.',
+};
 
 export function AiCommunityAccount() {
   const router = useRouter();
@@ -20,6 +30,12 @@ export function AiCommunityAccount() {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (/^[a-f0-9]{64}$/.test(token)) setVerification(token);
       else setError('Ce lien est invalide. Demandez un nouveau lien ci-dessous.');
+    }
+    // Error code set by the Google sign-in callback; erased from the address bar.
+    const googleError = new URLSearchParams(window.location.search).get('erreur');
+    if (googleError) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+      setError(GOOGLE_ERRORS[googleError] || GOOGLE_ERRORS['google-erreur']);
     }
   }, []);
 
@@ -68,7 +84,17 @@ export function AiCommunityAccount() {
       <button className="cta-primary mt-5" disabled={busy} onClick={() => void verify()}>{busy ? 'Connexion…' : 'Entrer dans la communauté'}</button>
     </div> : <form onSubmit={submit} className="brand-card mt-6 rounded-3xl p-6 sm:p-8">
       <h2 className="text-xl font-semibold">Rejoindre ou retrouver mon compte</h2>
-      <p className="mt-2 text-sm leading-6 text-[color:var(--site-muted)]">Recevez un lien personnel par courriel. Aucun mot de passe à retenir.</p>
+      <p className="mt-2 text-sm leading-6 text-[color:var(--site-muted)]">Le plus simple : utilisez votre compte Google (Gmail). Aucun mot de passe à créer.</p>
+      <a href="/api/ai-music/account/google/start"
+        className="mt-5 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border border-[color:var(--site-border)] bg-white px-5 py-3 text-base font-semibold shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--site-accent)]/40 focus-visible:ring-offset-2">
+        <GoogleIcon />
+        Continuer avec Google
+      </a>
+      <p className="mt-2 text-xs leading-5 text-[color:var(--site-muted)]">En continuant avec Google, vous acceptez la <Link href="/communaute-ia/charte" className="underline">charte de la communauté</Link> et les <Link href="/confidentialite" className="underline">informations sur la confidentialité</Link>. Votre nom Google sert de pseudo; vous pourrez le changer dans votre profil.</p>
+      <div className="my-6 flex items-center gap-3 text-sm text-[color:var(--site-muted)]" aria-hidden="true">
+        <span className="h-px flex-1 bg-[color:var(--site-border)]" />ou avec votre courriel<span className="h-px flex-1 bg-[color:var(--site-border)]" />
+      </div>
+      <p className="text-sm leading-6 text-[color:var(--site-muted)]">Recevez un lien personnel par courriel. Aucun mot de passe à retenir.</p>
       <label className="mt-5 block text-sm font-medium">Nom d’artiste ou pseudo
         <input name="displayName" required minLength={2} maxLength={80} autoComplete="nickname" placeholder="Votre nom dans la communauté" className="mt-2 w-full rounded-xl border border-[color:var(--site-border)] bg-white px-3 py-3" />
       </label>
