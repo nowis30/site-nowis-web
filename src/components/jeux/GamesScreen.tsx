@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Crown,
+  Drum,
   ExternalLink,
   Gamepad2,
   MessageCircleQuestionMark,
@@ -13,6 +14,7 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
+import { gameCatalog } from './gameCatalog';
 import { GamesGrid } from './GamesGrid';
 
 type FeaturedGame = {
@@ -33,6 +35,21 @@ type FeaturedGame = {
 };
 
 const featuredGames: FeaturedGame[] = [
+  {
+    name: 'Riposte',
+    eyebrow: 'Musique · 1 à 4 joueurs',
+    description:
+      'Joue de la batterie sur les chansons de NOWIS en solo ou invente une séquence et défie tes amis de la reproduire sur leur cellulaire.',
+    href: 'https://riposte-nowis.nowismorin.chatgpt.site/',
+    cta: 'Jouer à Riposte',
+    icon: <Drum size={28} />,
+    external: true,
+    border: 'border-lime-300/25 hover:border-lime-200/55',
+    glow: 'from-violet-500/25 via-pink-400/10 to-transparent',
+    iconStyle: 'border-lime-200/30 bg-lime-300/15 text-lime-100',
+    badgeStyle: 'border-lime-200/20 bg-lime-300/10 text-lime-100',
+    buttonStyle: 'bg-lime-300 text-lime-950 hover:bg-lime-200',
+  },
   {
     name: 'Combien de Oui?',
     eyebrow: 'Party · Cellulaires',
@@ -216,14 +233,14 @@ export function GamesScreen() {
           </h1>
 
           <p className="mx-auto mt-5 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base sm:leading-7">
-            Cinq grandes expériences NOWIS et 37 mini-jeux rapides, colorés et pensés pour le téléphone.
+            {featuredGames.length} grandes expériences NOWIS et {gameCatalog.length} mini-jeux rapides, colorés et pensés pour le téléphone.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 text-xs font-bold text-slate-200">
-            <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-2">🎮 42 expériences</span>
-            <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-2">⭐ 5 univers vedettes</span>
+            <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-2">🎮 {featuredGames.length + gameCatalog.length} expériences</span>
+            <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-2">⭐ {featuredGames.length} univers vedettes</span>
             <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-2">📱 Téléphone d’abord</span>
-            <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-2">⚡ 37 mini-jeux instantanés</span>
+            <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-2">⚡ {gameCatalog.length} mini-jeux instantanés</span>
           </div>
         </section>
 
@@ -236,7 +253,7 @@ export function GamesScreen() {
               </div>
               <h2 className="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">Les grands univers à découvrir</h2>
             </div>
-            <span className="hidden text-sm font-semibold text-slate-400 sm:block">Cinq expériences, cinq styles de jeu</span>
+            <span className="hidden text-sm font-semibold text-slate-400 sm:block">{featuredGames.length} expériences, autant de styles de jeu</span>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-5">
@@ -251,7 +268,7 @@ export function GamesScreen() {
             <div>
               <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.18em] text-cyan-200">
                 <Zap size={14} />
-                37 mini-jeux
+                {gameCatalog.length} mini-jeux
               </div>
               <h2 className="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">À quoi veux-tu jouer maintenant?</h2>
             </div>
