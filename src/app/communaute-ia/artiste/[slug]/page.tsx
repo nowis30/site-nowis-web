@@ -8,6 +8,7 @@ import { buildMetadata } from '@/lib/seo';
 import { ArtistCommunityActions } from '@/components/community/ArtistCommunityActions';
 import { CommunityMediaPlayer } from '@/components/community/CommunityMediaPlayer';
 import { CommunityNavigation } from '@/components/community/CommunityNavigation';
+import { ArtistProfileArtwork } from '@/components/community/ArtistProfileArtwork';
 import { ARTIST_CATALOG_PAGE_SIZE, artistCatalogPage, portfolioExcerpt, portfolioSections } from '@/lib/artist-portfolio';
 
 export const dynamic = 'force-dynamic';
@@ -64,25 +65,9 @@ export default async function PublicAiArtistPage(props: { params: Promise<{ slug
         <CommunityNavigation />
 
         <div className="brand-card mt-6 min-w-0 overflow-hidden rounded-[2rem] [overflow-wrap:anywhere]">
-          <div className="relative h-48 bg-[color:var(--site-bg-soft)] sm:h-64">
-            {profile.bannerUrl ? (
-              <Image src={profile.bannerUrl} alt="" fill priority sizes="(max-width: 1100px) 100vw, 1100px" className="object-cover" />
-            ) : (
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(184,111,61,.25),transparent_35%),linear-gradient(135deg,#f6eadc,#ead5bc)]" />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/35 to-transparent" />
-          </div>
+          <ArtistProfileArtwork name={profile.displayName} avatarUrl={profile.avatarUrl} bannerUrl={profile.bannerUrl} priority />
 
-          <div className="relative p-6 pt-16 sm:p-8 sm:pt-20">
-            <div className="absolute -top-14 left-6 h-28 w-28 overflow-hidden rounded-full border-4 border-white bg-[color:var(--site-bg-soft)] shadow-lg sm:left-8">
-              {profile.avatarUrl ? (
-                <Image src={profile.avatarUrl} alt={`Photo de ${profile.displayName}`} fill sizes="112px" className="object-cover" />
-              ) : (
-                <div className="flex h-full items-center justify-center text-3xl font-bold text-[color:var(--site-accent-strong)]">
-                  {profile.displayName.slice(0, 1).toUpperCase()}
-                </div>
-              )}
-            </div>
+          <div className="relative px-4 pb-6 pt-3 sm:px-8 sm:pb-8 sm:pt-4">
             <p className="nm-eyebrow">Artiste de la communauté</p>
             <h1 className="mt-2 font-display text-4xl text-[color:var(--site-heading)] sm:text-5xl">{profile.displayName}</h1>
             {profile.bio ? <p className="mt-4 max-w-3xl text-base leading-8 text-[color:var(--site-muted)]">{portfolioExcerpt(profile.bio, 420)}</p> : null}

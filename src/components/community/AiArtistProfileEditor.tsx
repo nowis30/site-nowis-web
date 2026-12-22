@@ -1,10 +1,12 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import { CommunityNavigation } from './CommunityNavigation';
 import { appendPortfolioHeading, ARTIST_BIO_MAX, PORTFOLIO_PROMPTS } from '@/lib/artist-portfolio';
+import { ARTWORK_MAX_SOURCE_BYTES, type ArtworkPurpose } from '@/lib/artist-artwork';
+import { ArtistProfileArtwork } from './ArtistProfileArtwork';
+import { ArtistArtworkCropper } from './ArtistArtworkCropper';
 
 type Profile = {
   id: string;
@@ -34,6 +36,11 @@ export function AiArtistProfileEditor() {
   const [contactByNowis, setContactByNowis] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
+  const [cropDraft, setCropDraft] = useState<{ purpose: ArtworkPurpose; file: File } | null>(null);
+  const [artworkNotice, setArtworkNotice] = useState('');
+  const [artworkError, setArtworkError] = useState('');
+  const [brokenImages, setBrokenImages] = useState<{ avatar?: boolean; banner?: boolean }>({});
+  const [artworkChanged, setArtworkChanged] = useState(false);
   const [message, setMessage] = useState('');
   const [loadError, setLoadError] = useState('');
   const [isError, setIsError] = useState(false);
@@ -67,36 +74,57 @@ export function AiArtistProfileEditor() {
     return () => controller.abort();
   }, []);
 
-  async function uploadImage(purpose: 'avatar' | 'banner', event: ChangeEvent<HTMLInputElement>) {
+  function selectImage(purpose: ArtworkPurpose, event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
+    setArtworkError('');
+    setArtworkNotice('');
+    if (file.size > ARTWORK_MAX_SOURCE_BYTES) { setArtworkError('Choisissez une image de moins de 30 Mo.'); return; }
+    if (!/^image\/(jpeg|png|webp|avif|heic|heif)$/i.test(file.type) && !(!file.type && /\.(jpg|jpeg|png|webp|avif|heic|heif)$/i.test(file.name))) {
+      setArtworkError('Choisissez une photo JPG, PNG ou WebP.'); return;
+    }
+    setCropDraft({ purpose, file });
+  }
+
+  async function uploadCroppedImage(purpose: ArtworkPurpose, image: Blob) {
     setUploading(purpose);
-    setMessage('');
-    setIsError(false);
+    setArtworkNotice('');
+    setArtworkError('');
     try {
-      const presign = await fetch('/api/ai-music/upload-image/presign', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fileName: file.name, mimeType: file.type, size: file.size, purpose }),
+      const response = await fetch(`/api/ai-music/artwork?purpose=${purpose}`, {
+        method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: image,
       });
-      const data = await presign.json() as { uploadUrl?: string; file?: { url: string }; message?: string };
-      if (!presign.ok || !data.uploadUrl || !data.file?.url) throw new Error(data.message || 'Envoi impossible.');
-      const upload = await fetch(data.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
-      if (!upload.ok) throw new Error('Le téléversement de l’image a échoué.');
+      const data = await response.json().catch(() => null) as { file?: { url: string }; message?: string } | null;
+      if (!response.ok || !data?.file?.url) throw new Error(data?.message || 'Envoi impossible. Réessayez dans quelques instants.');
+      // Verify that the uploaded image can be delivered before replacing the
+      // existing picture in the profile draft.
+      const preview = new window.Image();
+      preview.src = data.file.url;
+      try { await preview.decode(); } catch { throw new Error('L’image a été envoyée, mais elle est inaccessible. Votre image actuelle est conservée.'); }
       if (purpose === 'avatar') setAvatarUrl(data.file.url);
       else setBannerUrl(data.file.url);
-    } catch (error) {
-      setIsError(true);
-      setMessage(error instanceof Error ? error.message : 'Envoi impossible.');
+      setBrokenImages((previous) => ({ ...previous, [purpose]: false }));
+      setArtworkChanged(true);
+      setCropDraft(null);
+      setArtworkNotice('Image prête. Enregistrez votre profil pour publier le changement.');
     } finally {
       setUploading(null);
-      event.target.value = '';
     }
+  }
+
+  function removeImage(purpose: ArtworkPurpose) {
+    if (purpose === 'avatar') setAvatarUrl(null);
+    else setBannerUrl(null);
+    setBrokenImages((previous) => ({ ...previous, [purpose]: false }));
+    setArtworkChanged(true);
+    setArtworkNotice('Image retirée de l’aperçu. Enregistrez votre profil pour appliquer le changement.');
+    setArtworkError('');
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || uploading) return;
+    if (busy || uploading || cropDraft) return;
     setBusy(true);
     setMessage('');
     setIsError(false);
@@ -112,6 +140,8 @@ export function AiArtistProfileEditor() {
       if (!response.ok || !data.profile) throw new Error(data.message || 'Impossible d’enregistrer le profil.');
       setProfile(data.profile);
       setContactEmailPublic(data.profile.contactEmailPublic);
+      setArtworkChanged(false);
+      setArtworkNotice(artworkChanged ? (data.profile.moderationStatus === 'REJECTED' ? 'Images enregistrées. Le profil reste masqué.' : 'Images enregistrées et publiées.') : '');
       setMessage(data.message || 'Profil enregistré.');
     } catch (error) {
       setIsError(true);
@@ -152,24 +182,32 @@ export function AiArtistProfileEditor() {
       {profile?.moderationStatus === 'REJECTED' ? <p role="status" className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Votre profil a été masqué par la modération. Vous pouvez modifier votre présentation, mais seule l’équipe NOWIS peut rétablir sa visibilité.</p> : null}
 
       <form onSubmit={save} className="brand-card mt-7 rounded-[2rem] p-5 sm:p-8">
-        <div className="relative min-h-40 overflow-hidden rounded-[1.5rem] bg-[color:var(--site-bg-soft)]">
-          {bannerUrl ? <Image src={bannerUrl} alt="" fill sizes="(max-width: 900px) 100vw, 900px" className="object-cover" /> : null}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
-          <label className="absolute bottom-4 right-4 cursor-pointer rounded-xl bg-white px-4 py-2 text-sm font-semibold shadow">
-            {uploading === 'banner' ? 'Envoi…' : 'Changer la bannière'}
-            <input className="sr-only" type="file" disabled={busy || Boolean(uploading)} accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadImage('banner', event)} />
-          </label>
-        </div>
-
-        <div className="-mt-10 ml-5 flex items-end gap-4">
-          <div className="relative h-28 w-28 overflow-hidden rounded-full border-4 border-white bg-[color:var(--site-bg-soft)] shadow">
-            {avatarUrl ? <Image src={avatarUrl} alt="Photo du profil artiste" fill sizes="112px" className="object-cover" /> : null}
+        <section aria-labelledby="artwork-title">
+          <h2 id="artwork-title" className="font-display text-2xl text-[color:var(--site-heading)]">Photo et bannière</h2>
+          <p className="mt-1 text-sm leading-6 text-[color:var(--site-muted)]">Aperçu de votre page publique. Choisissez une image, puis ajustez son cadrage avant de l’utiliser.</p>
+          <div className="mt-4 overflow-hidden rounded-2xl border border-[color:var(--site-border)]">
+            <ArtistProfileArtwork name={displayName} avatarUrl={avatarUrl} bannerUrl={bannerUrl} onBroken={(purpose) => setBrokenImages((value) => ({ ...value, [purpose]: true }))} />
+            <div className="px-4 pb-5 pt-2 sm:px-8"><p className="font-display text-2xl text-[color:var(--site-heading)] [overflow-wrap:anywhere]">{displayName || 'Votre nom d’artiste'}</p></div>
           </div>
-          <label className="mb-2 cursor-pointer rounded-xl border border-[color:var(--site-border)] bg-white px-4 py-2 text-sm font-semibold">
-            {uploading === 'avatar' ? 'Envoi…' : 'Photo de profil'}
-            <input className="sr-only" type="file" disabled={busy || Boolean(uploading)} accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadImage('avatar', event)} />
-          </label>
-        </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            {(['avatar', 'banner'] as const).map((purpose) => <div key={purpose} className="rounded-xl border border-[color:var(--site-border)] p-4">
+              <p className="font-semibold text-[color:var(--site-heading)]">{purpose === 'avatar' ? 'Photo de profil' : 'Bannière'}</p>
+              <p className="mt-1 text-xs text-[color:var(--site-muted)]">{purpose === 'avatar' ? 'Format carré, affiché en cercle' : 'Format panoramique 3:1, identique sur mobile et ordinateur'}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <label className={`cta-secondary cursor-pointer focus-within:ring-2 focus-within:ring-[color:var(--site-accent-strong)] ${busy || uploading || cropDraft ? 'pointer-events-none opacity-50' : ''}`}>
+                  Choisir {purpose === 'avatar' ? 'une photo' : 'une bannière'}
+                  <input aria-label={purpose === 'avatar' ? 'Choisir une photo' : 'Choisir une bannière'} className="sr-only" type="file" disabled={busy || Boolean(uploading) || Boolean(cropDraft)} accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" onChange={(event) => selectImage(purpose, event)} />
+                </label>
+                {(purpose === 'avatar' ? avatarUrl : bannerUrl) ? <button type="button" className="cta-secondary" disabled={busy || Boolean(uploading) || Boolean(cropDraft)} onClick={() => removeImage(purpose)}>Retirer</button> : null}
+              </div>
+              {brokenImages[purpose] ? <p role="alert" className="mt-2 text-xs text-red-700">Cette image ne peut pas être affichée. Choisissez un nouveau fichier.</p> : null}
+            </div>)}
+          </div>
+          {cropDraft ? <ArtistArtworkCropper key={cropDraft.purpose} purpose={cropDraft.purpose} file={cropDraft.file} busy={Boolean(uploading)} onCancel={() => setCropDraft(null)} onApply={(image) => uploadCroppedImage(cropDraft.purpose, image)} /> : null}
+          {artworkError ? <p role="alert" className="mt-3 text-sm text-red-700">{artworkError}</p> : null}
+          {artworkNotice ? <p role="status" className="mt-3 text-sm text-[color:var(--site-accent-strong)]">{artworkNotice}</p> : null}
+          {artworkChanged && !cropDraft ? <button type="submit" className="cta-primary mt-4" disabled={busy || Boolean(uploading)}>{busy ? 'Enregistrement…' : 'Enregistrer les images et le profil'}</button> : null}
+        </section>
 
         <label className="mt-7 block text-sm font-medium text-[color:var(--site-heading)]">
           Nom d’artiste
@@ -204,7 +242,7 @@ export function AiArtistProfileEditor() {
           <label className="mt-4 flex items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 h-4 w-4" checked={contactByNowis} onChange={(event) => setContactByNowis(event.target.checked)} /><span>J’accepte que l’équipe NOWIS me contacte au sujet de mes créations et de collaborations. Je peux retirer ce choix ici à tout moment.</span></label>
         </fieldset>
         {message ? <p role={isError ? 'alert' : 'status'} className={`mt-4 text-sm ${isError ? 'text-red-700' : 'text-[color:var(--site-accent-strong)]'}`}>{message}</p> : null}
-        <button className="cta-primary mt-5" disabled={busy || Boolean(uploading)}>{busy ? 'Enregistrement…' : 'Enregistrer mon profil'}</button>
+        <button className="cta-primary mt-5" disabled={busy || Boolean(uploading) || Boolean(cropDraft)}>{busy ? 'Enregistrement…' : 'Enregistrer mon profil'}</button>
       </form>
     </section>
   );

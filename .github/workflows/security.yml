@@ -98,7 +98,12 @@ jobs:
           npm run prisma:migrate:deploy
       - name: Portfolio and community tests
         run: |
-          node --import tsx --test scripts/artist-portfolio.test.ts scripts/ai-community-social.test.ts
+          node --import tsx --test scripts/artist-artwork.test.ts scripts/artist-portfolio.test.ts scripts/ai-community-social.test.ts
           node --test scripts/community-withdrawal-ui.test.cjs
           npx tsx scripts/community-integration.test.ts
           npx tsx scripts/community-withdrawal.test.ts
+      - name: Verify artwork cropping and mobile layout in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/nowis-artwork-browser" --no-save --package-lock=false playwright@1.55.1
+          "$RUNNER_TEMP/nowis-artwork-browser/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/nowis-artwork-browser/node_modules" node scripts/artist-artwork-browser.test.cjs
