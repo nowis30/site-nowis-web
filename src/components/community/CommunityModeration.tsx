@@ -32,7 +32,7 @@ export function CommunityModeration() {
     setFeedback('');
     setFailed(false);
     try {
-      const response = await fetch('/api/ai-music/moderation', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: item.kind, id: item.id, status: decision, expectedStatus: item.moderationStatus, ...(item.kind === 'profile' ? { expectedUpdatedAt: item.updatedAt } : {}) }) });
+      const response = await fetch('/api/ai-music/moderation', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: item.kind, id: item.id, status: decision, expectedStatus: item.moderationStatus, ...((item.kind === 'profile' || item.kind === 'share') ? { expectedUpdatedAt: item.updatedAt } : {}) }) });
       const body = await response.json();
       if (response.status === 409) refresh();
       if (!response.ok) throw new Error(body.message || 'La décision n’a pas pu être enregistrée.');

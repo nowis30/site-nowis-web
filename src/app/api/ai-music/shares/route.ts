@@ -6,6 +6,7 @@ import { consumeContactRateLimit } from '@/lib/contact-rate-limit';
 import { getRadioUser, radioError, RadioHttpError, radioIpHash, radioJson, readRadioJson } from '@/lib/radio-api';
 import { approvedShare, assertCommunityOrigin } from '@/lib/ai-community-api';
 import { communityModerationReason, ratingSummary } from '@/lib/ai-community-policy';
+import { SONG_DESCRIPTION_MAX, SONG_DESCRIPTION_JSON_MAX } from '@/lib/artist-portfolio';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +30,7 @@ const shareSchema = z.object({
   genre: z.string().trim().max(80).nullable().optional(),
   listenUrl: httpsUrl,
   coverUrl: httpsUrl.nullable().optional(),
-  description: z.string().trim().max(800).nullable().optional(),
+  description: z.string().trim().max(SONG_DESCRIPTION_MAX).nullable().optional(),
   rightsConfirmed: z.boolean().refine(Boolean, 'Vous devez confirmer que vous avez le droit de partager cette création.'),
   website: z.string().max(0).optional(),
 }).strict();
@@ -152,7 +153,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     assertCommunityOrigin(request);
-    const payload = shareSchema.parse(await readRadioJson(request));
+    const payload = shareSchema.parse(await readRadioJson(request, SONG_DESCRIPTION_JSON_MAX));
     const user = await getRadioUser(request);
     if (!user) return radioJson({ message: 'Connectez-vous pour publier une création.' }, 401);
     const profile = user

@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
       prisma.aiArtistProfile.findMany({ where: pending, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], ...pagination,
         select: { ...moderationFields, updatedAt: true, displayName: true, bio: true, avatarUrl: true, bannerUrl: true, contactEmail: true, contactEmailPublic: true } }),
       prisma.aiMusicShare.findMany({ where: { ...pending, withdrawnAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], ...pagination,
-        select: { ...moderationFields, artistName: true, title: true, aiTool: true, genre: true, description: true, listenUrl: true, coverUrl: true } }),
+        select: { ...moderationFields, updatedAt: true, artistName: true, title: true, aiTool: true, genre: true, description: true, listenUrl: true, coverUrl: true } }),
       prisma.aiMusicComment.findMany({ where: pending, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], ...pagination,
         select: { ...moderationFields, displayName: true, message: true } }),
       prisma.aiCommunityChatMessage.findMany({ where: pending, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], ...pagination,
@@ -58,11 +58,11 @@ export async function PATCH(request: NextRequest) {
     assertCommunityOrigin(request);
     await requireModerator(request);
     const { kind, id, status, expectedStatus, expectedUpdatedAt } = schema.parse(await readRadioJson(request));
-    if (kind === 'profile' && !expectedUpdatedAt) return radioJson({ message: 'Rechargez le profil avant de le modérer.' }, 400);
+    if ((kind === 'profile' || kind === 'share') && !expectedUpdatedAt) return radioJson({ message: 'Rechargez le contenu avant de le modérer.' }, 409);
     const where = { id, moderationStatus: expectedStatus };
     const data = { moderationStatus: status };
     const result = kind === 'profile' ? await prisma.aiArtistProfile.updateMany({ where: { ...where, updatedAt: new Date(expectedUpdatedAt!) }, data })
-      : kind === 'share' ? await prisma.aiMusicShare.updateMany({ where: { ...where, withdrawnAt: null }, data: { ...data, isPublished: status === 'APPROVED' } })
+      : kind === 'share' ? await prisma.aiMusicShare.updateMany({ where: { ...where, withdrawnAt: null, updatedAt: new Date(expectedUpdatedAt!) }, data: { ...data, isPublished: status === 'APPROVED' } })
         : kind === 'comment' ? await prisma.aiMusicComment.updateMany({ where, data })
           : kind === 'chat' ? await prisma.aiCommunityChatMessage.updateMany({ where, data })
             : await prisma.aiCommunityMessage.updateMany({ where, data });

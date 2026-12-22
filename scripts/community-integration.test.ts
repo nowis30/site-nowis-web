@@ -85,8 +85,9 @@ async function main() {
     assert.equal(noOrigin.status, 403);
     assert.equal((await me.PUT(request('me', '', 'PUT', { displayName: 'Alice' }))).status, 401);
     assert.equal((await moderation.GET(request('moderation', alice.token))).status, 403);
+    const longBio = `Des chansons de test\n\n## Mon univers artistique\n${'Musique et émotion '.repeat(1200)}\nFIN DU PORTFOLIO`;
     const aliceProfile = (await expect(await me.PUT(request('me', alice.token, 'PUT', {
-      displayName: `Alice ${run}`, bio: 'Des chansons de test', contactEmail: 'private@example.test', contactEmailPublic: false,
+      displayName: `Alice ${run}`, bio: longBio, contactEmail: 'private@example.test', contactEmailPublic: false,
     })), 200)).profile;
     const bobProfile = (await expect(await me.PUT(request('me', bob.token, 'PUT', { displayName: `Bob ${run}` })), 200)).profile;
     assert.equal((await artist.GET(request(`artists/${aliceProfile.slug}`), { params: Promise.resolve({ slug: aliceProfile.slug }) })).status, 404);
@@ -103,6 +104,8 @@ async function main() {
     assert.ok(listed.artists.some((entry: { id: string; sharesCount: number }) => entry.id === bobProfile.id && entry.sharesCount === 0));
     assert.ok(!JSON.stringify(listed).includes('private@example.test'));
     const publicAlice = await expect(await artist.GET(request(`artists/${aliceProfile.slug}`), { params: Promise.resolve({ slug: aliceProfile.slug }) }), 200);
+    assert.equal(publicAlice.profile.bio, longBio);
+    assert.ok(listed.artists.find((entry: { id: string }) => entry.id === aliceProfile.id).bio.length <= 320);
     assert.equal(publicAlice.profile.contactEmail, null);
     assert.ok(!JSON.stringify(publicAlice).includes(alice.user.email));
     assert.ok(!JSON.stringify(publicAlice).includes('private@example.test'));
@@ -252,7 +255,7 @@ async function main() {
     };
     try {
       await expect(await me.PUT(request('me', alice.token, 'PUT', {
-        displayName: aliceProfile.displayName, bio: 'Des chansons de test', contactEmail: 'private@example.test', contactEmailPublic: false,
+        displayName: aliceProfile.displayName, bio: longBio, contactEmail: 'private@example.test', contactEmailPublic: false,
         allowMessages: false,
       })), 409);
       assert.equal(rejectionInterleaved, true);
