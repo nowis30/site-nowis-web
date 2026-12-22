@@ -1,10 +1,10 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { chromium } = require('playwright');
-const base = 'http://127.0.0.1:3110';
+const base = 'http://localhost:3110';
 
 async function main() {
-  const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '--port', '3110'], { stdio: 'inherit', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', NOWIS_NEXT_DIST_DIR: '.next-community-preview' } });
+  const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--port', '3110'], { stdio: 'inherit', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', NOWIS_NEXT_DIST_DIR: '.next-community-preview' } });
   let browser;
   try {
     for (let retry = 0; retry < 100; retry++) {
@@ -15,6 +15,9 @@ async function main() {
     browser = await chromium.launch({ headless: true, ...(process.env.ARTWORK_CHROME_PATH ? { executablePath: process.env.ARTWORK_CHROME_PATH } : {}) });
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     page.setDefaultTimeout(30000);
+    page.on('pageerror', error => console.error('Browser exception:', error.message));
+    page.on('console', message => { if (message.type() === 'error') console.error('Browser error:', message.text()); });
+    page.on('requestfailed', request => console.error('Browser request failed:', request.url(), request.failure()?.errorText));
     const profile = { id: 'fixture', slug: 'fixture', displayName: 'Artiste de test', bio: '', avatarUrl: null, bannerUrl: null, contactEmail: null, contactEmailPublic: false, allowMessages: true, contactByNowis: false, moderationStatus: 'APPROVED' };
     const uploaded = new Map();
     let saved;
@@ -35,7 +38,7 @@ async function main() {
       return route.fulfill({ contentType: 'image/jpeg', body: uploaded.get(purpose) });
     });
     await page.goto(`${base}/communaute-ia/profil`);
-    await page.getByLabel('Choisir une photo', { exact: true }).waitFor();
+    try { await page.getByLabel('Choisir une photo', { exact: true }).waitFor({ state: 'attached' }); } catch (error) { console.error('Editor content:', (await page.locator('body').innerText()).slice(0, 2000)); throw error; }
     const testImage = Buffer.from(await page.evaluate(() => {
       const canvas = document.createElement('canvas'); canvas.width = 900; canvas.height = 1400;
       const ctx = canvas.getContext('2d'); ctx.fillStyle = '#ba3434'; ctx.fillRect(0, 0, 900, 700); ctx.fillStyle = '#234c96'; ctx.fillRect(0, 700, 900, 700);
