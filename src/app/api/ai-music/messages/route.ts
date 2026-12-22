@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
       prisma.aiArtistProfile.findUnique({ where: { userId: user.id }, select: { id: true, moderationStatus: true } }),
     ]);
     if (!sender) return radioJson({ message: 'Créez votre profil pour permettre à l’artiste de vous répondre.' }, 409);
-    if (sender.moderationStatus !== 'APPROVED') return radioJson({ message: 'Votre profil doit être approuvé avant l’envoi de messages privés.' }, 409);
+    if (sender.moderationStatus !== 'APPROVED') return radioJson({ message: 'Votre profil artiste doit être public pour envoyer des messages privés.' }, 409);
     if (!recipient) return radioJson({ message: 'Artiste introuvable.' }, 404);
     if (recipient.userId === user.id) return radioJson({ message: 'Choisissez un autre membre.' }, 400);
     if (!recipient.allowMessages) return radioJson({ message: 'Cet artiste a désactivé les messages privés.' }, 403);

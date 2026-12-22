@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
     await communityLimit(user.id, 'chat', 15);
     const profile = await prisma.aiArtistProfile.findUnique({ where: { userId: user.id }, select: { displayName: true, moderationStatus: true } });
     if (!profile || profile.moderationStatus !== 'APPROVED') {
-      return radioJson({ message: 'Créez votre profil public et attendez son approbation avant de participer au salon.' }, 409);
+      return radioJson({ message: 'Votre profil artiste doit être public pour participer au salon.' }, 409);
     }
     const displayName = profile.displayName;
     await prisma.aiCommunityChatMessage.create({ data: { userId: user.id, displayName, message, moderationStatus: 'PENDING',

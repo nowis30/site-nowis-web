@@ -61,14 +61,12 @@ export async function PUT(request: NextRequest) {
     const payload = profileSchema.parse(await readRadioJson(request, ARTIST_PROFILE_JSON_MAX));
     await communityLimit(user.id, 'profile', 10);
     const existing = await prisma.aiArtistProfile.findUnique({ where: { userId: user.id }, select: { ...profileSelect, moderationReason: true, updatedAt: true } });
-    const publicPresentationChanged = !existing || existing.displayName !== payload.displayName || (existing.bio || null) !== (payload.bio || null)
-      || existing.avatarUrl !== (payload.avatarUrl || null) || existing.bannerUrl !== (payload.bannerUrl || null)
-      || (!existing.contactEmailPublic && payload.contactEmailPublic)
-      || (payload.contactEmailPublic && existing.contactEmail !== (payload.contactEmail || null));
-    const moderationStatus = publicPresentationChanged ? 'PENDING' : existing!.moderationStatus;
-    const moderationReason = publicPresentationChanged
-      ? communityModerationReason(`${payload.displayName} ${payload.bio || ''} ${payload.contactEmailPublic ? payload.contactEmail || '' : ''}`)
-      : existing!.moderationReason;
+    // New and edited profiles publish immediately, including legacy pending
+    // profiles on their next save. An explicit moderator removal is different:
+    // only a moderator may restore it, never a member editing their biography.
+    const moderationStatus: 'REJECTED' | 'APPROVED' = existing?.moderationStatus === 'REJECTED' ? 'REJECTED' : 'APPROVED';
+    const moderationReason = moderationStatus === 'REJECTED' ? existing!.moderationReason
+      : communityModerationReason(`${payload.displayName} ${payload.bio || ''} ${payload.contactEmailPublic ? payload.contactEmail || '' : ''}`);
 
     const data = {
       displayName: payload.displayName,
@@ -102,8 +100,8 @@ export async function PUT(request: NextRequest) {
           select: profileSelect,
         });
 
-    return radioJson({ profile, pending: moderationStatus === 'PENDING', message: moderationStatus === 'PENDING'
-      ? 'Profil enregistré. Sa présentation sera visible après modération.' : 'Préférences enregistrées.' });
+    return radioJson({ profile, pending: false, message: moderationStatus === 'REJECTED'
+      ? 'Profil enregistré. Il reste masqué à la suite d’une décision de modération.' : 'Profil enregistré et publié immédiatement.' });
   } catch (error) {
     return radioError(error);
   }

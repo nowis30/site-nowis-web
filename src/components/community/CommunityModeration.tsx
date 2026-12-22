@@ -47,7 +47,7 @@ export function CommunityModeration() {
   return (
     <section className="nm-section">
       <CommunityNavigation />
-      <header className="mt-8"><p className="nm-eyebrow">Équipe NOWIS</p><h1 className="nm-page-title">Modération de la communauté.</h1><p className="nm-intro">Vérifiez chaque contenu avant publication ou transmission. Une critique constructive peut être publiée; une insulte ou une attaque personnelle doit être refusée.</p></header>
+      <header className="mt-8"><p className="nm-eyebrow">Équipe NOWIS</p><h1 className="nm-page-title">Modération de la communauté.</h1><p className="nm-intro">Les profils d’artistes sont publiés immédiatement et peuvent être masqués en cas d’abus. Vérifiez les autres contenus avant publication ou transmission.</p></header>
       {error ? <p role="alert" className="mt-5 text-sm text-red-700">{error}</p> : null}
       {status === 401 || status === 403 ? <p className="mt-5 text-sm">Cet espace est réservé aux administrateurs NOWIS. <Link className="nm-text-link" href="/communaute-ia/compte">Connexion avec le courriel administrateur</Link></p> : null}
       <div role="group" aria-label="Statut des contenus" className="mt-7 flex flex-wrap gap-3">

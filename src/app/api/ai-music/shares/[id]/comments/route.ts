@@ -32,7 +32,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
 
     const profile = await prisma.aiArtistProfile.findUnique({ where: { userId: user.id }, select: { displayName: true, moderationStatus: true } });
     if (!profile || profile.moderationStatus !== 'APPROVED') {
-      return radioJson({ message: 'Créez votre profil public et attendez son approbation avant de commenter.' }, 409);
+      return radioJson({ message: 'Votre profil artiste doit être public pour commenter.' }, 409);
     }
     await prisma.aiMusicComment.create({
       data: {
