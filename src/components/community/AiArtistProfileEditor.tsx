@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import { CommunityNavigation } from './CommunityNavigation';
+import { appendPortfolioHeading, ARTIST_BIO_MAX, PORTFOLIO_PROMPTS } from '@/lib/artist-portfolio';
 
 type Profile = {
   id: string;
@@ -176,12 +177,22 @@ export function AiArtistProfileEditor() {
           <input required minLength={2} maxLength={80} value={displayName} onChange={(event) => setDisplayName(event.target.value)}
             className="mt-1.5 w-full rounded-xl border border-[color:var(--site-border)] bg-white px-3 py-3" />
         </label>
-        <label className="mt-4 block text-sm font-medium text-[color:var(--site-heading)]">
-          Biographie
-          <textarea maxLength={600} value={bio} onChange={(event) => setBio(event.target.value)}
-            placeholder="Votre style, vos influences, ce que vous aimez créer avec l’IA…"
-            className="mt-1.5 min-h-32 w-full rounded-xl border border-[color:var(--site-border)] bg-white px-3 py-3" />
-        </label>
+        <section className="mt-8" aria-labelledby="portfolio-editor-title">
+          <h2 id="portfolio-editor-title" className="font-display text-2xl text-[color:var(--site-heading)]">Biographie et portfolio</h2>
+          <p className="mt-2 text-sm leading-6 text-[color:var(--site-muted)]">Organisez votre présentation avec des rubriques facultatives qui deviendront des titres sur votre page publique.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {PORTFOLIO_PROMPTS.map(({ title, prompt }) => <button type="button" key={title} disabled={busy || bio.length >= ARTIST_BIO_MAX || bio.split(/\r?\n/).some((line) => line.trim() === `## ${title}`)}
+              className="rounded-xl border border-[color:var(--site-border)] bg-[color:var(--site-bg-soft)] p-3 text-left disabled:opacity-50"
+              onClick={() => setBio((value) => appendPortfolioHeading(value, title))}>
+              <span className="block text-sm font-semibold">+ {title}</span><span className="mt-1 block text-xs leading-5 text-[color:var(--site-muted)]">{prompt}</span>
+            </button>)}
+          </div>
+          <label htmlFor="artist-bio" className="mt-5 block text-sm font-medium text-[color:var(--site-heading)]">Votre texte</label>
+          <textarea id="artist-bio" aria-describedby="artist-bio-help" maxLength={ARTIST_BIO_MAX} value={bio} onChange={(event) => setBio(event.target.value)} rows={18}
+            placeholder="Votre histoire, vos influences, vos idées, vos projets…"
+            className="mt-1.5 min-h-80 w-full resize-y rounded-xl border border-[color:var(--site-border)] bg-white px-4 py-3 leading-7" />
+          <p id="artist-bio-help" className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-[color:var(--site-muted)]"><span>Utilisez « ## Titre » sur une ligne pour créer une nouvelle rubrique.</span><span>{bio.trim() ? bio.trim().split(/\s+/).length : 0} mots · {bio.length.toLocaleString('fr-CA')} / {ARTIST_BIO_MAX.toLocaleString('fr-CA')} caractères</span></p>
+        </section>
         <fieldset className="mt-7 rounded-2xl border border-[color:var(--site-border)] p-5">
           <legend className="px-2 font-semibold text-[color:var(--site-heading)]">Contacts et échanges</legend>
           <label className="block text-sm font-medium">Courriel de contact {contactByNowis || contactEmailPublic ? '(requis pour les options choisies)' : '(facultatif)'}

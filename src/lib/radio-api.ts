@@ -27,7 +27,7 @@ export function radioError(error: unknown) {
   console.error('[RADIO_API]', error instanceof Error ? error.name : 'UnknownError');
   return radioJson({ message: 'Le service est momentanément indisponible. Réessayez dans un instant.' }, 503);
 }
-export async function readRadioJson(request: NextRequest): Promise<unknown> {
+export async function readRadioJson(request: NextRequest, maxBytes = 8192): Promise<unknown> {
   const origin = request.headers.get('origin');
   // Next can normalize the internal request hostname behind a proxy or in development.
   // Reuse the explicit public-site / exact-preview allowlist, never a caller-supplied Host.
@@ -45,7 +45,7 @@ export async function readRadioJson(request: NextRequest): Promise<unknown> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > 8192) { await reader.cancel(); throw new RadioHttpError(413, 'Le texte est trop long.'); }
+    if (size > maxBytes) { await reader.cancel(); throw new RadioHttpError(413, 'Le texte est trop long.'); }
     chunks.push(value);
   }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }

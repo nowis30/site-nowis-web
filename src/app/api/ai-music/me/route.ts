@@ -5,12 +5,13 @@ import { prisma } from '@/lib/prisma';
 import { getRadioUser, radioError, RadioHttpError, radioJson, readRadioJson } from '@/lib/radio-api';
 import { assertCommunityOrigin, communityLimit } from '@/lib/ai-community-api';
 import { communityModerationReason } from '@/lib/ai-community-policy';
+import { ARTIST_BIO_MAX, ARTIST_PROFILE_JSON_MAX } from '@/lib/artist-portfolio';
 
 const httpsUrl = z.string().trim().url().max(1200).refine((value) => new URL(value).protocol === 'https:', 'Le lien doit utiliser HTTPS.');
 
 const profileSchema = z.object({
   displayName: z.string().trim().min(2, 'Indiquez un nom d’artiste.').max(80),
-  bio: z.string().trim().max(600).nullable().optional(),
+  bio: z.string().trim().max(ARTIST_BIO_MAX, 'La biographie dépasse 64 000 caractères.').nullable().optional(),
   avatarUrl: httpsUrl.nullable().optional(),
   bannerUrl: httpsUrl.nullable().optional(),
   contactEmail: z.string().trim().email().max(254).nullable().optional(),
@@ -57,7 +58,7 @@ export async function PUT(request: NextRequest) {
     const user = await getRadioUser(request);
     if (!user) return radioJson({ message: 'Connectez-vous pour créer votre profil d’artiste.' }, 401);
 
-    const payload = profileSchema.parse(await readRadioJson(request));
+    const payload = profileSchema.parse(await readRadioJson(request, ARTIST_PROFILE_JSON_MAX));
     await communityLimit(user.id, 'profile', 10);
     const existing = await prisma.aiArtistProfile.findUnique({ where: { userId: user.id }, select: { ...profileSelect, moderationReason: true, updatedAt: true } });
     const publicPresentationChanged = !existing || existing.displayName !== payload.displayName || (existing.bio || null) !== (payload.bio || null)

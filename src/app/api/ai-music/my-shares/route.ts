@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
       where: { artistProfile: { userId: user.id }, withdrawnAt: null },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * 60, take: 61,
       select: { id: true, title: true, aiTool: true, genre: true, listenUrl: true, coverUrl: true, description: true,
-        createdAt: true, moderationStatus: true, moderationReason: true, withdrawnAt: true },
+        createdAt: true, updatedAt: true, moderationStatus: true, moderationReason: true, withdrawnAt: true },
     });
     const hasMore = rows.length > 60;
     return radioJson({ shares: rows.slice(0, 60), page, hasMore, nextPage: hasMore ? page + 1 : null });

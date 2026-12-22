@@ -7,6 +7,7 @@ import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { CommunityMediaPlayer } from './CommunityMediaPlayer';
 import { CommunityNavigation } from './CommunityNavigation';
 import { StarRating, type RatingSummary } from './StarRating';
+import { SONG_DESCRIPTION_MAX } from '@/lib/artist-portfolio';
 
 type AiComment = {
   id: string;
@@ -376,7 +377,7 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
                   <p className="mt-1 text-sm font-semibold text-[color:var(--site-accent-strong)]">{share.artistName}</p>
                 )}
 
-                {share.description ? <p className="mt-4 whitespace-pre-line text-sm leading-6 text-[color:var(--site-muted)]">{share.description}</p> : null}
+                {share.description ? share.description.length > 300 ? <details className="mt-4 text-sm leading-6 text-[color:var(--site-muted)]"><summary className="cursor-pointer font-medium">L’histoire de cette création</summary><p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{share.description}</p></details> : <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-[color:var(--site-muted)]">{share.description}</p> : null}
 
                 <CommunityMediaPlayer url={share.listenUrl} title={share.title} />
                 <StarRating endpoint={`/api/ai-music/shares/${share.id}/rating`} label="Votre avis sur cette création"
@@ -518,10 +519,11 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
           )}
 
           <label className="mt-4 block text-sm font-medium text-[color:var(--site-heading)]">
-            Quelques mots sur la chanson
-            <textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={800}
+            L’histoire et le concept de la chanson
+            <textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={SONG_DESCRIPTION_MAX} rows={6}
               placeholder="Comment elle a été créée, ce qu’elle raconte..."
               className="mt-1.5 min-h-28 w-full rounded-xl border border-[color:var(--site-border)] bg-white px-3 py-3 text-[color:var(--site-heading)]" />
+            <span className="mt-1 block text-xs text-[color:var(--site-muted)]">{description.length} / {SONG_DESCRIPTION_MAX.toLocaleString('fr-CA')} caractères</span>
           </label>
 
           <label className="mt-4 flex items-start gap-3 rounded-xl border border-[color:var(--site-border)] bg-white/70 p-4 text-sm text-[color:var(--site-text)]">

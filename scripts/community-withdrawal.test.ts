@@ -56,6 +56,18 @@ async function main() {
     const own = await expect(await ownShares.GET(request('my-shares', alice.token)), 200);
     assert.deepEqual(new Set(own.shares.map((s: { id: string }) => s.id)), new Set([published.id, pending.id]));
     assert.ok(!JSON.stringify(own).includes(others.id));
+    const updatedDescription = 'Une chanson sur le parcours, les émotions et les influences. '.repeat(50).trim();
+    const editBody = { description: updatedDescription, expectedUpdatedAt: published.updatedAt.toISOString() };
+    await expect(await withdrawal.PATCH(request(`shares/${published.id}`, bob.token, 'PATCH', editBody), props(published.id)), 404);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    const edited = await expect(await withdrawal.PATCH(request(`shares/${published.id}`, alice.token, 'PATCH', editBody), props(published.id)), 200);
+    assert.equal(edited.share.description, updatedDescription);
+    assert.equal(edited.share.moderationStatus, 'PENDING');
+    assert.equal((await prisma.aiMusicShare.findUniqueOrThrow({ where: { id: published.id } })).isPublished, false);
+    await expect(await withdrawal.PATCH(request(`shares/${published.id}`, alice.token, 'PATCH', editBody), props(published.id)), 409);
+    await expect(await moderation.PATCH(request('moderation', admin.token, 'PATCH', { kind: 'share', id: published.id, status: 'APPROVED', expectedStatus: 'PENDING', expectedUpdatedAt: published.updatedAt.toISOString() })), 409);
+    await expect(await moderation.PATCH(request('moderation', admin.token, 'PATCH', { kind: 'share', id: published.id, status: 'APPROVED', expectedStatus: 'PENDING', expectedUpdatedAt: edited.share.updatedAt })), 200);
+    assert.equal(await prisma.aiMusicRating.count({ where: { shareId: published.id } }), 1);
     assert.equal((await withdrawal.DELETE(request(`shares/${published.id}`, '', 'DELETE'), props(published.id))).status, 401);
     assert.equal((await withdrawal.DELETE(request(`shares/${published.id}`, alice.token, 'DELETE', undefined, 'https://evil.invalid'), props(published.id))).status, 403);
     assert.equal((await withdrawal.DELETE(request(`shares/${published.id}`, bob.token, 'DELETE'), props(published.id))).status, 404);
@@ -88,7 +100,7 @@ async function main() {
     console.log('PASS immediate withdrawal: catalogue/search/ranking/counts/actions hide the creation, repeat DELETE is safe, other artists and feedback history preserved');
 
     await expect(await moderation.PATCH(request('moderation', admin.token, 'PATCH', {
-      kind: 'share', id: published.id, status: 'APPROVED', expectedStatus: 'REJECTED',
+      kind: 'share', id: published.id, status: 'APPROVED', expectedStatus: 'REJECTED', expectedUpdatedAt: withdrawn.updatedAt.toISOString(),
     })), 409);
     for (const status of ['PENDING', 'APPROVED', 'REJECTED']) {
       const queue = await expect(await moderation.GET(request(`moderation?status=${status}`, admin.token)), 200);
@@ -102,7 +114,7 @@ async function main() {
       const racing = await creation(alice, `Concurrent ${index}`, 'PENDING');
       const [removal, approval] = await Promise.all([
         withdrawal.DELETE(request(`shares/${racing.id}`, alice.token, 'DELETE'), props(racing.id)),
-        moderation.PATCH(request('moderation', admin.token, 'PATCH', { kind: 'share', id: racing.id, status: 'APPROVED', expectedStatus: 'PENDING' })),
+        moderation.PATCH(request('moderation', admin.token, 'PATCH', { kind: 'share', id: racing.id, status: 'APPROVED', expectedStatus: 'PENDING', expectedUpdatedAt: racing.updatedAt.toISOString() })),
       ]);
       assert.equal(removal.status, 200); assert.ok([200, 409].includes(approval.status));
       const after = await prisma.aiMusicShare.findUniqueOrThrow({ where: { id: racing.id } });

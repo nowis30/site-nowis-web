@@ -60,3 +60,45 @@ jobs:
         run: npx --yes npm@11.21.0 audit --audit-level=low
       - name: Build without production credentials or automatic database changes
         run: npm run build
+  artist-portfolio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: community_test
+          POSTGRES_PASSWORD: isolated-community-test
+          POSTGRES_DB: nowis_community_test
+        ports: ["55438:5432"]
+        options: >-
+          --health-cmd "pg_isready -U community_test -d nowis_community_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://community_test:isolated-community-test@127.0.0.1:55438/nowis_community_test?sslmode=disable
+      JWT_SECRET: isolated-ci-only-crm-session-key-with-at-least-32-characters
+      CLIENT_PORTAL_JWT_SECRET: isolated-ci-only-portal-session-key-with-at-least-32-characters
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      APP_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npx --yes npm@11.21.0 ci
+      - name: Prepare the isolated test database
+        run: |
+          node -e "const u=new URL(process.env.DATABASE_URL); if(u.hostname!=='127.0.0.1'||u.port!=='55438'||u.pathname!=='/nowis_community_test'||u.username!=='community_test') process.exit(1);"
+          npm run prisma:generate
+          npm run prisma:migrate:deploy
+      - name: Portfolio and community tests
+        run: |
+          node --import tsx --test scripts/artist-portfolio.test.ts scripts/ai-community-social.test.ts
+          node --test scripts/community-withdrawal-ui.test.cjs
+          npx tsx scripts/community-integration.test.ts
+          npx tsx scripts/community-withdrawal.test.ts
