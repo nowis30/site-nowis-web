@@ -106,13 +106,14 @@ async function main() {
     await newBrowser.page.getByRole('button', { name: 'Entrer dans la communauté', exact: true }).click();
     await newBrowser.page.waitForURL('**/communaute-ia/profil');
     await newBrowser.page.getByLabel('Nom d’artiste', { exact: true }).fill('Nouveau créateur · démo');
-    await newBrowser.page.getByLabel('Biographie', { exact: true }).fill('Je compose avec des outils IA et je partage mes découvertes.');
+    await newBrowser.page.getByLabel('Votre texte', { exact: true }).fill('Je compose avec des outils IA et je partage mes découvertes.');
     await newBrowser.page.getByRole('button', { name: 'Enregistrer mon profil', exact: true }).click();
-    await newBrowser.page.getByText('Votre profil est en attente de validation. Il n’est pas encore visible publiquement.', { exact: true }).waitFor();
+    await newBrowser.page.getByText('Profil enregistré et publié immédiatement.', { exact: true }).waitFor();
+    await newBrowser.page.getByRole('link', { name: /Voir ma page publique/ }).waitFor();
     await newBrowser.page.getByRole('button', { name: 'Me déconnecter', exact: true }).click();
     await newBrowser.page.waitForURL('**/communaute-ia');
     assert.equal((await newBrowser.ctx.cookies()).some(cookie => cookie.name === 'nowis_community_session'), false);
-    console.log('PASS browser onboarding: fragment verification, usable private-page hydration, profile creation pending, logout');
+    console.log('PASS browser onboarding: fragment verification, usable private-page hydration, immediate profile publication, logout');
     assert.deepEqual(errors, [], 'Unexpected browser runtime errors');
     fs.writeFileSync(path.join(output, 'browser-results.json'), JSON.stringify({ passed: true, errors, mobileWidth: 390,
       scope: 'Local database and browser; email delivery mocked in API test; audio fixture and YouTube iframe fixture; no live provider verification.' }, null, 2));

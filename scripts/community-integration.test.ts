@@ -90,7 +90,8 @@ async function main() {
       displayName: `Alice ${run}`, bio: longBio, contactEmail: 'private@example.test', contactEmailPublic: false,
     })), 200)).profile;
     const bobProfile = (await expect(await me.PUT(request('me', bob.token, 'PUT', { displayName: `Bob ${run}` })), 200)).profile;
-    assert.equal((await artist.GET(request(`artists/${aliceProfile.slug}`), { params: Promise.resolve({ slug: aliceProfile.slug }) })).status, 404);
+    assert.equal(aliceProfile.moderationStatus, 'APPROVED');
+    assert.equal(bobProfile.moderationStatus, 'APPROVED');
     async function approve(kind: string, id: string) {
       const queue = await expect(await moderation.GET(request('moderation', admin.token)), 200);
       const item = queue.items.find((entry: { id: string; kind: string }) => entry.id === id && entry.kind === kind);
@@ -99,7 +100,6 @@ async function main() {
         kind, id, status: 'APPROVED', ...(item.updatedAt ? { expectedUpdatedAt: item.updatedAt } : {}),
       })), 200);
     }
-    await approve('profile', aliceProfile.id); await approve('profile', bobProfile.id);
     const listed = await expect(await directory.GET(request(`artists?q=${encodeURIComponent(run)}`)), 200);
     assert.ok(listed.artists.some((entry: { id: string; sharesCount: number }) => entry.id === bobProfile.id && entry.sharesCount === 0));
     assert.ok(!JSON.stringify(listed).includes('private@example.test'));
@@ -109,7 +109,7 @@ async function main() {
     assert.equal(publicAlice.profile.contactEmail, null);
     assert.ok(!JSON.stringify(publicAlice).includes(alice.user.email));
     assert.ok(!JSON.stringify(publicAlice).includes('private@example.test'));
-    console.log('PASS profiles: authentication, cross-origin guards, moderator roles, pending visibility, private emails');
+    console.log('PASS profiles: immediate publication, authentication, cross-origin guards, moderator roles, private emails');
 
     await expect(await shares.POST(request('shares', alice.token, 'POST', {
       artistName: aliceProfile.displayName, title: `Creation ${run}`, aiTool: 'Suno', listenUrl: 'https://www.youtube.com/watch?v=abcdefghijk', rightsConfirmed: true,
@@ -137,6 +137,8 @@ async function main() {
     const pendingProfile = (await expect(await me.PUT(request('me', outsider.token, 'PUT', {
       displayName: `Pending ${run}`, bio: 'Première version à examiner',
     })), 200)).profile;
+    // Simulate a profile that was already pending before instant publishing.
+    await prisma.aiArtistProfile.update({ where: { id: pendingProfile.id }, data: { moderationStatus: 'PENDING' } });
     await rejectPublicMessagesWithoutProfile();
     const directoryWhilePending = await expect(await directory.GET(request(`artists?q=${encodeURIComponent(run)}`)), 200);
     assert.ok(!directoryWhilePending.artists.some((entry: { id: string }) => entry.id === pendingProfile.id));
@@ -144,15 +146,25 @@ async function main() {
     const reviewedProfile = reviewQueue.items.find((entry: { id: string; kind: string }) => entry.id === pendingProfile.id && entry.kind === 'profile');
     assert.ok(reviewedProfile?.updatedAt);
     await new Promise((resolve) => setTimeout(resolve, 5));
-    await expect(await me.PUT(request('me', outsider.token, 'PUT', {
+    const republished = await expect(await me.PUT(request('me', outsider.token, 'PUT', {
       displayName: `Pending ${run}`, bio: 'Version modifiée après lecture par le modérateur',
     })), 200);
+    assert.equal(republished.profile.moderationStatus, 'APPROVED');
+    assert.equal(republished.pending, false);
+    assert.equal((await artist.GET(request(`artists/${pendingProfile.slug}`), { params: Promise.resolve({ slug: pendingProfile.slug }) })).status, 200);
     await expect(await moderation.PATCH(request('moderation', admin.token, 'PATCH', {
       kind: 'profile', id: pendingProfile.id, status: 'APPROVED', expectedStatus: 'PENDING', expectedUpdatedAt: reviewedProfile.updatedAt,
     })), 409);
-    assert.equal((await prisma.aiArtistProfile.findUniqueOrThrow({ where: { id: pendingProfile.id } })).moderationStatus, 'PENDING');
+    const currentPresentation = await prisma.aiArtistProfile.findUniqueOrThrow({ where: { id: pendingProfile.id } });
+    await expect(await moderation.PATCH(request('moderation', admin.token, 'PATCH', {
+      kind: 'profile', id: pendingProfile.id, status: 'REJECTED', expectedStatus: 'APPROVED', expectedUpdatedAt: currentPresentation.updatedAt.toISOString(),
+    })), 200);
+    const editAfterRemoval = await expect(await me.PUT(request('me', outsider.token, 'PUT', {
+      displayName: `Pending ${run}`, bio: 'Présentation modifiée après le retrait',
+    })), 200);
+    assert.equal(editAfterRemoval.profile.moderationStatus, 'REJECTED');
     assert.equal((await artist.GET(request(`artists/${pendingProfile.slug}`), { params: Promise.resolve({ slug: pendingProfile.slug }) })).status, 404);
-    console.log('PASS public identity: absent/pending profile cannot chat or comment; directory hides pending; stale moderation approval rejected');
+    console.log('PASS public identity: legacy pending profile self-publishes on save; explicit moderator removal cannot be bypassed');
 
     const catalogueMarker = `catalogue-${run}`;
     const catalogueIds = Array.from({ length: 64 }, () => randomUUID());
@@ -217,14 +229,22 @@ async function main() {
     assert.ok(JSON.stringify(await expect(await messages.GET(request(`messages?with=${aliceProfile.id}`, bob.token)), 200)).includes(privateText));
     assert.ok(!JSON.stringify(await expect(await messages.GET(request(`messages?with=${bobProfile.id}`, outsider.token)), 200)).includes(privateText));
     const unreviewedName = `Bob unpublished name ${run}`;
-    await expect(await me.PUT(request('me', bob.token, 'PUT', { displayName: unreviewedName, bio: 'Profil à réexaminer' })), 200);
+    const editedBob = await expect(await me.PUT(request('me', bob.token, 'PUT', { displayName: unreviewedName, bio: 'Profil à réexaminer' })), 200);
+    assert.equal(editedBob.profile.moderationStatus, 'APPROVED');
+    const bobBeforeRemoval = await prisma.aiArtistProfile.findUniqueOrThrow({ where: { id: bobProfile.id } });
+    await expect(await moderation.PATCH(request('moderation', admin.token, 'PATCH', {
+      kind: 'profile', id: bobProfile.id, status: 'REJECTED', expectedStatus: 'APPROVED', expectedUpdatedAt: bobBeforeRemoval.updatedAt.toISOString(),
+    })), 200);
     const pendingPeerHistory = await expect(await messages.GET(request(`messages?with=${bobProfile.id}`, alice.token)), 200);
     assert.ok(JSON.stringify(pendingPeerHistory).includes(privateText));
     assert.ok(!JSON.stringify(pendingPeerHistory).includes(unreviewedName));
     assert.equal(pendingPeerHistory.recipient.displayName, 'Membre NOWIS');
     assert.equal(pendingPeerHistory.recipient.allowMessages, false);
     assert.ok(JSON.stringify(await expect(await messages.GET(request(`messages?with=${aliceProfile.id}`, bob.token)), 200)).includes(privateText));
-    await approve('profile', bobProfile.id);
+    const bobAfterRemoval = await prisma.aiArtistProfile.findUniqueOrThrow({ where: { id: bobProfile.id } });
+    await expect(await moderation.PATCH(request('moderation', admin.token, 'PATCH', {
+      kind: 'profile', id: bobProfile.id, status: 'APPROVED', expectedStatus: 'REJECTED', expectedUpdatedAt: bobAfterRemoval.updatedAt.toISOString(),
+    })), 200);
     await expect(await moderation.PATCH(request('moderation', admin.token, 'PATCH', {
       kind: 'message', id: privateRow.id, status: 'REJECTED', expectedStatus: 'APPROVED',
     })), 200);

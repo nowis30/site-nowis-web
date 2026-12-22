@@ -112,8 +112,7 @@ export function AiArtistProfileEditor() {
       if (!response.ok || !data.profile) throw new Error(data.message || 'Impossible d’enregistrer le profil.');
       setProfile(data.profile);
       setContactEmailPublic(data.profile.contactEmailPublic);
-      setMessage(data.message || (data.profile.moderationStatus === 'PENDING'
-        ? 'Profil enregistré. Votre présentation sera visible après validation par la modération.' : 'Profil enregistré.'));
+      setMessage(data.message || 'Profil enregistré.');
     } catch (error) {
       setIsError(true);
       setMessage(error instanceof Error ? error.message : 'Impossible d’enregistrer le profil.');
@@ -148,9 +147,9 @@ export function AiArtistProfileEditor() {
         </div>
         <div className="flex flex-wrap gap-3"><Link className="cta-secondary" href="/communaute-ia/mes-creations">Gérer mes créations</Link>{profile?.slug && profile.moderationStatus === 'APPROVED' ? <Link className="cta-secondary" href={`/communaute-ia/artiste/${profile.slug}`}>Voir ma page publique ↗</Link> : null}</div>
       </div>
-      <p className="mt-4 text-sm leading-6 text-[color:var(--site-muted)]">Votre présentation et vos images sont vérifiées avant publication. Une modification les replace en attente de validation.</p>
-      {profile?.moderationStatus === 'PENDING' ? <p role="status" className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Votre profil est en attente de validation. Il n’est pas encore visible publiquement.</p> : null}
-      {profile?.moderationStatus === 'REJECTED' ? <p role="status" className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Votre présentation n’a pas été approuvée. Modifiez-la pour proposer une version respectueuse des règles de la communauté.</p> : null}
+      <p className="mt-4 text-sm leading-6 text-[color:var(--site-muted)]">Votre présentation et vos images sont publiées dès l’enregistrement, sans approbation préalable.</p>
+      {profile?.moderationStatus === 'PENDING' ? <p role="status" className="mt-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900">Enregistrez votre profil pour le publier immédiatement, sans attendre de validation.</p> : null}
+      {profile?.moderationStatus === 'REJECTED' ? <p role="status" className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Votre profil a été masqué par la modération. Vous pouvez modifier votre présentation, mais seule l’équipe NOWIS peut rétablir sa visibilité.</p> : null}
 
       <form onSubmit={save} className="brand-card mt-7 rounded-[2rem] p-5 sm:p-8">
         <div className="relative min-h-40 overflow-hidden rounded-[1.5rem] bg-[color:var(--site-bg-soft)]">
