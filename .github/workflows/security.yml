@@ -61,7 +61,7 @@ jobs:
       - name: Build without production credentials or automatic database changes
         run: npm run build
   artist-portfolio:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     services:
       postgres:
