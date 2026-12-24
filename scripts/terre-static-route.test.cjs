@@ -21,7 +21,7 @@ test('La Terre is a self-contained page served at /terre', async () => {
   // Les corps des habitants et des animaux sont chargés au besoin.
   assert.match(policy('/terre'), /script-src 'self' 'unsafe-inline'/);
   const bodies = [...fs.readdirSync('public/terre/corps')];
-  for (const name of ['bebe', 'homme85', 'femme85', 'betecheval', 'betechien', 'betechat', 'betesinge']) assert.ok(bodies.includes(`${name}.js`), name);
+  for (const name of ['bebe', 'homme85', 'femme85', 'betecheval', 'betechien', 'betechat', 'betesinge', 'matieres']) assert.ok(bodies.includes(`${name}.js`), name);
   for (const name of bodies) assert.doesNotMatch(fs.readFileSync(`public/terre/corps/${name}`, 'utf8'), /https?:\/\//);
 
   const screen = fs.readFileSync('src/components/jeux/GamesScreen.tsx', 'utf8');
