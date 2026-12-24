@@ -12,6 +12,12 @@ test('La Terre is a self-contained page served at /terre', async () => {
   const rewrites = await config.rewrites();
   assert.ok(rewrites.some((rule) => rule.source === '/terre' && rule.destination === '/terre/index.html'));
 
+  const rules = await config.headers();
+  const policy = (source) => rules.filter((rule) => rule.source === source).flatMap((rule) => rule.headers).find((item) => item.key === 'Content-Security-Policy').value;
+  const server = html.match(/SERVEUR="(wss:[^"]+)"/)[1];
+  assert.ok(policy('/terre').includes(`connect-src wss://${new URL(server).host}`));
+  assert.doesNotMatch(policy('/(.*)'), /ts\.net/);
+
   const screen = fs.readFileSync('src/components/jeux/GamesScreen.tsx', 'utf8');
   assert.match(screen, /href: '\/terre'/);
 });
