@@ -123,7 +123,7 @@
       "effect": "3.22.1"
     },
     "postcss": "$postcss",
-    "postcss-selector-parser": "7.1.6"
+    "postcss-selector-parser": "7.1.8"
   },
   "allowScripts": {
     "@prisma/client@6.19.3": true,
