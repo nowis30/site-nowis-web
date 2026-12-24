@@ -67,6 +67,21 @@ const featuredGames: FeaturedGame[] = [
     buttonStyle: 'bg-lime-300 text-lime-950 hover:bg-lime-200',
   },
   {
+    name: 'Snatcher 3D',
+    eyebrow: 'Aventure familiale · 1 joueur',
+    description:
+      'Guide Pistache, esquive les bulles roses et fais rire les golems ! Collectionne 12 serpents élémentaires et découvre les boss des neuf mondes.',
+    href: '/jeux/snatcher',
+    cta: 'Jouer à Snatcher 3D',
+    image: '/jeux/snatcher/pistache.png',
+    staticDocument: true,
+    border: 'border-teal-300/25 hover:border-teal-200/55',
+    glow: 'from-teal-400/20 via-amber-300/10 to-transparent',
+    iconStyle: 'border-teal-200/30 bg-teal-300/15 text-teal-100',
+    badgeStyle: 'border-teal-200/20 bg-teal-300/10 text-teal-100',
+    buttonStyle: 'bg-teal-300 text-teal-950 hover:bg-teal-200',
+  },
+  {
     name: 'Combien de Oui?',
     eyebrow: 'Party · Cellulaires',
     description:
