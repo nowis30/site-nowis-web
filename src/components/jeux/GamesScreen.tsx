@@ -8,6 +8,7 @@ import {
   Drum,
   ExternalLink,
   Gamepad2,
+  Globe,
   MessageCircleQuestionMark,
   Spade,
   Sparkles,
@@ -35,6 +36,21 @@ type FeaturedGame = {
 };
 
 const featuredGames: FeaturedGame[] = [
+  {
+    name: 'La Terre',
+    eyebrow: 'Monde 3D · Casque VR',
+    description:
+      'Explore une île avec sa montagne, sa rivière et son lac. Ramasse des branches, fais un feu et rencontre l’homme et la femme qui y vivent.',
+    href: '/terre',
+    cta: 'Entrer dans la Terre',
+    icon: <Globe size={28} />,
+    staticDocument: true,
+    border: 'border-green-300/25 hover:border-green-200/55',
+    glow: 'from-green-500/20 via-sky-400/10 to-transparent',
+    iconStyle: 'border-green-200/30 bg-green-300/15 text-green-100',
+    badgeStyle: 'border-green-200/20 bg-green-300/10 text-green-100',
+    buttonStyle: 'bg-green-300 text-green-950 hover:bg-green-200',
+  },
   {
     name: 'Riposte',
     eyebrow: 'Musique · 1 à 4 joueurs',

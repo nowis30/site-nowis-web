@@ -70,6 +70,8 @@ const nextConfig = {
   // Proxy /games/* and /audio/* vers S3 (évite les problèmes cross-origin dans les iframes)
   rewrites: async () => {
     return [
+      // La Terre : monde 3D autonome (un seul fichier, sans réseau).
+      { source: '/terre', destination: '/terre/index.html' },
       ...radioTracks.filter((track) => track.src.startsWith('/audio/nowis-radio-suno/')).map((track) => ({
         source: `/audio/nowis-radio/${track.id}.mp3`,
         destination: `https://nowis-crm-files.s3.us-east-1.amazonaws.com${track.src}`,
