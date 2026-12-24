@@ -45,10 +45,10 @@ const parchesiContentSecurityPolicy = [
 ].join('; ');
 const parchesiPermissionsPolicy = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=(), fullscreen=(self)';
 
-// La Terre commune : la page n'a besoin que d'elle-même et du serveur de l'île.
+// La Terre commune : la page n'a besoin que d'elle-même, de ses corps (/terre/corps) et du serveur de l'île.
 const terreContentSecurityPolicy = [
   "default-src 'none'",
-  "script-src 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline'",
   "style-src 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "connect-src wss://nowis-pc.tail5386c8.ts.net:10000",
@@ -84,7 +84,7 @@ const nextConfig = {
   // Proxy /games/* and /audio/* vers S3 (évite les problèmes cross-origin dans les iframes)
   rewrites: async () => {
     return [
-      // La Terre : monde 3D autonome (un seul fichier, sans réseau).
+      // La Terre : monde 3D autonome (une page et ses corps 3D).
       { source: '/terre', destination: '/terre/index.html' },
       ...radioTracks.filter((track) => track.src.startsWith('/audio/nowis-radio-suno/')).map((track) => ({
         source: `/audio/nowis-radio/${track.id}.mp3`,
@@ -288,6 +288,11 @@ const nextConfig = {
         source,
         headers: [{ key: 'Content-Security-Policy', value: terreContentSecurityPolicy }],
       })),
+      {
+        // Corps des habitants et des animaux : l'adresse porte leur version (?v=).
+        source: '/terre/corps/:file*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=604800' }],
+      },
       {
         source: '/jeux/parchesi',
         headers: [{ key: 'Cache-Control', value: parchesiNoStore }],
