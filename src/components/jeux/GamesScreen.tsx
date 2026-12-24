@@ -38,9 +38,9 @@ type FeaturedGame = {
 const featuredGames: FeaturedGame[] = [
   {
     name: 'La Terre',
-    eyebrow: 'Monde 3D · Casque VR',
+    eyebrow: 'Monde 3D partagé · Casque VR',
     description:
-      'Explore une île avec sa montagne, sa rivière et son lac. Ramasse des branches, fais un feu et rencontre l’homme et la femme qui y vivent.',
+      'Une seule île pour tout le monde, gratuite et sans compte. Croise les autres joueurs, ramasse des branches, fais un feu et rencontre l’homme et la femme qui y vivent.',
     href: '/terre',
     cta: 'Entrer dans la Terre',
     icon: <Globe size={28} />,

@@ -45,6 +45,20 @@ const parchesiContentSecurityPolicy = [
 ].join('; ');
 const parchesiPermissionsPolicy = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=(), fullscreen=(self)';
 
+// La Terre commune : la page n'a besoin que d'elle-même et du serveur de l'île.
+const terreContentSecurityPolicy = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "connect-src wss://nowis-pc.tail5386c8.ts.net:10000",
+  "manifest-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'self'",
+  "upgrade-insecure-requests",
+].join('; ');
+
 const nextConfig = {
   // Keep local previews and validation builds separate when running together.
   distDir: process.env.NOWIS_NEXT_DIST_DIR || '.next',
@@ -270,6 +284,10 @@ const nextConfig = {
       // These rules follow the global "/(.*)" policy so the same header keys
       // replace it for the game document only. Public files otherwise get a
       // one-year immutable cache; index.html and sw.js must stay fresh.
+      ...['/terre', '/terre/index.html'].map((source) => ({
+        source,
+        headers: [{ key: 'Content-Security-Policy', value: terreContentSecurityPolicy }],
+      })),
       {
         source: '/jeux/parchesi',
         headers: [{ key: 'Cache-Control', value: parchesiNoStore }],
