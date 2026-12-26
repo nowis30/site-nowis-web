@@ -18,10 +18,11 @@ const format=s=>s.toFixed(2).replace('.',',')+' s'
 export function friends(api){
  const panel=$('friendsDialog'),body=$('friendsBody'),db=api.db
  const images=new Map()
+ let xr=null,entering=false
  let socket,session,room,choices=[],choice,round,finish,closed=false,retry=0,waitStart=0,joining=false
  let code=launchCode(),nick='',pending,copyTimer
  try{nick=localStorage.getItem('mf-nick')||''}catch{}
- const status=(s,bad=false)=>{let line=$('netStatus');if(line){line.textContent=s;line.classList.toggle('danger',bad)}}
+ const status=(s,bad=false)=>{if(xr)return xr.status(s,bad);let line=$('netStatus');if(line){line.textContent=s;line.classList.toggle('danger',bad)}}
  function picture(parts){
   let key=JSON.stringify(parts)
   if(!images.has(key)){
@@ -45,14 +46,19 @@ export function friends(api){
   if(round){let r=round;round=null;r.stop?.()}
   if(panel.open)panel.close()
   if(launchCode())window.history.replaceState(null,'',location.pathname+location.search)
-  code='';api.busy(false)
+  code='';waitStart=0
+  const view=xr;xr=null
+  if(view)view.home()
+  else api.busy(false)
  }
  panel.oncancel=e=>{e.preventDefault();close()}
  $('friendsClose').onclick=close
  function open(){
-  if(round||panel.open)return
-  api.prepare();api.busy(true);closed=false;images.clear()
-  const current=api.current()
+  if(round||panel.open||xr)return
+  api.prepare();api.busy(true);loadChoices(api.current())
+ }
+ function loadChoices(current){
+  closed=false;images.clear()
   choices=db.slots.map((ps,i)=>({parts:ps,label:'Atelier '+(i+1)+' · ma création'})).filter(c=>c.parts.length)
   plans.forEach(([name,,kind,parts],i)=>{
    if(['roule','vole'].includes(kind)&&(i===0||i===1||db.won.includes(i)))choices.push({label:name+(db.won.includes(i)?' · terminé':i?' · prêt à voler':' · prêt à rouler'),parts})
@@ -66,7 +72,7 @@ export function friends(api){
   const confirmed=choice
   let card=el('div','','driverCard'),sel=el('select',''),img=el('div','','garagePhoto'),stats=el('div','','garageStats')
   sel.ariaLabel='Choisis ton véhicule'
-  let options=inRoom?choices.filter(c=>c.parts.some(p=>['wing','body','prop'].includes(p.t))===room.air):choices
+  let options=inRoom?compatible():choices
   options.forEach((o,i)=>sel.add(new Option(o.label,String(i),false,o===choice)))
   function show(){
    const v=measure(choice.parts)
@@ -83,7 +89,11 @@ export function friends(api){
   show();card.append(img,sel,stats);where.append(card)
  }
  function setup(join,error=''){
-  joining=join;title('Course entre amis')
+  joining=join
+  if(xr)return xr.setup({nick,code,choices,choice,error,close,submit:(item,name,key)=>{
+   choice=item;nick=name;code=normalize(key);joining=!!code;submit(joining)
+  }})
+  title('Course entre amis')
   const seg=el('div','','net-switch')
   for(let [label,value] of [['Créer un salon',false],['Rejoindre',true]])seg.append(button(label,()=>setup(value),join===value?'blue':''))
   body.append(seg)
@@ -96,19 +106,55 @@ export function friends(api){
   if(join)field('Code du salon',code,'driverCode',6,'ABC234',i=>{code=normalize(i.value);i.value=code})
   body.append(row)
   picker(body,false)
-  body.append(el('p','2 à 4 pilotes. Choisis une création du bac à sable, un plan terminé ou un véhicule de départ. Les autos courent entre elles, les avions aussi.','net-help'))
-  const go=button(join?'Rejoindre la course':'Créer mon salon',()=>{
+  body.append(el('p','2 à 4 pilotes sur casque VR, cellulaire ou ordinateur. Choisis ton atelier, un plan terminé ou un véhicule de départ. Autos et avions ont chacun leur parcours.','net-help'))
+  const go=button(join?'Rejoindre la course':'Créer mon salon',()=>submit(join))
+  go.id='goNet';body.append(go,button('Retour à l’atelier',close,'plain wide'));footer();if(error)status(error,true)
+ }
+ function submit(join){
    nick=nick.trim()||'Pilote '+(10+Math.floor(Math.random()*90))
-   $('driverName').value=nick
+   if(!xr)$('driverName').value=nick
    if(join&&code.length!==6)return status('Entre les 6 caractères du code.',true)
    const v=measure(choice.parts)
    if(v.problems.length)return status(v.problems.join(' '),true)
    try{localStorage.setItem('mf-nick',nick)}catch{}
    pending={type:join?'join':'create',name:nick,parts:choice.parts,code}
-   waitStart=Date.now();go.disabled=true;body.querySelectorAll('input,select,button').forEach(b=>b.disabled=true)
+   waitStart=Date.now()
+   if(!xr)body.querySelectorAll('input,select,button').forEach(b=>b.disabled=true)
    connect()
-  })
-  go.id='goNet';body.append(go,button('Retour à l’atelier',close,'plain wide'));footer();if(error)status(error,true)
+ }
+ function compatible(){
+  return choices.filter(c=>c.parts.some(p=>['wing','body','prop'].includes(p.t))===room.air)
+ }
+ // The headset uses the same socket, driver ID and authoritative race as the screen.
+ open.attach=(view,current,fromLobby)=>{
+  if(fromLobby&&(!room||room.type!=='lobby'||round||finish||closed))return false
+  xr=view
+  if(panel.open)panel.close()
+  if(fromLobby)lobby(room)
+  else loadChoices(current)
+  return true
+ }
+ open.detach=view=>{if(view===xr)close()}
+ async function immersive(){
+  if(entering)return
+  entering=true
+  body.querySelectorAll('input,select,button').forEach(b=>b.disabled=true)
+  try{await api.vr()}
+  catch{
+   entering=false
+   if(!closed&&!xr&&room?.type==='lobby'){
+    lobby(room);status('Impossible de démarrer la VR. Vérifie les autorisations du casque. Tu peux aussi jouer sur écran.',true)
+   }
+  }finally{entering=false}
+ }
+ function offerVR(){
+  const b=button('Passer en VR',immersive,'white wide')
+  b.disabled=entering
+  if(!navigator.xr?.isSessionSupported)return
+  navigator.xr.isSessionSupported('immersive-vr').then(ok=>{
+   if(ok&&b.isConnected)b.style.display='flex'
+  }).catch(()=>{})
+  b.style.display='none';body.append(b)
  }
  function invite(){
   const url=new URL(location.pathname,location.origin)
@@ -121,6 +167,16 @@ export function friends(api){
   const me=room.players.find(p=>p.id===session.id),owner=room.host===session.id
   if(!me)return close()
   if(!sameParts(choice.parts,me.parts))choice=choices.find(c=>sameParts(c.parts,me.parts))||choice
+  const all=room.players.length>=2&&room.players.every(p=>p.ready&&p.online)
+  if(xr)return xr.lobby({room,me,owner,all,choice,options:compatible().filter(item=>
+   item===choice||!measure(item.parts).problems.length),colors,close,
+   ready:()=>send({type:'ready',ready:!me.ready}),start:()=>send({type:'start'}),
+   change:item=>{
+    const error=measure(item.parts).problems[0]
+    if(error)return status(error,true)
+    send({type:'car',parts:item.parts})
+   }
+  })
   title(room.air?'Course aérienne':'Course sur circuit')
   let banner=el('div','','net-share')
   const link=invite()
@@ -138,8 +194,7 @@ export function friends(api){
    list.append(line)
   }
   body.append(list)
-  if(!me.ready)picker(body,true)
-  let all=room.players.length>=2&&room.players.every(p=>p.ready&&p.online)
+  if(!me.ready){picker(body,true);offerVR()}
   body.append(button(me.ready?'Modifier mon choix':'Je suis prêt',()=>send({type:'ready',ready:!me.ready}),me.ready?'white wide':'blue wide'))
   if(owner){
    let start=button('Lancer la course',()=>send({type:'start'}));start.disabled=!all;body.append(start)
@@ -147,10 +202,12 @@ export function friends(api){
   footer()
   status(room.players.length<2?'Il manque au moins un adversaire.':!all?'Chaque pilote doit confirmer son véhicule.':!owner?'En attente du départ donné par l’hôte.':'La grille est complète. À toi de donner le départ !')
   body.append(button('Quitter le salon',close,'plain wide'))
+  if(entering)body.querySelectorAll('input,select,button').forEach(b=>b.disabled=true)
  }
  function results(msg){
   finish=msg
   if(round){let r=round;round=null;r.stop?.()}
+  if(xr)return xr.results({room,rank:msg.rank,me:session.id,owner:room.host===session.id,colors,close,again:()=>send({type:'again'})})
   title('Classement')
   const pilots=room.players
   let list=el('div','','drivers')
@@ -196,11 +253,12 @@ export function friends(api){
     const rank=this.frame.rank
     let line=rank.map(r=>this.players.find(p=>p.id===r.id)?.name)
     let count=rest>0?String(Math.ceil(rest/1000)):this.frame.time<.85?'GO !':''
-    let note=!this.connected||age>2?'Reconnexion…':count|| (s.ended?s.ended+' · Classement en cours · '+Math.max(0,Math.ceil(this.frame.limit-this.frame.time))+' s':'')
+    let note=!this.connected||age>2?'Reconnexion…':count|| (s.ended?s.ended+' · En attente · '+Math.max(0,Math.ceil(this.frame.limit-this.frame.time))+' s max':'')
     return {position:rank.findIndex(r=>r.id===this.me)+1,names:line,note,count:!!count}
    }
   }
-  drive(me.parts,close,round)
+  if(xr)xr.race(me.parts,round,close)
+  else drive(me.parts,close,round)
  }
  function resetError(message){
   if(socket){socket.onclose=null;socket.close();socket=null}
@@ -240,7 +298,7 @@ export function friends(api){
   }
  }
  window.addEventListener('pagehide',close)
- window.addEventListener('hashchange',()=>{if(launchCode()&&!room)open()})
+ window.addEventListener('hashchange',()=>{if(launchCode()&&!room&&!xr)open()})
  if(code)queueMicrotask(open)
  return open
 }

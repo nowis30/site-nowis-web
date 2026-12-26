@@ -1,3 +1,4 @@
+import {headsetRoom} from './vr-room.js'
 import * as T from './three.js'
 import {plans,defs,assemble,P} from './parts.js'
 import {batch,track3D,lights,clean} from './track.js'
@@ -7,10 +8,14 @@ export async function enterXR(api){
  if(!navigator.xr)throw Error('Ouvre MécaFab dans le navigateur du casque pour utiliser la VR.')
  const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']})
  let renderer,scene,rig,cam,finished=false,world,menu,model,stage='home',inputs=[],last=0,page=0,partsPage=0,current=api.plan,sel=-1,vrstate,veh,building=false,delay=0,prevA=false,prevB=false
+ let view,drawRoom,net=null,quitRace,rank,holdB=0
  const db=api.db,slot=()=>db.slots[db.slot],parts=()=>current<0?slot():plans[current][3]
+ if(current<0)sel=slot().length-1
  const dispose=()=>{
  if(finished)return
- finished=true;renderer?.setAnimationLoop(null);if(scene)clean(scene);renderer?.dispose();api.done(current,building)
+ finished=true;renderer?.setAnimationLoop(null)
+ if(view)api.friends.detach(view)
+ if(scene)clean(scene);renderer?.dispose();api.done(current,building)
  }
  session.addEventListener('end',dispose,{once:true})
  try{
@@ -24,6 +29,12 @@ export async function enterXR(api){
  const ctx=cv.getContext('2d'),tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace
  menu=new T.Mesh(new T.PlaneGeometry(2.94,1.691),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false}))
  menu.position.set(0,0,-2.23);rig.add(menu)
+ // Upload only a small strip for the dashboard during a race.
+ const strip=document.createElement('canvas');strip.width=1152;strip.height=160
+ const dashboard=strip.getContext('2d'),map=new T.CanvasTexture(strip)
+ map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=false;map.minFilter=T.LinearFilter
+ const hudPanel=new T.Mesh(new T.PlaneGeometry(2.16,.30),new T.MeshBasicMaterial({map,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,fog:false}))
+ hudPanel.renderOrder=10;hudPanel.position.set(0,.63,-2.25);hudPanel.visible=false;rig.add(hudPanel)
  let boxes=[],yaw=-.62,pitch=.22,notice=''
  const ray=new T.Raycaster(),dir=new T.Vector3(),origin=new T.Vector3()
  function cursor(c){
@@ -63,10 +74,27 @@ export async function enterXR(api){
  model=new T.Group();model.add(holder);model.scale.setScalar(.69/Math.max(extent.x,extent.y*1.25,extent.z,1))
  model.position.set(0,.112,-1.76);rig.add(model)
  }
+ view=headsetRoom({
+  button,rect,text,preview:ps=>modelView(ps),
+  show(draw){if(finished)return;stage='online';drawRoom=draw;refresh()},
+  home(){if(finished)return;stage='home';notice='';delay=performance.now()+350;refresh()},
+  race(ps,round,quit){
+   net=round;quitRace=quit;net.stop=resetTrack
+   veh=measure(ps);launch(ps)
+  }
+ })
+ function enterFriends(){
+  building=false
+  if(!api.friends.attach(view,parts(),!!api.fromLobby)){
+   notice='Le salon a fermé. Rejoins tes amis avec leur code.';refresh()
+  }
+  api.fromLobby=false
+ }
  function refresh(){
  if(model)clean(model);model=null;boxes=[]
  ctx.clearRect(0,0,1600,920)
  rect(0,0,1600,920,'#e4f1ff')
+ if(stage==='online'){drawRoom();tex.needsUpdate=true;return}
  const name=current<0?'Atelier '+(db.slot+1):plans[current][0],ps=parts()
  const close=()=>session.end()
  function home(){building=false;stage='home';refresh()}
@@ -123,15 +151,17 @@ export async function enterXR(api){
  button(ready?'Reconstruire':progress?'Continuer':'Construire',44,677,493,()=>{if(ready)db.counts[current]=0;building=true;api.save();refresh()},true)
  button('Bac à sable',550,677,493,()=>{current=-1;sel=slot().length-1;home()})
  if(vehicle)button(ready?'Piloter':'Essai démo',1056,677,493,test,true)
- if(ready)button('Copier dans un atelier',433,795,736,()=>{let k=db.slots.findIndex(a=>!a.length);if(k<0){notice='Aucun atelier vide';refresh();return}db.slots[k]=structuredClone(ps);db.slot=k;current=-1;sel=0;api.save();home()})
+ button('Entre amis',44,795,493,enterFriends,true)
+ if(ready)button('Copier dans un atelier',550,795,999,()=>{let k=db.slots.findIndex(a=>!a.length);if(k<0){notice='Aucun atelier vide';refresh();return}db.slots[k]=structuredClone(ps);db.slot=k;current=-1;sel=0;api.save();home()})
  }else{
  const q=ps[sel]
- text(notice||(q?defs[q.t][0]+'  ·  '+(sel+1)+' / '+ps.length:'Ajoute ta première pièce'),800,564,38)
+ text(notice||(q?defs[q.t][0]+'  ·  '+(sel+1)+' / '+ps.length:'Ajoute ta première pièce'),q?510:800,564,38,'#102b54',q?660:1350)
  button('Atelier '+(db.slot+1),30,161,324,()=>{db.slot=(db.slot+1)%3;sel=slot().length-1;api.save();refresh()})
  button('Ajouter',30,279,324,()=>{stage='catalog';refresh()},true)
+ button('Entre amis',1240,161,324,enterFriends,true)
  if(q){
  button('Sélection',30,397,324,()=>{sel=(sel+1)%ps.length;refresh()})
- button('Essai',1240,161,324,test,true)
+ button('Essai',1240,515,324,test,true)
  button('Retirer',1240,279,324,()=>{ps.splice(sel,1);sel=Math.min(ps.length-1,sel);api.save();refresh()})
  button('Couleur',1240,397,324,()=>{let colors=[0xf23927,0x1862e4,0xffb617,0x12b981,0xf2f6ff];q.c=colors[(colors.indexOf(q.c)+1)%colors.length];api.save();refresh()})
  ;['x','y','z'].forEach((k,i)=>[-1,1].forEach((d,j)=>button(k.toUpperCase()+(d===1?' +':' −'),44+(2*i+j)*253,631,232,()=>{q[k]+=d*.345;api.save();refresh()})))
@@ -141,24 +171,38 @@ export async function enterXR(api){
  }
  tex.needsUpdate=true
  }
- function launch(){
- if(model)clean(model);model=null
- stage='test';boxes=[];vrstate=initial(veh);world=track3D(scene,parts(),veh,vrstate)
- delay=performance.now()+500;menu.position.set(0,.43,-2.25);menu.scale.setScalar(.67);hud()
+ function launch(ps=parts()){
+  if(model)clean(model);model=null
+  stage='test';boxes=[];vrstate=initial(veh);holdB=0
+  rank=net?.sync(vrstate,0)
+  world=track3D(scene,ps,veh,vrstate,net?.others)
+  delay=performance.now()+500;menu.visible=false;hudPanel.visible=true;hud()
+ }
+ function resetTrack(){
+  world?.dispose();world=null;net=null;rank=null;quitRace=null;holdB=0
+  rig.position.set(0,0,0);rig.rotation.set(0,0,0)
+  menu.visible=true;hudPanel.visible=false;delay=performance.now()+350
  }
  function back(){
- world.dispose();world=null;rig.position.set(0,0,0);rig.rotation.set(0,0,0);menu.scale.setScalar(1);menu.position.set(0,0,-2.23)
- stage='home';delay=performance.now()+350;refresh()
+  resetTrack();stage='home';refresh()
  }
  function hud(){
- const s=vrstate,r=readout(veh,s);ctx.clearRect(0,0,1600,920)
- rect(60,244,1480,164,'#102b54e6')
- text(s.ended||r.speed+' km/h   '+(veh.air?r.alt+' m   ':'')+r.score+'   '+r.info,800,298,47,'white')
- text('A  Repartir     •     B  Atelier',800,365,36,'#bfe5ff')
- tex.needsUpdate=true
+  const s=vrstate,r=readout(veh,s),d=dashboard
+  d.clearRect(0,0,1152,160);d.fillStyle='#102b54ed'
+  d.beginPath();d.roundRect(0,0,1152,160,30);d.fill()
+  d.textAlign='center';d.textBaseline='middle'
+  d.font='900 46px Round, sans-serif';d.fillStyle='#ffffff'
+  const pos=rank?rank.position+(rank.position===1?'er':'e')+' / '+rank.names.length+'   •   ':''
+  d.fillText(pos+r.speed+' km/h   '+(veh.air?r.alt+' m   ':'')+r.score+'   •   '+s.time.toFixed(1)+' s',576,47,1100)
+  d.font='900 36px Round, sans-serif';d.fillStyle='#ffdd75'
+  const info=r.info+(s.time?'   '+r.dist+' m':'')
+  const hint=holdB?'Quitter dans '+Math.ceil((1-holdB)*10)/10+' s':rank?.note||s.ended||info
+  d.fillText(hint+(net?(rank?.note||holdB?'':'   •   Maintiens B pour quitter'):'   •   A  Repartir    B  Atelier'),576,112,1104)
+  map.needsUpdate=true
  }
  let lastHud=0
- refresh()
+ if(api.fromLobby)enterFriends()
+ else refresh()
  renderer.setAnimationLoop(t=>{
  const dt=clamp((t-last)/1000,0,.09);last=t
  let l,r
@@ -166,15 +210,20 @@ export async function enterXR(api){
  const axis=(p,j)=>{let v=p?.axes[j]||0;return Math.abs(v)>.13?v:0}
  const A=r?.buttons[4]?.pressed||l?.buttons[4]?.pressed,B=r?.buttons[5]?.pressed||l?.buttons[5]?.pressed
  if(stage==='test'){
- if(B&&!prevB){back()}
+ holdB=net&&B?holdB+dt:0
+ if(net&&holdB>=1)quitRace()
+ else if(!net&&B&&!prevB)back()
  else{
- if(A&&!prevA)vrstate=initial(veh)
+ if(!net&&A&&!prevA)vrstate=initial(veh)
  let controls=empty()
- if(performance.now()>delay){
+ if(performance.now()>delay&&(!session.visibilityState||session.visibilityState==='visible')){
  controls.gas=r?.buttons[0]?.value||0;controls.brake=l?.buttons[0]?.value||0
  controls.turn=axis(l,2);controls.pull=axis(r,3)
  }
- advance(veh,vrstate,controls,dt);world.update(vrstate,rig,true)
+ if(net){
+  net.control(controls);rank=net.sync(vrstate,dt)
+ }else advance(veh,vrstate,controls,dt)
+ world.update(vrstate,rig,true)
  if(t-lastHud>90){lastHud=t;hud()}
  }
  }else if(model){

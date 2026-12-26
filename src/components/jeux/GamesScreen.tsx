@@ -55,7 +55,7 @@ const featuredGames: FeaturedGame[] = [
     name: 'MécaFab',
     eyebrow: 'Construction 3D · 1 à 4',
     description:
-      'Construis ton auto ou ton avion et défie tes amis en ligne ! Choisis parmi 20 plans ou crée ton véhicule dans le bac à sable. Mode solo et atelier VR inclus.',
+      'Construis ton auto ou ton avion avec les 20 plans ou dans le bac à sable. Pilote en solo ou fais la course à 2, 3 ou 4 sur casque VR, cellulaire et ordinateur dans le même salon.',
     href: '/jeux/mecafab',
     cta: 'Jouer à MécaFab',
     image: '/jeux/mecafab/buggy.png',
