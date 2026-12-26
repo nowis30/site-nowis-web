@@ -1,10 +1,12 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
+import { listenLink, listenLinks } from '@/lib/community-links';
+import { listeningLinks } from '@/lib/community-media';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { consumeContactRateLimit } from '@/lib/contact-rate-limit';
 import { getRadioUser, radioError, RadioHttpError, radioIpHash, radioJson, readRadioJson } from '@/lib/radio-api';
-import { approvedShare, assertCommunityOrigin } from '@/lib/ai-community-api';
+import { approvedShare, assertCommunityOrigin, participatingArtist } from '@/lib/ai-community-api';
 import { communityModerationReason, ratingSummary } from '@/lib/ai-community-policy';
 import { SONG_DESCRIPTION_MAX, SONG_DESCRIPTION_JSON_MAX } from '@/lib/artist-portfolio';
 
@@ -24,11 +26,12 @@ const httpsUrl = z
   }, 'Le lien doit commencer par https://');
 
 const shareSchema = z.object({
-  artistName: z.string().trim().min(2, 'Indiquez votre nom d’artiste ou votre pseudo.').max(80),
-  title: z.string().trim().min(2, 'Indiquez le titre de la chanson.').max(120),
-  aiTool: z.string().trim().min(2, 'Indiquez l’outil IA utilisé.').max(80),
+  artistName: z.string().trim().min(2, 'Indiquez votre nom d’artiste ou votre pseudo.').max(80).optional(),
+  title: z.string().trim().min(1, 'Indiquez le titre de la chanson.').max(120),
+  aiTool: z.string().trim().max(80).optional(),
   genre: z.string().trim().max(80).nullable().optional(),
-  listenUrl: httpsUrl,
+  listenUrl: listenLink.optional(),
+  listenUrls: listenLinks.optional(),
   coverUrl: httpsUrl.nullable().optional(),
   description: z.string().trim().max(SONG_DESCRIPTION_MAX).nullable().optional(),
   rightsConfirmed: z.boolean().refine(Boolean, 'Vous devez confirmer que vous avez le droit de partager cette création.'),
@@ -127,7 +130,7 @@ async function listPublicShares(userId: string | undefined, search: z.infer<type
     title: share.title,
     aiTool: share.aiTool,
     genre: share.genre,
-    listenUrl: share.listenUrl,
+    ...listeningLinks(share.listenUrl),
     coverUrl: share.coverUrl,
     description: share.description,
     createdAt: share.createdAt,
@@ -156,15 +159,12 @@ export async function POST(request: NextRequest) {
     const payload = shareSchema.parse(await readRadioJson(request, SONG_DESCRIPTION_JSON_MAX));
     const user = await getRadioUser(request);
     if (!user) return radioJson({ message: 'Connectez-vous pour publier une création.' }, 401);
-    const profile = user
-      ? await prisma.aiArtistProfile.findUnique({ where: { userId: user.id }, select: { id: true, displayName: true, slug: true, avatarUrl: true } })
-      : null;
-    if (!profile) return radioJson({ message: 'Créez votre profil artiste avant de publier.' }, 409);
-
+    const listenUrl = payload.listenUrls ?? payload.listenUrl;
+    if (!listenUrl) return radioJson({ message: 'Ajoutez au moins un lien d’écoute.' }, 400);
     const rateLimit = await consumeContactRateLimit({
       scope: 'ai-music:share',
-      identifier: user?.id || radioIpHash(request),
-      max: 3,
+      identifier: user.id,
+      max: 20,
       windowMs: 10 * 60 * 1000,
     });
 
@@ -176,19 +176,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const profile = await participatingArtist(user.id, payload.artistName);
     const share = await prisma.aiMusicShare.create({
       data: {
-        artistName: profile?.displayName || payload.artistName,
-        artistProfileId: profile?.id || null,
+        artistName: profile.displayName,
+        artistProfileId: profile.id,
         title: payload.title,
-        aiTool: payload.aiTool,
+        aiTool: payload.aiTool || 'Non précisé',
         genre: payload.genre || null,
-        listenUrl: payload.listenUrl,
+        listenUrl,
         coverUrl: payload.coverUrl || null,
         description: payload.description || null,
         rightsConfirmed: true,
-        isPublished: false,
-        moderationStatus: 'PENDING',
+        isPublished: true,
+        moderationStatus: 'APPROVED',
         moderationReason: communityModerationReason(`${payload.title} ${payload.aiTool} ${payload.genre || ''} ${payload.description || ''}`),
         ipHash: radioIpHash(request),
       },
@@ -206,11 +207,12 @@ export async function POST(request: NextRequest) {
     });
 
     return radioJson({
-      pending: true,
-      message: 'Votre création a été reçue. Elle apparaîtra après modération.',
+      pending: false,
+      message: 'Votre chanson est publiée sur votre page artiste et dans la communauté.',
       share: {
         ...share,
-        artistProfile: profile ? { slug: profile.slug, displayName: profile.displayName, avatarUrl: profile.avatarUrl } : null,
+        ...listeningLinks(share.listenUrl),
+        artistProfile: { slug: profile.slug, displayName: profile.displayName, avatarUrl: profile.avatarUrl },
         likesCount: 0,
         commentsCount: 0,
         likedByMe: false,
@@ -218,7 +220,7 @@ export async function POST(request: NextRequest) {
         averageRating: null,
         ratingsCount: 0,
         myRating: null,
-        moderationStatus: 'PENDING',
+        moderationStatus: 'APPROVED',
       },
     }, 201);
   } catch (error) {

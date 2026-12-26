@@ -92,14 +92,6 @@ async function main() {
     const bobProfile = (await expect(await me.PUT(request('me', bob.token, 'PUT', { displayName: `Bob ${run}` })), 200)).profile;
     assert.equal(aliceProfile.moderationStatus, 'APPROVED');
     assert.equal(bobProfile.moderationStatus, 'APPROVED');
-    async function approve(kind: string, id: string) {
-      const queue = await expect(await moderation.GET(request('moderation', admin.token)), 200);
-      const item = queue.items.find((entry: { id: string; kind: string }) => entry.id === id && entry.kind === kind);
-      assert.ok(item);
-      return expect(await moderation.PATCH(request('moderation', admin.token, 'PATCH', {
-        kind, id, status: 'APPROVED', ...(item.updatedAt ? { expectedUpdatedAt: item.updatedAt } : {}),
-      })), 200);
-    }
     const listed = await expect(await directory.GET(request(`artists?q=${encodeURIComponent(run)}`)), 200);
     assert.ok(listed.artists.some((entry: { id: string; sharesCount: number }) => entry.id === bobProfile.id && entry.sharesCount === 0));
     assert.ok(!JSON.stringify(listed).includes('private@example.test'));
@@ -117,29 +109,43 @@ async function main() {
     const share = await prisma.aiMusicShare.findFirstOrThrow({ where: { artistProfileId: aliceProfile.id } });
     const shareProps = { params: Promise.resolve({ id: share.id }) };
     const initial = await expect(await shares.GET(request('shares')), 200);
-    assert.ok(!initial.shares.some((entry: { id: string }) => entry.id === share.id));
-    await approve('share', share.id);
+    assert.ok(initial.shares.some((entry: { id: string }) => entry.id === share.id));
     await expect(await rating.PUT(request(`shares/${share.id}/rating`, bob.token, 'PUT', { rating: 5 }), shareProps), 200);
     const changedRating = await expect(await rating.PUT(request(`shares/${share.id}/rating`, bob.token, 'PUT', { rating: 3 }), shareProps), 200);
     assert.equal(changedRating.ratingsCount, 1); assert.equal(changedRating.averageRating, 3);
     assert.equal((await rating.PUT(request(`shares/${share.id}/rating`, alice.token, 'PUT', { rating: 5 }), shareProps)).status, 403);
     assert.equal((await rating.PUT(request(`shares/${share.id}/rating`, bob.token, 'PUT', { rating: 6 }), shareProps)).status, 400);
     await expect(await artistRating.PUT(request(`artists/${aliceProfile.slug}/rating`, bob.token, 'PUT', { rating: 4 }), { params: Promise.resolve({ slug: aliceProfile.slug }) }), 200);
-    console.log('PASS music: pending creation hidden, approved creation available, unique editable votes, bounds and self-vote rejection');
+    console.log('PASS music: immediate creation available, unique editable votes, bounds and self-vote rejection');
 
-    async function rejectPublicMessagesWithoutProfile() {
-      await expect(await chat.POST(request('chat', outsider.token, 'POST', { message: `Civil name must stay private ${run}` })), 409);
-      await expect(await comments.POST(request(`shares/${share.id}/comments`, outsider.token, 'POST', { message: `No implicit identity ${run}` }), shareProps), 409);
-      assert.equal(await prisma.aiCommunityChatMessage.count({ where: { userId: outsider.user.id } }), 0);
-      assert.equal(await prisma.aiMusicComment.count({ where: { userId: outsider.user.id } }), 0);
-    }
-    await rejectPublicMessagesWithoutProfile();
+    // A verified member without a public profile can participate immediately.
+    const first = await expect(await chat.POST(request('chat', outsider.token, 'POST', { message: 'Bonjour' })), 201);
+    assert.equal(first.pending, false);
+    const alias = await prisma.aiArtistProfile.findUniqueOrThrow({ where: { userId: outsider.user.id } });
+    assert.match(alias.displayName, /^Artiste [a-f0-9]{8}$/);
+    const reply = await expect(await comments.POST(request(`shares/${share.id}/comments`, outsider.token, 'POST',
+      { message: 'Bravo !' }), shareProps), 201);
+    assert.equal(reply.comment.displayName, alias.displayName);
+    const google = await auth.signInCommunityWithVerifiedEmail({ email: `google-${run}@example.test`, displayName: 'Nom privé' });
+    assert.ok(google);
+    const listenUrls = ['https://suno.com/s/demo', 'https://youtu.be/abcdefghijk', 'https://open.spotify.com/track/0123456789ABCDEFGHIJKL', 'https://example.org/musique'];
+    const song = { title: 'A', rightsConfirmed: true, listenUrls };
+    await expect(await shares.POST(request('shares', google, 'POST', { ...song, rightsConfirmed: false })), 400);
+    await expect(await shares.POST(request('shares', google, 'POST', { ...song, listenUrls: [...listenUrls, 'javascript:alert(1)'] })), 400);
+    const created = await expect(await shares.POST(request('shares', google, 'POST', song)), 201);
+    assert.equal(created.pending, false);
+    assert.match(created.share.artistName, /^Artiste [a-f0-9]{8}$/);
+    assert.deepEqual(created.share.listenUrls, listenUrls);
+    assert.equal(created.share.listenUrl, listenUrls[0]);
+    const feed = await expect(await shares.GET(request('shares')), 200);
+    assert.deepEqual(feed.shares.find((row: {id: string}) => row.id === created.share.id).listenUrls, listenUrls);
+    assert.ok(!JSON.stringify(feed).includes('Nom privé'));
+    console.log('PASS immediate contributions, private aliases and multiple listening links');
     const pendingProfile = (await expect(await me.PUT(request('me', outsider.token, 'PUT', {
       displayName: `Pending ${run}`, bio: 'Première version à examiner',
     })), 200)).profile;
     // Simulate a profile that was already pending before instant publishing.
     await prisma.aiArtistProfile.update({ where: { id: pendingProfile.id }, data: { moderationStatus: 'PENDING' } });
-    await rejectPublicMessagesWithoutProfile();
     const directoryWhilePending = await expect(await directory.GET(request(`artists?q=${encodeURIComponent(run)}`)), 200);
     assert.ok(!directoryWhilePending.artists.some((entry: { id: string }) => entry.id === pendingProfile.id));
     const reviewQueue = await expect(await moderation.GET(request('moderation', admin.token)), 200);
@@ -162,6 +168,9 @@ async function main() {
     const editAfterRemoval = await expect(await me.PUT(request('me', outsider.token, 'PUT', {
       displayName: `Pending ${run}`, bio: 'Présentation modifiée après le retrait',
     })), 200);
+    await expect(await chat.POST(request('chat', outsider.token, 'POST', { message: 'Test' })), 409);
+    await expect(await comments.POST(request(`shares/${share.id}/comments`, outsider.token, 'POST', { message: 'Test' }), shareProps), 409);
+    await expect(await shares.POST(request('shares', outsider.token, 'POST', song)), 409);
     assert.equal(editAfterRemoval.profile.moderationStatus, 'REJECTED');
     assert.equal((await artist.GET(request(`artists/${pendingProfile.slug}`), { params: Promise.resolve({ slug: pendingProfile.slug }) })).status, 404);
     console.log('PASS public identity: legacy pending profile self-publishes on save; explicit moderator removal cannot be bypassed');
@@ -206,26 +215,22 @@ async function main() {
     await prisma.aiMusicShare.deleteMany({ where: { id: { in: [...catalogueIds, ...hiddenIds] } } });
     console.log('PASS catalogue: global search finds songs beyond first 60, pagination has no duplicates, SQL sorts full catalogue by average/count and hides pending content');
 
-    await expect(await comments.POST(request(`shares/${share.id}/comments`, bob.token, 'POST', { message: `Bravo ${run}` }), shareProps), 202);
-    const comment = await prisma.aiMusicComment.findFirstOrThrow({ where: { shareId: share.id } });
-    assert.equal(comment.moderationStatus, 'PENDING');
+    await expect(await comments.POST(request(`shares/${share.id}/comments`, bob.token, 'POST', { message: `Bravo ${run}` }), shareProps), 201);
+    const comment = await prisma.aiMusicComment.findFirstOrThrow({ where: { shareId: share.id, userId: bob.user.id } });
+    assert.equal(comment.moderationStatus, 'APPROVED');
     const beforeComment = await expect(await shares.GET(request('shares')), 200);
-    assert.ok(!JSON.stringify(beforeComment).includes(`Bravo ${run}`));
-    await approve('comment', comment.id);
-    await expect(await chat.POST(request('chat', alice.token, 'POST', { message: `Bonjour ${run}` })), 202);
+    assert.ok(JSON.stringify(beforeComment).includes(`Bravo ${run}`));
+    await expect(await chat.POST(request('chat', alice.token, 'POST', { message: `Bonjour ${run}` })), 201);
     const chatRow = await prisma.aiCommunityChatMessage.findFirstOrThrow({ where: { userId: alice.user.id } });
-    assert.ok(!JSON.stringify(await expect(await chat.GET(request('chat')), 200)).includes(`Bonjour ${run}`));
-    await approve('chat', chatRow.id);
+    assert.equal(chatRow.moderationStatus, 'APPROVED');
     assert.ok(JSON.stringify(await expect(await chat.GET(request('chat')), 200)).includes(`Bonjour ${run}`));
-    console.log('PASS comments and chat: texts withheld until moderator approval');
+    console.log('PASS comments and chat: immediately visible');
 
     const privateText = `Private congratulations ${run}`;
-    await expect(await messages.POST(request('messages', alice.token, 'POST', { recipientProfileId: bobProfile.id, message: privateText })), 202);
+    await expect(await messages.POST(request('messages', alice.token, 'POST', { recipientProfileId: bobProfile.id, message: privateText })), 201);
     const privateRow = await prisma.aiCommunityMessage.findFirstOrThrow({ where: { senderId: alice.user.id, recipientId: bob.user.id } });
     assert.ok(JSON.stringify(await expect(await messages.GET(request(`messages?with=${bobProfile.id}`, alice.token)), 200)).includes(privateText));
-    assert.ok(!JSON.stringify(await expect(await messages.GET(request(`messages?with=${aliceProfile.id}`, bob.token)), 200)).includes(privateText));
-    assert.ok(!JSON.stringify(await expect(await messages.GET(request(`messages?with=${bobProfile.id}`, outsider.token)), 200)).includes(privateText));
-    await approve('message', privateRow.id);
+    assert.equal(privateRow.moderationStatus, 'APPROVED');
     assert.ok(JSON.stringify(await expect(await messages.GET(request(`messages?with=${aliceProfile.id}`, bob.token)), 200)).includes(privateText));
     assert.ok(!JSON.stringify(await expect(await messages.GET(request(`messages?with=${bobProfile.id}`, outsider.token)), 200)).includes(privateText));
     const unreviewedName = `Bob unpublished name ${run}`;
@@ -254,7 +259,7 @@ async function main() {
     assert.ok(JSON.stringify(withdrawnForAuthor).includes(privateText));
     await prisma.aiArtistProfile.update({ where: { id: bobProfile.id }, data: { allowMessages: false } });
     assert.equal((await messages.POST(request('messages', alice.token, 'POST', { recipientProfileId: bobProfile.id, message: 'Encore bravo' }))).status, 403);
-    console.log('PASS private messages: only participants, pending hidden from recipient, approved delivered, opt-out enforced');
+    console.log('PASS private messages: only participants, direct delivery, opt-out enforced');
     console.log('PASS message withdrawal: recipient loses withdrawn text, author keeps status; history remains readable with pending peer identity concealed');
 
     // Pause a real profile write after its snapshot read, then let the moderator

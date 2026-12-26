@@ -45,3 +45,25 @@ export async function musicRatingSummary(shareId: string, userId?: string) {
   ]);
   return ratingSummary(summary._avg.rating, summary._count.rating, own?.rating ?? null);
 }
+
+// Only provision a public identity on a deliberate contribution, never on a
+// page view. A Google name or a sign-in email is not a public artist name.
+export async function participatingArtist(userId: string, chosenName?: string) {
+  const select = { ...artistIdentity, avatarUrl: true, moderationStatus: true } as const;
+  const where = { userId };
+  let profile = await prisma.aiArtistProfile.findUnique({ where, select });
+  if (!profile) {
+    const suffix = crypto.randomUUID().slice(0, 12);
+    await prisma.aiArtistProfile.createMany({ skipDuplicates: true, data: [{
+      userId, slug: `artiste-${suffix}`, displayName: chosenName || `Artiste ${suffix.slice(0, 8)}`,
+      moderationStatus: 'APPROVED',
+    }] });
+    profile = await prisma.aiArtistProfile.findUniqueOrThrow({ where, select });
+  }
+  if (profile.moderationStatus === 'PENDING') {
+    await prisma.aiArtistProfile.updateMany({ where: { userId, moderationStatus: 'PENDING' }, data: { moderationStatus: 'APPROVED' } });
+    profile = await prisma.aiArtistProfile.findUniqueOrThrow({ where, select });
+  }
+  if (profile.moderationStatus !== 'APPROVED') throw new RadioHttpError(409, 'Votre profil a été masqué par la modération.');
+  return profile;
+}

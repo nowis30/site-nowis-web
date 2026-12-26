@@ -1,34 +1,32 @@
 # Communauté musicale IA NOWIS
 
-## État de cette livraison
+## Publication directe du 26 décembre 2026
 
-Développement local préparé le 5 décembre 2026. **Publication autorisée par l’utilisateur et en cours de préparation; aucune réussite de déploiement ou de migration de production n’est encore déclarée ici.** Les comptes et contenus de démonstration utilisés pour les essais appartiennent uniquement à une base locale isolée.
-
-La source initiale partait de `123588b`, tandis que la production relevée correspond à `083b350`. La copie de publication est maintenant construite à partir de ce `main` (`codex/communaute-ia-publication`), avec les changements communautaires et les corrections de dépendances nécessaires à la validation de sécurité. Les modifications préexistantes relatives aux ateliers et aux tarifs ne font pas partie de cette livraison.
+Un membre connecté avec Google ou par lien de connexion peut publier une chanson, commenter, écrire dans le salon et envoyer des messages privés sans remplir une fiche au préalable. Le serveur crée au besoin un profil à sa première contribution avec le pseudo choisi pour la chanson ou un pseudo aléatoire modifiable. Aucun nom Google ni courriel de connexion ne sert de pseudo par défaut.
 
 ## Parcours proposés
 
 - `/communaute-ia` : rechercher les créations, filtrer par outil, trier par date ou note et écouter les médias compatibles dans la page. La recherche et le classement portent sur tout le catalogue; les résultats sont paginés par 60.
 - `/communaute-ia/artistes` : découvrir les artistes approuvés, même sans chanson publiée.
-- `/communaute-ia/compte` : rejoindre la communauté ou se connecter avec un lien reçu par courriel.
+- `/communaute-ia/compte` : se connecter avec Google ou un lien reçu par courriel.
 - `/communaute-ia/profil` : choisir son nom public, sa description, ses images et ses préférences de contact.
 - `/communaute-ia/mes-creations` : gérer ses musiques de tous statuts et les retirer de NOWIS à tout moment après confirmation. Le retrait les masque immédiatement du catalogue et de la page artiste, sans attendre la modération; les médias externes restent chez leur fournisseur.
 - `/communaute-ia/artiste/[slug]` : consulter un artiste, ses créations et ses notes, puis accéder aux messages privés.
 - Les espaces de salon, de messages et de modération sont accessibles depuis la navigation communautaire.
 
-Un profil approuvé est nécessaire pour envoyer des messages privés, écrire dans le salon ou commenter. Les comptes historiques ne publient jamais automatiquement leur nom civil à la place d’un nom d’artiste choisi. Les étoiles vont de 1 à 5; un membre peut modifier son vote, avec un seul vote par cible et sans noter ses propres créations ou son propre profil.
+Les étoiles vont de 1 à 5; un membre peut modifier son vote, avec un seul vote par cible et sans noter ses propres créations ou son propre profil.
 
 Le courriel de connexion reste privé. Le courriel de contact du profil est un champ distinct, facultatif. Son affichage public et l’autorisation d’être contacté par NOWIS nécessitent chacun un choix explicite. Un artiste peut désactiver les nouveaux messages privés.
 
 ## Modération
 
-Tous les nouveaux textes publics, profils, créations et messages privés attendent une approbation humaine. Une liste de termes aide au tri; elle ne certifie jamais qu’un texte est acceptable et ne publie rien automatiquement. La modération peut examiner, approuver, refuser ou retirer un contenu déjà approuvé.
+Le serveur publie les contributions immédiatement. Les responsables peuvent les retirer ensuite. La détection de termes potentiellement injurieux donne une indication aux responsables sans suspendre la publication. Les messages privés restent accessibles à la modération et respectent le choix du destinataire de refuser les nouveaux messages.
 
-Les messages privés en attente ou refusés restent visibles à leur auteur. Ils sont remis au destinataire après approbation seulement; un retrait les masque de nouveau au destinataire. Les modérateurs peuvent lire ces messages pour les examiner. La messagerie ne doit donc pas être présentée comme chiffrée de bout en bout.
+Une participation active un ancien profil en attente. Les membres peuvent ouvrir une ancienne chanson en attente dans « Mes créations », vérifier ses liens et la publier. Les contenus refusés ou retirés restent masqués. Les anciens messages en attente ne sont pas redistribués automatiquement.
 
-Modifier une présentation publique approuvée la remet en attente. Modifier uniquement les préférences privées ne retire pas cette présentation. Les contrôles de concurrence empêchent d’approuver une version qui a changé pendant la revue, ou d’annuler un rejet par une sauvegarde de préférences devenue obsolète.
+## Liens d’écoute
 
-La migration conserve les profils et morceaux déjà publiés comme approuvés, maintient les morceaux précédemment cachés comme refusés et place les anciens commentaires en attente de revue.
+Le formulaire accepte de 1 à 20 liens HTTPS publics par chanson. L’outil de création est facultatif. L’API accepte le champ historique `listenUrl` ou la liste `listenUrls`. Les réponses exposent le premier lien et la liste. La colonne texte existante conserve une URL par ligne, ce qui permet de lire les anciennes données sans migration. La page artiste et le catalogue proposent le premier lecteur compatible et des liens vers toutes les sources. Seuls les lecteurs connus peuvent être intégrés.
 
 Le retrait par le propriétaire est indépendant de la modération. Un membre connecté peut retirer sa propre création, qu’elle soit approuvée, en attente ou refusée, même si son profil attend une validation. Le serveur vérifie le lien entre le morceau, le profil et le compte; une identité fournie par le navigateur ne suffit jamais. Le retrait conserve l’historique interne, mais masque immédiatement la création du catalogue, des recherches, des classements et de la page artiste. Une course entre approbation et retrait ne permet pas de republier le morceau; une contrainte PostgreSQL l’interdit également. Les liens historiques sans propriétaire ne sont attribués à aucun membre automatiquement.
 
@@ -89,4 +87,4 @@ Les essais de courriel utilisent un fournisseur simulé : ils ne prouvent pas la
 
 Cette livraison vise l’écoute et les vidéos directement dans NOWIS. Elle ne fournit pas de diffusion de spectacles en direct. Les créations sont partagées par lien; la lecture intégrée dépend du format et des possibilités du fournisseur. Un lien externe reste nécessaire lorsqu’une intégration n’est pas disponible.
 
-Les échanges sont actualisés par requêtes périodiques et passent par une validation humaine : leur remise n’est pas instantanée. La qualité et le délai de modération dépendent de la personne qui traite la file. Les fenêtres de lecture des messages et du salon sont bornées; une conservation exhaustive consultable de tout l’historique n’est pas promise.
+Le salon et les conversations se rafraîchissent toutes les 15 secondes dans un onglet visible. Les fenêtres de lecture des messages et du salon sont bornées; une conservation exhaustive consultable de tout l’historique n’est pas promise.

@@ -28,7 +28,6 @@ async function main() {
   }
   const artist = await member(`Luna Écho · démo ${run.slice(0, 4)}`);
   const listener = await member('Studio Boréal · démo');
-  const moderator = await member('Modération · démo', 'ADMIN');
   const share = await prisma.aiMusicShare.create({ data: { artistProfileId: artist.profile.id, artistName: artist.profile.displayName,
     title: "Échos d’aurore · démo", aiTool: 'Suno', genre: 'Électronique', description: 'Une création de démonstration pour essayer le lecteur et les avis.',
     listenUrl: 'https://media.nowis.example/sample.mp3', rightsConfirmed: true, isPublished: true, moderationStatus: 'APPROVED' } });
@@ -80,24 +79,18 @@ async function main() {
     await listenerBrowser.page.locator('a[href*="congratulate=1"]').click();
     await listenerBrowser.page.getByLabel(`Votre message à ${artist.profile.displayName}`).waitFor();
     await listenerBrowser.page.getByLabel(`Votre message à ${artist.profile.displayName}`).fill(congratulations);
-    await listenerBrowser.page.getByRole('button', { name: 'Envoyer à la modération', exact: true }).click();
-    await listenerBrowser.page.getByText('Message enregistré. Il sera remis après modération.').waitFor();
+    await listenerBrowser.page.getByRole('button', { name: 'Envoyer le message', exact: true }).click();
+    await listenerBrowser.page.getByText('Message envoyé.').waitFor();
     await listenerBrowser.page.screenshot({ path: path.join(output, 'messages-prives.png'), fullPage: true });
     const message = await prisma.aiCommunityMessage.findFirstOrThrow({ where: { senderId: listener.user.id, recipientId: artist.user.id } });
-    assert.equal(message.moderationStatus, 'PENDING');
-    const moderatorBrowser = await context(moderator.session);
-    await moderatorBrowser.page.goto(`${base}/communaute-ia/moderation`);
-    const moderationItem = moderatorBrowser.page.locator('li').filter({ hasText: congratulations });
-    await moderationItem.getByRole('button', { name: 'Approuver', exact: true }).click();
-    await moderatorBrowser.page.getByText('Contenu approuvé.', { exact: true }).waitFor();
-    assert.equal((await prisma.aiCommunityMessage.findUniqueOrThrow({ where: { id: message.id } })).moderationStatus, 'APPROVED');
+    assert.equal(message.moderationStatus, 'APPROVED');
     const artistBrowser = await context(artist.session);
     await artistBrowser.page.goto(`${base}/communaute-ia/messages?to=${listener.profile.id}`);
     await artistBrowser.page.locator('ol[aria-label="Messages de la conversation"]').getByText(congratulations, { exact: true }).waitFor();
     await artistBrowser.page.goto(`${base}/communaute-ia/artiste/${artist.profile.slug}`);
     await artistBrowser.page.getByRole('heading', { name: artist.profile.displayName, exact: true }).waitFor();
     await artistBrowser.page.screenshot({ path: path.join(output, 'page-artiste.png'), fullPage: true });
-    console.log('PASS browser social: star vote, congratulations, pending DM, moderator approval, recipient delivery');
+    console.log('PASS browser social: star vote, congratulations, immediate private delivery');
 
     const verification = token();
     await prisma.aiCommunityLoginToken.create({ data: { email: `${run}-new@example.test`, displayName: 'Nouveau créateur · démo', tokenHash: hash(verification), expiresAt: new Date(Date.now() + 600000) } });

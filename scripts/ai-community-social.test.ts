@@ -8,7 +8,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { NextRequest } from 'next/server';
 import { communityModerationReason, privateMessageVisibility, publicContactEmail, ratingSummary } from '../src/lib/ai-community-policy';
 import { assertCommunityOrigin, ratingSchema } from '../src/lib/ai-community-api';
-import { radioError, radioJson, readRadioJson } from '../src/lib/radio-api';
+import { radioError, radioJson, readRadioJson, RadioHttpError } from '../src/lib/radio-api';
 
 const require = createRequire(import.meta.url);
 const userId = '10000000-0000-4000-8000-000000000001';
@@ -52,27 +52,27 @@ test('mutations reject missing, cross-site and forged origins before data access
   }
 });
 
-test('chat submissions remain pending, including friendly messages, and never echo publicly', async () => {
+test('chat submissions publish immediately without reflecting the submitted text in the acknowledgement', async () => {
   let created: any;
   const api = route('src/app/api/ai-music/chat/route.ts', {
     '@/lib/prisma': { prisma: { aiArtistProfile: { findUnique: async () => ({ displayName: 'Artiste', moderationStatus: 'APPROVED' }) },
       aiCommunityChatMessage: { create: async (args: any) => { created = args.data; } } } },
     '@/lib/radio-api': { radioJson, radioError, readRadioJson },
-    '@/lib/ai-community-api': { assertCommunityOrigin, communityLimit: async () => {}, communityUser: async () => ({ id: userId, fullName: 'Artiste' }),
+    '@/lib/ai-community-api': { assertCommunityOrigin, communityLimit: async () => {}, participatingArtist: async () => ({ displayName: 'Artiste' }), communityUser: async () => ({ id: userId, fullName: 'Artiste' }),
       messageSchema: require('zod').z.object({ message: require('zod').z.string().min(2).max(1200) }).strict() },
     '@/lib/ai-community-policy': { communityModerationReason },
   });
   const response = await api.POST(request('/api/ai-music/chat', { message: 'Bravo pour la musique' }));
-  assert.equal(response.status, 202);
+  assert.equal(response.status, 201);
   assert.equal(created.userId, userId);
-  assert.equal(created.moderationStatus, 'PENDING');
+  assert.equal(created.moderationStatus, 'APPROVED');
   const body = await response.json();
-  assert.equal(body.pending, true);
+  assert.equal(body.pending, false);
   assert.equal(body.message.includes('Bravo'), false);
 });
 
-test('chat and comments require an approved chosen profile and never publish an account full name', async () => {
-  for (const profile of [null, { displayName: 'Nom en attente', moderationStatus: 'PENDING' }, { displayName: 'Nom refusé', moderationStatus: 'REJECTED' }]) {
+test('chat and comments respect a hidden profile without disclosing the account name', async () => {
+  for (const profile of [{ displayName: 'Nom refusé', moderationStatus: 'REJECTED' }]) {
     let writes = 0;
     const dependencies = {
       '@/lib/prisma': { prisma: { aiArtistProfile: { findUnique: async () => profile },
@@ -80,6 +80,7 @@ test('chat and comments require an approved chosen profile and never publish an 
         aiCommunityChatMessage: { create: async () => { writes++; } }, aiMusicComment: { create: async () => { writes++; } } } },
       '@/lib/radio-api': { getRadioUser: async () => ({ id: userId, fullName: 'Nom civil confidentiel' }), radioJson, radioError, readRadioJson },
       '@/lib/ai-community-api': { assertCommunityOrigin, approvedShare: {}, communityLimit: async () => {},
+        participatingArtist: async () => { throw new RadioHttpError(409, 'Profil masqué'); },
         communityUser: async () => ({ id: userId, fullName: 'Nom civil confidentiel' }),
         messageSchema: require('zod').z.object({ message: require('zod').z.string().min(2).max(1200) }).strict() },
       '@/lib/ai-community-policy': { communityModerationReason },

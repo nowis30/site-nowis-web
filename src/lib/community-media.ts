@@ -9,19 +9,26 @@ export type CommunityMedia = {
 export function getCommunityMedia(value: string): CommunityMedia | null {
   let url: URL;
   try { url = new URL(value); } catch { return null; }
-  const host = url.hostname.toLowerCase();
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
   if (url.protocol !== 'https:' || url.username || url.password || url.port
     || !host.includes('.') || host === 'localhost' || /\.(?:local|localhost|internal|test)$/.test(host)
     || host.startsWith('[') || /^\d+\.\d+\.\d+\.\d+$/.test(host)) return null;
 
-  const external: CommunityMedia = { kind: 'external', url: url.href, provider: host.replace(/^www\./, '') };
-  if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'www.youtube-nocookie.com'].includes(host)) {
+  const domain = host.replace(/^www\./, '');
+  const names: Record<string, string> = {
+    'suno.com': 'Suno', 'suno.ai': 'Suno', 'udio.com': 'Udio', 'music.apple.com': 'Apple Music',
+    'music.youtube.com': 'YouTube Music', 'youtube.com': 'YouTube', 'open.spotify.com': 'Spotify',
+    'spotify.link': 'Spotify', 'spotify.app.link': 'Spotify', 'on.soundcloud.com': 'SoundCloud',
+    'deezer.com': 'Deezer', 'tidal.com': 'TIDAL', 'music.amazon.com': 'Amazon Music',
+  };
+  const external: CommunityMedia = { kind: 'external', url: url.href, provider: names[domain] || domain };
+  if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be', 'www.youtube-nocookie.com'].includes(host)) {
     const parts = url.pathname.split('/').filter(Boolean);
     const id = host === 'youtu.be' ? parts[0]
       : url.pathname === '/watch' ? url.searchParams.get('v')
         : ['shorts', 'live', 'embed'].includes(parts[0]) ? parts[1] : null;
     if (!id || !/^[\w-]{11}$/.test(id)) return external;
-    return { ...external, kind: 'youtube', provider: 'YouTube', embedUrl: `https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1` };
+    return { ...external, kind: 'youtube', provider: names[domain] || 'YouTube', embedUrl: `https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1` };
   }
   if (host === 'open.spotify.com') {
     const match = url.pathname.match(/^\/(?:intl-[a-z]{2}\/)?track\/([A-Za-z0-9]{22})\/?$/);
@@ -37,4 +44,14 @@ export function getCommunityMedia(value: string): CommunityMedia | null {
   if (/\.(?:mp3|m4a|wav|ogg|opus|flac|aac)$/i.test(url.pathname)) return { ...external, kind: 'audio' };
   if (/\.(?:mp4|webm)$/i.test(url.pathname)) return { ...external, kind: 'video' };
   return external;
+}
+
+export const MAX_LISTEN_LINKS = 20;
+export const MAX_LINK_LENGTH = 2048;
+
+// Store one validated URL per line in the existing text column. A legacy
+// single URL keeps its original representation. Always expose a primary URL.
+export function listeningLinks(stored: string) {
+  const listenUrls = [...new Set(stored.split(/\r?\n/).map(link => link.trim()).filter(Boolean))];
+  return { listenUrl: listenUrls[0] ?? '', listenUrls };
 }

@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { radioError, radioJson, readRadioJson } from '@/lib/radio-api';
-import { approvedArtist, artistIdentity, assertCommunityOrigin, communityLimit, communityUser } from '@/lib/ai-community-api';
+import { approvedArtist, artistIdentity, assertCommunityOrigin, communityLimit, communityUser, participatingArtist } from '@/lib/ai-community-api';
 import { communityModerationReason, privateMessageVisibility } from '@/lib/ai-community-policy';
 
 const schema = z.object({ recipientProfileId: z.string().uuid(), message: z.string().trim().min(2).max(1200) }).strict();
@@ -54,18 +54,14 @@ export async function POST(request: NextRequest) {
     assertCommunityOrigin(request);
     const user = await communityUser(request);
     const { recipientProfileId, message } = schema.parse(await readRadioJson(request));
-    const [recipient, sender] = await Promise.all([
-      prisma.aiArtistProfile.findFirst({ where: { id: recipientProfileId, ...approvedArtist }, select: { userId: true, allowMessages: true } }),
-      prisma.aiArtistProfile.findUnique({ where: { userId: user.id }, select: { id: true, moderationStatus: true } }),
-    ]);
-    if (!sender) return radioJson({ message: 'Créez votre profil pour permettre à l’artiste de vous répondre.' }, 409);
-    if (sender.moderationStatus !== 'APPROVED') return radioJson({ message: 'Votre profil artiste doit être public pour envoyer des messages privés.' }, 409);
+    const recipient = await prisma.aiArtistProfile.findFirst({ where: { id: recipientProfileId, ...approvedArtist }, select: { userId: true, allowMessages: true } });
     if (!recipient) return radioJson({ message: 'Artiste introuvable.' }, 404);
     if (recipient.userId === user.id) return radioJson({ message: 'Choisissez un autre membre.' }, 400);
     if (!recipient.allowMessages) return radioJson({ message: 'Cet artiste a désactivé les messages privés.' }, 403);
-    await communityLimit(user.id, 'message', 12);
+    await communityLimit(user.id, 'message', 60);
+    await participatingArtist(user.id);
     await prisma.aiCommunityMessage.create({ data: { senderId: user.id, recipientId: recipient.userId, message,
-      moderationStatus: 'PENDING', moderationReason: communityModerationReason(message) } });
-    return radioJson({ pending: true, message: 'Message enregistré. Il sera remis après modération.' }, 202);
+      moderationStatus: 'APPROVED', moderationReason: communityModerationReason(message) } });
+    return radioJson({ pending: false, message: 'Message envoyé.' }, 201);
   } catch (error) { return radioError(error); }
 }

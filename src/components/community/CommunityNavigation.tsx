@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 const links = [
   ['discover', '/communaute-ia', 'Découvrir'],
+  ['publish', '/communaute-ia#publier', 'Publier une chanson'],
   ['artists', '/communaute-ia/artistes', 'Les artistes'],
   ['chat', '/communaute-ia/salon', 'Salon de discussion'],
   ['messages', '/communaute-ia/messages', 'Mes messages'],

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { consumeContactRateLimit } from '@/lib/contact-rate-limit';
 import { getRadioUser, radioError, radioJson, readRadioJson } from '@/lib/radio-api';
-import { approvedShare, assertCommunityOrigin } from '@/lib/ai-community-api';
+import { approvedShare, assertCommunityOrigin, participatingArtist } from '@/lib/ai-community-api';
 import { communityModerationReason } from '@/lib/ai-community-policy';
 
 const schema = z.object({
@@ -25,27 +25,24 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     const rateLimit = await consumeContactRateLimit({
       scope: 'ai-music:comment',
       identifier: user.id,
-      max: 8,
+      max: 40,
       windowMs: 10 * 60 * 1000,
     });
     if (!rateLimit.allowed) return radioJson({ message: 'Trop de commentaires envoyés. Réessayez un peu plus tard.' }, 429);
 
-    const profile = await prisma.aiArtistProfile.findUnique({ where: { userId: user.id }, select: { displayName: true, moderationStatus: true } });
-    if (!profile || profile.moderationStatus !== 'APPROVED') {
-      return radioJson({ message: 'Votre profil artiste doit être public pour commenter.' }, 409);
-    }
-    await prisma.aiMusicComment.create({
+    const profile = await participatingArtist(user.id);
+    const comment = await prisma.aiMusicComment.create({
       data: {
         shareId,
         userId: user.id,
         displayName: profile.displayName,
         message: payload.message,
-        moderationStatus: 'PENDING',
+        moderationStatus: 'APPROVED',
         moderationReason: communityModerationReason(`${profile.displayName} ${payload.message}`),
       },
       select: { id: true, displayName: true, message: true, createdAt: true },
     });
-    return radioJson({ pending: true, message: 'Merci ! Votre commentaire sera visible après modération.' }, 202);
+    return radioJson({ pending: false, comment, artistProfile: { displayName: profile.displayName, slug: profile.slug }, message: 'Commentaire publié.' }, 201);
   } catch (error) {
     return radioError(error);
   }

@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
+import { ListeningLinkFields } from './ListeningLinkFields';
 import { CommunityMediaPlayer } from './CommunityMediaPlayer';
 import { CommunityNavigation } from './CommunityNavigation';
 import { StarRating, type RatingSummary } from './StarRating';
@@ -23,6 +24,7 @@ type AiMusicShare = {
   aiTool: string;
   genre: string | null;
   listenUrl: string;
+  listenUrls: string[];
   coverUrl: string | null;
   description: string | null;
   createdAt: string;
@@ -40,12 +42,8 @@ type MeResponse = {
   authenticated: boolean;
   user: { id: string; fullName: string } | null;
   profile: {
-    id: string;
     slug: string;
     displayName: string;
-    bio: string | null;
-    avatarUrl: string | null;
-    bannerUrl: string | null;
   } | null;
 };
 
@@ -69,10 +67,10 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
   const [toolFilters, setToolFilters] = useState<string[]>(['Tous']);
   const [artistName, setArtistName] = useState('');
   const [title, setTitle] = useState('');
-  const [aiTool, setAiTool] = useState('Suno');
+  const [aiTool, setAiTool] = useState('');
   const [customTool, setCustomTool] = useState('');
   const [genre, setGenre] = useState('');
-  const [listenUrl, setListenUrl] = useState('');
+  const [listenUrls, setListenUrls] = useState(['']);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [description, setDescription] = useState('');
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
@@ -97,7 +95,7 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
         const data = await response.json() as MeResponse & { message?: string };
         if (!response.ok) throw new Error(data.message || 'Impossible de charger votre espace membre.');
         setMe(data);
-        setArtistName(data.profile?.displayName || data.user?.fullName || '');
+        setArtistName(data.profile?.displayName || '');
       })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) setAccountError(reason instanceof Error ? reason.message : 'Impossible de charger votre espace membre.');
@@ -187,22 +185,17 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
     }
 
     const resolvedTool = aiTool === 'Autre' ? customTool.trim() : aiTool;
-    if (!resolvedTool) {
-      setSubmitError('Indiquez l’outil IA utilisé.');
-      return;
-    }
-
     setSubmitting(true);
     try {
       const response = await fetch('/api/ai-music/shares', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          artistName,
+          artistName: artistName.trim() || undefined,
           title,
           aiTool: resolvedTool,
           genre: genre.trim() || null,
-          listenUrl,
+          listenUrls,
           coverUrl,
           description: description.trim() || null,
           rightsConfirmed,
@@ -210,16 +203,26 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
         }),
       });
 
-      const data = await response.json().catch(() => null) as { pending?: boolean; message?: string } | null;
+      const data = await response.json().catch(() => null) as { share?: { artistProfile?: MeResponse['profile'] }; message?: string } | null;
       if (!response.ok) throw new Error(data?.message || 'Publication impossible.');
       setTitle('');
       setGenre('');
-      setListenUrl('');
+      setListenUrls(['']);
       setCoverUrl(null);
       setDescription('');
       setRightsConfirmed(false);
       setWebsite('');
-      setSuccess(data?.message || 'Votre création a été reçue. Elle sera visible après validation par la modération.');
+      setSuccess(data?.message || 'Votre chanson est publiée.');
+      setSearch('');
+      setFilter('Tous');
+      setSort('recent');
+      setPage(1);
+      setRefresh(value => value + 1);
+      if (data?.share?.artistProfile) {
+        const profile = data.share.artistProfile;
+        setArtistName(profile.displayName);
+        setMe(current => ({ ...current, profile }));
+      }
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Publication impossible.');
     } finally {
@@ -267,10 +270,21 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message }),
       });
-      const data = await response.json().catch(() => null) as { pending?: boolean; message?: string } | null;
+      const data = await response.json().catch(() => null) as { comment?: AiComment; artistProfile?: MeResponse['profile']; message?: string } | null;
       if (!response.ok) throw new Error(data?.message || 'Commentaire impossible.');
+      const comment = data?.comment;
+      if (comment) {
+        setShares(current => current.map(item => item.id === share.id ? {
+          ...item, comments: [comment, ...item.comments].slice(0, 3), commentsCount: item.commentsCount + 1,
+        } : item));
+        const profile = data?.artistProfile;
+        if (!me.profile && profile) {
+          setArtistName(profile.displayName);
+          setMe(current => ({ ...current, profile }));
+        }
+      }
       setCommentDrafts((current) => ({ ...current, [share.id]: '' }));
-      setCommentStatuses((current) => ({ ...current, [share.id]: data?.message || 'Merci ! Votre commentaire sera visible après validation.' }));
+      setCommentStatuses((current) => ({ ...current, [share.id]: data?.message || 'Commentaire publié.' }));
     } catch (error) {
       setSocialErrors((current) => ({ ...current, [share.id]: error instanceof Error ? error.message : 'Commentaire impossible.' }));
     } finally {
@@ -285,13 +299,13 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
         <div className="brand-card mt-6 flex flex-col gap-5 rounded-[1.75rem] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
             <p className="font-semibold text-[color:var(--site-heading)]">
-              {me.authenticated ? `Bonjour ${me.profile?.displayName || me.user?.fullName || ''}` : 'Créez votre identité d’artiste'}
+              {me.authenticated ? (me.profile ? `Bonjour ${me.profile.displayName}` : 'Bienvenue dans la communauté') : 'Créez votre identité d’artiste'}
             </p>
             <p className="mt-1 text-sm leading-6 text-[color:var(--site-muted)]">
               {me.profile
                 ? 'Vos prochaines chansons seront automatiquement regroupées sur votre page publique.'
                 : me.authenticated
-                  ? 'Ajoutez un nom d’artiste, une photo et une bannière pour obtenir votre page publique.'
+                  ? 'Vous pouvez déjà publier, commenter et discuter. Un pseudo modifiable sera créé à votre première participation.'
                   : 'Rejoignez les créateurs : votre page artiste, vos chansons, vos échanges et vos coups de cœur.'}
             </p>
           </div>
@@ -379,7 +393,7 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
 
                 {share.description ? share.description.length > 300 ? <details className="mt-4 text-sm leading-6 text-[color:var(--site-muted)]"><summary className="cursor-pointer font-medium">L’histoire de cette création</summary><p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{share.description}</p></details> : <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-[color:var(--site-muted)]">{share.description}</p> : null}
 
-                <CommunityMediaPlayer url={share.listenUrl} title={share.title} />
+                <CommunityMediaPlayer url={share.listenUrl} urls={share.listenUrls} title={share.title} />
                 <StarRating endpoint={`/api/ai-music/shares/${share.id}/rating`} label="Votre avis sur cette création"
                   initial={{ averageRating: share.averageRating ?? null, ratingsCount: share.ratingsCount ?? 0, myRating: share.myRating ?? null }}
                   onChange={(value) => updateRating(share.id, value)} />
@@ -413,7 +427,7 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
                     className="min-w-0 flex-1 rounded-xl border border-[color:var(--site-border)] bg-white px-3 py-2 text-sm" />
                   <button type="submit" disabled={Boolean(socialBusy)} className="cta-primary min-h-11 px-4 py-2 text-sm">Envoyer</button>
                 </form>
-                <p className="mt-2 text-xs text-[color:var(--site-muted)]">Félicitations ou avis constructif : chaque commentaire est vérifié avant publication.</p>
+                <p className="mt-2 text-xs text-[color:var(--site-muted)]">Votre commentaire sera public dès l’envoi.</p>
                 {commentStatuses[share.id] ? <p role="status" className="mt-2 text-sm text-emerald-800">{commentStatuses[share.id]}</p> : null}
                 {socialErrors[share.id] ? <p role="alert" className="mt-2 text-sm text-red-700">{socialErrors[share.id]}</p> : null}
               </div>
@@ -428,7 +442,7 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
           <p className="nm-eyebrow">Publier une création</p>
           <h2 id="share-ai-song-title" className="font-display text-3xl text-[color:var(--site-heading)] md:text-4xl">Ajoutez votre chanson</h2>
           <p className="mt-4 max-w-2xl text-base leading-8 text-[color:var(--site-muted)]">
-            Partagez un lien Suno, Udio, YouTube, SoundCloud, Spotify ou un fichier audio public. Votre création sera regroupée sur votre page d’artiste après validation.
+            Réunissez Suno, YouTube, Spotify, SoundCloud et vos autres plateformes sur une seule fiche. Tout lien public HTTPS est accepté. Votre chanson paraît dès sa publication.
           </p>
           <div className="mt-6 rounded-[1.5rem] border border-[color:var(--site-border)] bg-[color:var(--site-bg-soft)] p-5">
             <p className="font-semibold text-[color:var(--site-heading)]">Avant de publier</p>
@@ -444,23 +458,17 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
         ) : !accountLoading && !me.authenticated ? (
           <div className="brand-card rounded-[2rem] p-6 sm:p-8">
             <h3 className="font-display text-2xl">Votre musique mérite une page à vous.</h3>
-            <p className="mt-4 leading-7 text-[color:var(--site-muted)]">Rejoignez la communauté avec votre courriel, créez votre profil artiste, puis partagez vos créations.</p>
+            <p className="mt-4 leading-7 text-[color:var(--site-muted)]">Connectez-vous avec Google ou par courriel pour publier et discuter immédiatement.</p>
             <Link className="cta-primary mt-5" href="/communaute-ia/compte">Créer mon compte ou me connecter</Link>
-          </div>
-        ) : !accountLoading && !me.profile ? (
-          <div className="brand-card rounded-[2rem] p-6 sm:p-8">
-            <h3 className="font-display text-2xl">Présentez-vous à la communauté.</h3>
-            <p className="mt-4 leading-7 text-[color:var(--site-muted)]">Créez d’abord votre profil pour que chaque chanson mène à votre page d’artiste.</p>
-            <Link className="cta-primary mt-5" href="/communaute-ia/profil">Créer ma page artiste</Link>
           </div>
         ) : accountLoading ? <p role="status">Chargement de votre espace…</p> : (
         <form onSubmit={handleSubmit} className="brand-card rounded-[2rem] p-5 sm:p-7">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium text-[color:var(--site-heading)]">
               Nom d’artiste ou pseudo
-              <input required value={artistName} onChange={(event) => setArtistName(event.target.value)} maxLength={80}
+              <input minLength={2} value={artistName} onChange={(event) => setArtistName(event.target.value)} maxLength={80}
                 readOnly={Boolean(me.profile)}
-                placeholder="Ex. DJ Marco"
+                placeholder="Pseudo automatique si vide"
                 className="mt-1.5 w-full rounded-xl border border-[color:var(--site-border)] bg-white px-3 py-3 text-[color:var(--site-heading)] read-only:bg-[color:var(--site-bg-soft)]" />
             </label>
             <label className="text-sm font-medium text-[color:var(--site-heading)]">
@@ -470,9 +478,10 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
                 className="mt-1.5 w-full rounded-xl border border-[color:var(--site-border)] bg-white px-3 py-3 text-[color:var(--site-heading)]" />
             </label>
             <label className="text-sm font-medium text-[color:var(--site-heading)]">
-              Outil IA
+              Outil de création (facultatif)
               <select value={aiTool} onChange={(event) => setAiTool(event.target.value)}
                 className="mt-1.5 w-full rounded-xl border border-[color:var(--site-border)] bg-white px-3 py-3 text-[color:var(--site-heading)]">
+                <option value="">Non précisé</option>
                 {AI_TOOLS.map((tool) => <option key={tool} value={tool}>{tool}</option>)}
               </select>
             </label>
@@ -492,12 +501,7 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
             </label>
           ) : null}
 
-          <label className="mt-4 block text-sm font-medium text-[color:var(--site-heading)]">
-            Lien d’écoute
-            <input required type="url" inputMode="url" value={listenUrl} onChange={(event) => setListenUrl(event.target.value)}
-              maxLength={1000} placeholder="https://..."
-              className="mt-1.5 w-full rounded-xl border border-[color:var(--site-border)] bg-white px-3 py-3 text-[color:var(--site-heading)]" />
-          </label>
+          <ListeningLinkFields links={listenUrls} onChange={setListenUrls} disabled={submitting} />
 
           {me.authenticated ? (
             <div className="mt-4">
@@ -528,15 +532,15 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
 
           <label className="mt-4 flex items-start gap-3 rounded-xl border border-[color:var(--site-border)] bg-white/70 p-4 text-sm text-[color:var(--site-text)]">
             <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} className="mt-1" />
-            <span>Je confirme que j’ai le droit de partager publiquement cette création et le lien fourni.</span>
+            <span>Je confirme que j’ai le droit de partager publiquement cette création et les liens fournis.</span>
           </label>
 
           <label className="hidden" aria-hidden="true">Site web<input tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.target.value)} /></label>
-          <p className="mt-4 text-xs leading-5 text-[color:var(--site-muted)]">Les créations et les commentaires sont vérifiés avant publication. Un avis critique est bienvenu s’il reste respectueux.</p>
+          <p className="mt-4 text-xs leading-5 text-[color:var(--site-muted)]">Votre création sera visible immédiatement. Vous pourrez modifier les liens ou retirer la chanson dans « Mes créations ».</p>
           {submitError ? <p role="alert" className="mt-4 text-sm text-red-700">{submitError}</p> : null}
           {success ? <p role="status" className="mt-4 text-sm text-emerald-700">{success}</p> : null}
           <button type="submit" disabled={submitting || uploadingCover} className="cta-primary mt-5 w-full justify-center disabled:opacity-60">
-            {submitting ? 'Envoi…' : 'Soumettre ma création'}
+            {submitting ? 'Envoi…' : 'Publier ma création'}
           </button>
         </form>)}
       </section>

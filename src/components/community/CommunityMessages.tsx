@@ -31,7 +31,7 @@ export function CommunityMessages({ recipientId = '', congratulate = false }: { 
       if (response.status === 409) setNeedsProfile(true);
       if (!response.ok) throw new Error(body.message || 'Votre message n’a pas pu être envoyé.');
       setDraft('');
-      setFeedback(body.message || 'Votre message sera remis à l’artiste après validation par la modération.');
+      setFeedback(body.message || 'Message envoyé.');
       refresh();
     } catch (problem) {
       setFailed(true);
@@ -43,7 +43,7 @@ export function CommunityMessages({ recipientId = '', congratulate = false }: { 
     <section className="nm-section">
       <CommunityNavigation active="messages" />
       <header className="mt-8"><p className="nm-eyebrow">Entre créateurs</p><h1 className="nm-page-title">Vos échanges.</h1><p className="nm-intro">Une collaboration, une question ou quelques mots d’encouragement.</p></header>
-      <p className="mt-5 rounded-2xl bg-[color:var(--site-bg-soft)] p-5 text-sm leading-6">Ces échanges ne sont pas publics. La modération peut lire les messages pour les vérifier avant leur transmission. Votre adresse courriel n’est pas partagée avec votre correspondant.</p>
+      <p className="mt-5 rounded-2xl bg-[color:var(--site-bg-soft)] p-5 text-sm leading-6">Ces échanges ne sont pas publics. Le destinataire reçoit vos messages dès l’envoi. L’équipe de modération peut également les consulter. Votre adresse courriel n’est pas partagée avec votre correspondant.</p>
       {error ? <p role="alert" className="mt-5 text-sm text-red-700">{error}</p> : null}
       {status === 401 ? <Link href="/communaute-ia/compte" className="cta-primary mt-5">Me connecter à la communauté</Link> : null}
       {status === 403 ? <Link href="/communaute-ia/profil" className="cta-secondary mt-5">Vérifier mon profil artiste</Link> : null}
@@ -58,7 +58,7 @@ export function CommunityMessages({ recipientId = '', congratulate = false }: { 
               <span className="block font-semibold">{conversation.profile.displayName}</span><span className="mt-1 block truncate text-sm text-[color:var(--site-muted)]">{conversation.lastMessage}</span>
             </Link>
           </li>)}</ul>
-          <Link href="/communaute-ia" className="nm-text-link mt-5 inline-block">Découvrir les artistes</Link>
+          <Link href="/communaute-ia/artistes" className="nm-text-link mt-5 inline-block">Découvrir les artistes</Link>
         </aside>
         <div className="min-w-0">
           {!recipientId ? <p className="rounded-2xl border border-dashed border-[color:var(--site-border)] p-7 text-[color:var(--site-muted)]">Choisissez une conversation pour lire les messages et répondre.</p> : <>
@@ -73,10 +73,10 @@ export function CommunityMessages({ recipientId = '', congratulate = false }: { 
             {data.recipient?.allowMessages ? <form onSubmit={send} className="brand-card mt-6 rounded-2xl p-5">
               <label htmlFor="private-message" className="font-semibold">Votre message à {data.recipient.displayName}</label>
               <textarea id="private-message" required minLength={2} maxLength={1000} value={draft} onChange={(event) => setDraft(event.target.value)} className="mt-3 min-h-28 w-full rounded-xl border border-[color:var(--site-border)] bg-white p-3" />
-              <p className="mt-2 text-xs text-[color:var(--site-muted)]">Les messages sont transmis après validation. Gardez les critiques constructives et respectueuses.</p>
+              <p className="mt-2 text-xs text-[color:var(--site-muted)]">Gardez les critiques constructives et respectueuses.</p>
               {feedback ? <p role={failed ? 'alert' : 'status'} className={`mt-3 text-sm ${failed ? 'text-red-700' : 'text-[color:var(--site-accent-strong)]'}`}>{feedback}</p> : null}
               {needsProfile ? <Link href="/communaute-ia/profil" className="nm-text-link mt-3 inline-block">Consulter mon profil artiste</Link> : null}
-              <button className="cta-primary mt-4" disabled={busy || !draft.trim()}>{busy ? 'Envoi…' : 'Envoyer à la modération'}</button>
+              <button className="cta-primary mt-4" disabled={busy || !draft.trim()}>{busy ? 'Envoi…' : 'Envoyer le message'}</button>
             </form> : <p className="mt-6 text-sm text-[color:var(--site-muted)]">Cet artiste n’accepte pas de nouveaux messages pour le moment.</p>}
           </>}
         </div>

@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getRadioUser, radioError, radioJson, readRadioJson } from '@/lib/radio-api';
-import { assertCommunityOrigin, communityLimit, communityUser, messageSchema } from '@/lib/ai-community-api';
+import { assertCommunityOrigin, communityLimit, communityUser, messageSchema, participatingArtist } from '@/lib/ai-community-api';
 import { communityModerationReason } from '@/lib/ai-community-policy';
 
 export async function GET(request: NextRequest) {
@@ -19,14 +19,10 @@ export async function POST(request: NextRequest) {
     assertCommunityOrigin(request);
     const user = await communityUser(request);
     const { message } = messageSchema.parse(await readRadioJson(request));
-    await communityLimit(user.id, 'chat', 15);
-    const profile = await prisma.aiArtistProfile.findUnique({ where: { userId: user.id }, select: { displayName: true, moderationStatus: true } });
-    if (!profile || profile.moderationStatus !== 'APPROVED') {
-      return radioJson({ message: 'Votre profil artiste doit être public pour participer au salon.' }, 409);
-    }
-    const displayName = profile.displayName;
-    await prisma.aiCommunityChatMessage.create({ data: { userId: user.id, displayName, message, moderationStatus: 'PENDING',
+    await communityLimit(user.id, 'chat', 100);
+    const { displayName } = await participatingArtist(user.id);
+    await prisma.aiCommunityChatMessage.create({ data: { userId: user.id, displayName, message, moderationStatus: 'APPROVED',
       moderationReason: communityModerationReason(`${displayName} ${message}`) } });
-    return radioJson({ pending: true, message: 'Message reçu. Il sera visible dans le salon après modération.' }, 202);
+    return radioJson({ pending: false, message: 'Message publié dans le salon.' }, 201);
   } catch (error) { return radioError(error); }
 }

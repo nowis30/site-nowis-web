@@ -87,7 +87,7 @@ test('community callback refuses a mismatched state and an unverified Google ema
 test('community callback creates the account and opens a community session for a verified Google email', async () => {
   await withGoogle({ sub: 'g1', email: 'Artist@Example.test', email_verified: true, name: 'Artiste IA' }, async () => withUsers([], async (sessions) => {
     const response = await callback(req('/api/ai-music/account/google/callback?state=s1&code=c', `${STATE_COOKIE}=s1`));
-    assert.match(response.headers.get('location')!, /\/communaute-ia\/profil$/);
+    assert.match(response.headers.get('location')!, /\/communaute-ia$/);
     const cookies = response.headers.getSetCookie();
     assert.ok(cookies.some(c => c.startsWith(`${COMMUNITY_COOKIE}=`) && /^[^=]+=[a-f0-9]{64};/.test(c)));
     assert.ok(cookies.some(c => c.startsWith(`${STATE_COOKIE}=;`)));
@@ -100,7 +100,7 @@ test('an unverified password signup is adopted (password replaced) and a disable
     passwordHash: 'attacker-chosen', authVersion: 3, contact: null };
   await withGoogle({ sub: 'g1', email: 'artist@example.test', email_verified: true, name: 'Artiste' }, async () => withUsers([pending], async (sessions) => {
     const response = await callback(req('/api/ai-music/account/google/callback?state=s1&code=c', `${STATE_COOKIE}=s1`));
-    assert.match(response.headers.get('location')!, /\/communaute-ia\/profil$/);
+    assert.match(response.headers.get('location')!, /\/communaute-ia$/);
     assert.notEqual(pending.passwordHash, 'attacker-chosen');
     assert.ok(pending.emailVerifiedAt);
     assert.equal(pending.authVersion, 4);

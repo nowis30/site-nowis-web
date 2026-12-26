@@ -3,7 +3,7 @@ export const SONG_DESCRIPTION_MAX = 6_000;
 // Keep larger JSON limits scoped to the two editorial endpoints. JSON escaping
 // can expand text up to six bytes per UTF-16 code unit.
 export const ARTIST_PROFILE_JSON_MAX = 512 * 1024;
-export const SONG_DESCRIPTION_JSON_MAX = 64 * 1024;
+export const SONG_DESCRIPTION_JSON_MAX = 96 * 1024; // Description plus up to 20 listening links.
 export const ARTIST_CATALOG_PAGE_SIZE = 24;
 
 export const PORTFOLIO_PROMPTS = [

@@ -5,8 +5,20 @@ import { getCommunityMedia } from '@/lib/community-media';
 
 const PLAYER_EVENT = 'nowis:community-player';
 
-export function CommunityMediaPlayer({ url, title }: { url: string; title: string }) {
-  return <MediaPlayer key={url} url={url} title={title} />;
+export function CommunityMediaPlayer({ url, urls, title }: { url: string; urls?: string[]; title: string }) {
+  const sources = (urls ?? [url]).map(getCommunityMedia).filter(media => media !== null);
+  const primary = sources.find(media => media.kind !== 'external') ?? sources[0];
+  if (!primary) return <p className="mt-4 text-sm">Ce lien d’écoute n’est pas disponible.</p>;
+  return <>
+    <MediaPlayer key={primary.url} url={primary.url} title={title} />
+    {sources.length > 1 ? <div className="mt-2 flex flex-wrap gap-2">
+      {sources.filter(media => media.url !== primary.url).map(media =>
+        <a key={media.url} href={media.url} target="_blank" rel="noopener noreferrer nofollow"
+          className="inline-flex min-h-11 items-center rounded-full border border-[color:var(--site-border)] px-4 text-sm font-semibold text-[color:var(--site-accent-strong)]">
+          {media.provider} ↗
+        </a>)}
+    </div> : null}
+  </>;
 }
 
 function MediaPlayer({ url, title }: { url: string; title: string }) {

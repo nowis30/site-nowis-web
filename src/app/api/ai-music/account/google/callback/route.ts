@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
 
     const sessionToken = await signInCommunityWithVerifiedEmail({ email, displayName: profile.name || email.split('@')[0] });
     if (!sessionToken) return fail(request, 'compte-indisponible');
-    return finish(request, '/communaute-ia/profil', sessionToken);
+    return finish(request, '/communaute-ia', sessionToken);
   } catch (error) {
     console.error('[COMMUNITY_GOOGLE_AUTH]', error instanceof Error ? error.message : 'unknown');
     return fail(request, 'google-erreur');

@@ -90,7 +90,7 @@ export function AiCommunityAccount() {
         <GoogleIcon />
         Continuer avec Google
       </a>
-      <p className="mt-2 text-xs leading-5 text-[color:var(--site-muted)]">En continuant avec Google, vous acceptez la <Link href="/communaute-ia/charte" className="underline">charte de la communauté</Link> et les <Link href="/confidentialite" className="underline">informations sur la confidentialité</Link>. Votre nom Google sert de pseudo; vous pourrez le changer dans votre profil.</p>
+      <p className="mt-2 text-xs leading-5 text-[color:var(--site-muted)]">En continuant avec Google, vous acceptez la <Link href="/communaute-ia/charte" className="underline">charte de la communauté</Link> et les <Link href="/confidentialite" className="underline">informations sur la confidentialité</Link>. Vous pouvez publier et discuter dès la connexion. À votre première participation, un pseudo modifiable est créé si vous n’avez pas de profil. Votre nom Google reste privé.</p>
       <div className="my-6 flex items-center gap-3 text-sm text-[color:var(--site-muted)]" aria-hidden="true">
         <span className="h-px flex-1 bg-[color:var(--site-border)]" />ou avec votre courriel<span className="h-px flex-1 bg-[color:var(--site-border)]" />
       </div>

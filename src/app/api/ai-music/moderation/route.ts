@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { listeningLinks } from '@/lib/community-media';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getApiSession } from '@/features/crm/auth/api-guard';
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
     return radioJson({ page, hasMore, nextPage: hasMore ? page + 1 : null, items: [
       ...profiles.slice(0, 100).map(({ contactEmail, contactEmailPublic, ...p }) => ({ ...p, kind: 'profile',
         text: `${p.bio || ''}${contactEmailPublic && contactEmail ? `\nCourriel public : ${contactEmail}` : ''}`, urls: [p.avatarUrl, p.bannerUrl].filter(Boolean) })),
-      ...shares.slice(0, 100).map((s) => ({ ...s, kind: 'share', displayName: s.artistName, text: `${s.title}\n${s.aiTool} · ${s.genre || ''}\n${s.description || ''}`, urls: [s.listenUrl, s.coverUrl].filter(Boolean) })),
+      ...shares.slice(0, 100).map((s) => ({ ...s, kind: 'share', displayName: s.artistName, text: `${s.title}\n${s.aiTool} · ${s.genre || ''}\n${s.description || ''}`, urls: [...listeningLinks(s.listenUrl).listenUrls, s.coverUrl].filter(Boolean) })),
       ...comments.slice(0, 100).map((c) => ({ ...c, kind: 'comment', text: c.message })),
       ...chat.slice(0, 100).map((c) => ({ ...c, kind: 'chat', text: c.message })),
       ...messages.slice(0, 100).map(({ sender, ...m }) => ({ ...m, kind: 'message', displayName: sender.fullName, text: m.message })),

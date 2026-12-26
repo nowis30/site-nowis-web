@@ -65,7 +65,7 @@ export function AiArtistProfileEditor() {
           setAllowMessages(data.profile.allowMessages);
           setContactByNowis(data.profile.contactByNowis);
         } else {
-          setDisplayName(data.user?.fullName || '');
+          setDisplayName('');
         }
       })
       .catch((error: unknown) => {
@@ -238,7 +238,7 @@ export function AiArtistProfileEditor() {
           </label>
           <p id="contact-email-help" className="mt-2 text-sm leading-6 text-[color:var(--site-muted)]">Ce courriel reste privé par défaut. Vous pouvez échanger dans la messagerie sans rendre votre adresse publique.</p>
           <label className="mt-4 flex items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 h-4 w-4" checked={contactEmailPublic} disabled={!contactEmail.trim()} onChange={(event) => setContactEmailPublic(event.target.checked)} /><span>Afficher ce courriel sur ma page publique. Toute personne visitant la page pourra le consulter.</span></label>
-          <label className="mt-4 flex items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 h-4 w-4" checked={allowMessages} onChange={(event) => setAllowMessages(event.target.checked)} /><span>Accepter les messages privés des membres, après modération.</span></label>
+          <label className="mt-4 flex items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 h-4 w-4" checked={allowMessages} onChange={(event) => setAllowMessages(event.target.checked)} /><span>Accepter les messages privés des membres dès leur envoi.</span></label>
           <label className="mt-4 flex items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 h-4 w-4" checked={contactByNowis} onChange={(event) => setContactByNowis(event.target.checked)} /><span>J’accepte que l’équipe NOWIS me contacte au sujet de mes créations et de collaborations. Je peux retirer ce choix ici à tout moment.</span></label>
         </fieldset>
         {message ? <p role={isError ? 'alert' : 'status'} className={`mt-4 text-sm ${isError ? 'text-red-700' : 'text-[color:var(--site-accent-strong)]'}`}>{message}</p> : null}

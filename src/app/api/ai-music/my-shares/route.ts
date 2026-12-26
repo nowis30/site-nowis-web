@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { listeningLinks } from '@/lib/community-media';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { communityUser } from '@/lib/ai-community-api';
@@ -15,6 +16,6 @@ export async function GET(request: NextRequest) {
         createdAt: true, updatedAt: true, moderationStatus: true, moderationReason: true, withdrawnAt: true },
     });
     const hasMore = rows.length > 60;
-    return radioJson({ shares: rows.slice(0, 60), page, hasMore, nextPage: hasMore ? page + 1 : null });
+    return radioJson({ shares: rows.slice(0, 60).map(row => ({ ...row, ...listeningLinks(row.listenUrl) })), page, hasMore, nextPage: hasMore ? page + 1 : null });
   } catch (error) { return radioError(error); }
 }

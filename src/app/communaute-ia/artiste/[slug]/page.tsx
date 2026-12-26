@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { listeningLinks } from '@/lib/community-media';
 import { cache } from 'react';
 import { prisma } from '@/lib/prisma';
 import { buildMetadata } from '@/lib/seo';
@@ -108,7 +109,7 @@ export default async function PublicAiArtistPage(props: { params: Promise<{ slug
                   <h3 className="mt-4 font-display text-2xl text-[color:var(--site-heading)]">{share.title}</h3>
                   {share.description ? share.description.length > 300 ? <details className="mt-3 text-sm leading-6 text-[color:var(--site-muted)]"><summary className="cursor-pointer font-medium text-[color:var(--site-heading)]">L’histoire de cette création</summary><p className="mt-2 whitespace-pre-wrap">{share.description}</p></details> : <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-[color:var(--site-muted)]">{share.description}</p> : null}
                   <p className="mt-4 text-sm text-[color:var(--site-muted)]">❤️ {share._count.likes} · 💬 {share._count.comments}</p>
-                  <div className="mt-4"><CommunityMediaPlayer url={share.listenUrl} title={share.title} /></div>
+                  <div className="mt-4"><CommunityMediaPlayer url={share.listenUrl} urls={listeningLinks(share.listenUrl).listenUrls} title={share.title} /></div>
                   <Link className="nm-text-link mt-4 inline-block" href={`/communaute-ia?q=${encodeURIComponent(share.title)}#creation-${share.id}`}>Noter et commenter cette création</Link>
                 </div>
               </article>

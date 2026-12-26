@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { ListeningLinkFields } from './ListeningLinkFields';
 import { CommunityNavigation } from './CommunityNavigation';
 import { SONG_DESCRIPTION_MAX } from '@/lib/artist-portfolio';
 
-type OwnedShare = { id: string; title: string; aiTool: string; description: string | null; updatedAt: string; moderationStatus: 'PENDING' | 'APPROVED' | 'REJECTED'; moderationReason: string | null };
+type OwnedShare = { listenUrls: string[]; id: string; title: string; aiTool: string; description: string | null; updatedAt: string; moderationStatus: 'PENDING' | 'APPROVED' | 'REJECTED'; moderationReason: string | null };
 type CreationsPage = { shares: OwnedShare[]; nextPage: number | null };
-const statusLabels = { PENDING: 'En attente de validation', APPROVED: 'Approuvée', REJECTED: 'Non approuvée' };
+const statusLabels = { PENDING: 'À publier', APPROVED: 'Publiée', REJECTED: 'Masquée' };
 class SignInRequired extends Error {}
 
 async function readPage(page: number, signal: AbortSignal): Promise<CreationsPage> {
@@ -28,6 +29,7 @@ export function MyCommunityCreations() {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [links, setLinks] = useState<string[]>(['']);
   const [description, setDescription] = useState('');
   const [loadingMore, setLoadingMore] = useState(false);
   const removing = useRef(false);
@@ -113,13 +115,13 @@ export function MyCommunityCreations() {
     setMessage('');
     try {
       const response = await fetch(`/api/ai-music/shares/${share.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ description: description.trim() || null, expectedUpdatedAt: share.updatedAt }) });
+        body: JSON.stringify({ listenUrls: links, description: description.trim() || null, expectedUpdatedAt: share.updatedAt }) });
       if (response.status === 401) { setNeedsSignIn(true); setData(null); return; }
       const body = await response.json() as { share?: OwnedShare; message?: string };
       if (!response.ok || !body.share) throw new Error(body.message || 'Impossible d’enregistrer la description.');
       setData((previous) => previous && { ...previous, shares: previous.shares.map((item) => item.id === share.id ? { ...item, ...body.share! } : item) });
       setEditingId(null);
-      setMessage(body.message || 'Description enregistrée. Elle doit être validée avant publication.');
+      setMessage(body.message || 'Création mise à jour.');
       statusMessage.current?.focus();
     } catch (problem) {
       setActionError(problem instanceof Error ? problem.message : 'Impossible d’enregistrer la description.');
@@ -132,7 +134,7 @@ export function MyCommunityCreations() {
       <p className="nm-eyebrow">Mon espace musical</p>
       <h1 className="nm-page-title">Mes créations</h1>
       <p className="nm-intro">Enrichissez votre discographie : ajoutez l’histoire, le concept et les inspirations de chaque chanson. <Link className="nm-text-link" href="/communaute-ia#publier">Partager une nouvelle création</Link></p>
-      <p className="nm-intro">Retirez vos musiques de NOWIS à tout moment, qu’elles soient en attente, approuvées ou non approuvées. Le retrait prend effet immédiatement, sans attendre la modération.</p>
+      <p className="nm-intro">Ajoutez vos liens d’écoute ou retirez une chanson à tout moment. Les changements sont immédiats.</p>
       <p className="mt-3 text-sm leading-6 text-[color:var(--site-muted)]">Les fichiers et publications d’origine restent chez YouTube, Suno ou votre autre fournisseur. Pour les supprimer aussi à cet endroit, utilisez votre compte sur cette plateforme.</p>
     </header>
     <p ref={statusMessage} role="status" tabIndex={-1} className={message ? 'mt-6 rounded-xl bg-emerald-50 p-4 text-emerald-900' : 'sr-only'}>{message}</p>
@@ -144,17 +146,19 @@ export function MyCommunityCreations() {
         {data.shares.length === 0 ? <div className="mt-7 rounded-2xl border border-dashed border-[color:var(--site-border)] p-7"><p>Aucune création à gérer pour le moment.</p><Link className="cta-primary mt-4" href="/communaute-ia#publier">Partager une création</Link></div> : null}
         <ul aria-label="Mes créations musicales" className="mt-7 space-y-4">{data.shares.map((share) => <li key={share.id} className="brand-card rounded-2xl p-5 [overflow-wrap:anywhere] sm:p-6">
           <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
-            <div className="min-w-0 flex-1"><h2 className="font-display text-xl text-[color:var(--site-heading)]">{share.title}</h2><p className="mt-2 text-sm text-[color:var(--site-muted)]">{share.aiTool} · {statusLabels[share.moderationStatus]}</p>{share.moderationReason ? <p className="mt-2 text-sm text-[color:var(--site-muted)]">Modération : {share.moderationReason}</p> : null}</div>
+            <div className="min-w-0 flex-1"><h2 className="font-display text-xl text-[color:var(--site-heading)]">{share.title}</h2><p className="mt-2 text-sm text-[color:var(--site-muted)]">{share.aiTool} · {statusLabels[share.moderationStatus]}</p>{share.moderationStatus === 'REJECTED' && share.moderationReason ? <p className="mt-2 text-sm text-[color:var(--site-muted)]">Modération : {share.moderationReason}</p> : null}</div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="cta-secondary min-h-11" disabled={Boolean(busyId)} aria-expanded={editingId === share.id} onClick={() => { setEditingId(share.id); setDescription(share.description || ''); setConfirmingId(null); setActionError(''); }}>Modifier la description</button>
+              <button type="button" className="cta-secondary min-h-11" disabled={Boolean(busyId) || share.moderationStatus === 'REJECTED'} aria-expanded={editingId === share.id} onClick={() => { setEditingId(share.id); setLinks(share.listenUrls); setDescription(share.description || ''); setConfirmingId(null); setActionError(''); }}>{share.moderationStatus === 'PENDING' ? 'Vérifier et publier' : 'Modifier les liens et la description'}</button>
               <button type="button" className="cta-secondary min-h-11" disabled={Boolean(busyId)} aria-expanded={confirmingId === share.id} aria-controls={`withdraw-${share.id}`} onClick={(event) => { returnFocus.current = event.currentTarget; setConfirmingId(share.id); setEditingId(null); setActionError(''); }} aria-label={`Retirer ${share.title} de NOWIS`}>Retirer de NOWIS</button>
             </div>
           </div>
           {editingId === share.id ? <div className="mt-5 rounded-xl border border-[color:var(--site-border)] p-4">
             <label htmlFor={`description-${share.id}`} className="text-sm font-semibold">L’histoire de cette création</label>
             <textarea id={`description-${share.id}`} disabled={Boolean(busyId)} rows={7} maxLength={SONG_DESCRIPTION_MAX} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Le message, les influences, les émotions, les outils et les étapes de création…" className="mt-2 w-full resize-y rounded-xl border border-[color:var(--site-border)] bg-white p-3 leading-6" />
-            <p className="mt-2 text-xs text-[color:var(--site-muted)]">{description.length} / {SONG_DESCRIPTION_MAX.toLocaleString('fr-CA')} caractères. Après modification, la création sera temporairement masquée jusqu’à sa validation.</p>
-            <div className="mt-4 flex flex-wrap gap-3"><button type="button" className="cta-secondary" disabled={Boolean(busyId)} onClick={() => { setEditingId(null); setActionError(''); }}>Annuler</button><button type="button" className="cta-primary" disabled={Boolean(busyId) || description.trim() === (share.description || '').trim()} onClick={() => void saveDescription(share)}>{busyId === share.id ? 'Enregistrement…' : 'Enregistrer la description'}</button></div>
+            <p className="mt-2 text-xs text-[color:var(--site-muted)]">{description.length} / {SONG_DESCRIPTION_MAX.toLocaleString('fr-CA')} caractères.</p>
+            <ListeningLinkFields links={links} onChange={setLinks} disabled={Boolean(busyId)} />
+            <p className="mt-2 text-xs">En publiant, vous confirmez avoir le droit de partager ces liens.</p>
+            <div className="mt-4 flex flex-wrap gap-3"><button type="button" className="cta-secondary" disabled={Boolean(busyId)} onClick={() => { setEditingId(null); setActionError(''); }}>Annuler</button><button type="button" className="cta-primary" disabled={Boolean(busyId) || links.some(link => !link.trim())} onClick={() => void saveDescription(share)}>{busyId === share.id ? 'Enregistrement…' : 'Publier les changements'}</button></div>
           </div> : share.description ? <p className="mt-3 line-clamp-3 whitespace-pre-wrap text-sm leading-6 text-[color:var(--site-muted)]">{share.description}</p> : null}
           {confirmingId === share.id ? <div id={`withdraw-${share.id}`} role="group" aria-labelledby={`withdraw-title-${share.id}`} className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4">
             <p id={`withdraw-title-${share.id}`} className="font-semibold text-red-900">Retirer « {share.title} » de NOWIS?</p>

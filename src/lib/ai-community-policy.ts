@@ -1,7 +1,6 @@
 import type { Prisma } from '@prisma/client';
 
-// A triage hint only: every submission still awaits human approval, including
-// texts without a matching term. A word list cannot guarantee kind language.
+// A triage hint for moderators reviewing published content.
 export function communityModerationReason(text: string): string | null {
   const normalized = text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   return /\b(?:connard|connasse|salope|salaud|pute|merde|fuck|shit|bitch|idiot|imbecile|ta\s+gueule|va\s+crever)\b/u.test(normalized)

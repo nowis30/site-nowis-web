@@ -34,6 +34,7 @@ function mount() {
       if (name === 'react') return react;
       if (name === 'react/jsx-runtime') return require(name);
       if (name === 'next/link') return 'a';
+      if (name === './ListeningLinkFields') return { ListeningLinkFields: 'fieldset' };
       if (name === './CommunityNavigation') return { CommunityNavigation: 'nav' };
       if (name === '@/lib/artist-portfolio') return { SONG_DESCRIPTION_MAX: 6000 };
       throw new Error(`Unexpected import: ${name}`);
