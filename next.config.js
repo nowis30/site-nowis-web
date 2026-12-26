@@ -87,6 +87,7 @@ const nextConfig = {
   // Proxy /games/* and /audio/* vers S3 (évite les problèmes cross-origin dans les iframes)
   rewrites: async () => {
     return [
+      { source: '/jeux/mecafab', destination: '/jeux/mecafab/index.html' },
       { source: '/jeux/snatcher', destination: '/jeux/snatcher/index.html' },
       // La Terre : monde 3D autonome (une page et ses corps 3D).
       { source: '/terre', destination: '/terre/index.html' },

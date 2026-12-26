@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#ffffff"><title>MécaFab – Atelier 3D | NOWIS</title>
+<meta name="description" content="Construis des véhicules en 3D, prends le volant ou décolle. Découvre 20 plans et un bac à sable, sur mobile, ordinateur ou casque VR.">
+<link rel="canonical" href="https://nowis.store/jeux/mecafab">
+<link rel="icon" type="image/png" href="/jeux/mecafab/buggy.png">
+<meta property="og:image" content="https://nowis.store/jeux/mecafab/buggy.png"><link rel="stylesheet" href="/jeux/mecafab/style.css"></head>
+<body>
+<header>
+<a class="brand" href="/jeux" aria-label="Retour aux jeux NOWIS" title="Retour aux jeux NOWIS"><svg viewBox="0 0 48 48" width="44" height="44"><g transform="rotate(-14 24 24)"><path fill="#1650bf" d="M21 4Q24 2 27 4L41 12Q44 14 44 17V34Q44 37 41 39L27 47Q24 48 21 47L7 39Q4 37 4 34V17Q4 14 7 12Z"/><path fill="#2874fa" d="M21 1Q24 -1 27 1L41 9Q44 11 44 14V31Q44 34 41 36L27 44Q24 46 21 44L7 36Q4 34 4 31V14Q4 11 7 9Z"/><circle cx="24" cy="22.5" r="13.4" fill="#143d98"/><circle cx="24" cy="22.5" r="10.6" fill="#ffd336"/><path d="M16 26L30 16L33 20L19 30Z" fill="#a36200"/></g></svg>Méca<span>Fab</span></a>
+<nav><button id="guide"></button><button id="free"></button></nav>
+<div class="options"><button id="score" aria-label="Plans terminés"></button><i></i><button aria-label="Jouer en VR" id="vr"></button><button id="sound"></button><button id="help" aria-label="Comment jouer"></button></div>
+</header>
+<main>
+<canvas id="view" aria-label="Modèle en trois dimensions"></canvas>
+<div id="status"><button id="title"></button><div id="meta"></div></div>
+<div id="tools"><button id="in" aria-label="Zoom avant"></button><button id="out" aria-label="Zoom arrière"></button><button id="home" aria-label="Recentrer la vue"></button></div>
+<div id="actions"></div>
+<div id="turn"></div><div id="prompt"></div>
+<div id="edit"></div>
+<div id="notice" role="status"></div>
+</main>
+<footer><div class="tray"><div id="tabs"></div><button id="all"></button></div>
+<div class="rail"><button id="prev" aria-label="Pièces précédentes"></button><div id="items"></div><button id="next" aria-label="Autres pièces"></button></div>
+</footer>
+<dialog id="modal"><div id="sheet"></div></dialog>
+<script type="module" src="/jeux/mecafab/app.js"></script>
+</body></html>
