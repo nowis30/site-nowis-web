@@ -1,6 +1,6 @@
 import * as T from './three.js'
 import {V,group,half} from './engine.js'
-import {plans,defs,P,make} from './parts.js'
+import {plans,defs,P,make,tiles} from './parts.js'
 import {batch,clean} from './track.js'
 import {clamp} from './physics.js'
 import {furniture,workshopRoom,screwdriver,handModel,axis,up,upright,cradle,wells,sample} from './bench-tools.js'
@@ -9,7 +9,7 @@ const Q=()=>new T.Quaternion(),rotation=p=>Q().setFromEuler(new T.Euler(p.rx,p.r
 const point=p=>new V(p.x,p.y,p.z),turnAmount=Math.PI*.85
 const angle=p=>Math.atan2(p.x,p.z+.486)
 const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
-const order=['base','axle','wheel','motor','screw','hood','body','wing','prop',...Object.keys(defs)]
+const order=['base','axle','wheel','motor','screw','hood','body','wing','prop',...Object.keys(defs).filter(t=>!tiles.includes(t))]
 const stock=Array.from(new Set(order))
 const colors=[0xf23927,0x1862e4,0xffb617,0x12b981,0xf2f6ff,0x20324b,0xff6717]
 const needsTool=p=>['motor','prop'].includes(p.t)
@@ -102,8 +102,8 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   clearBins()
   let choices=[]
   if(goal){
-   const others=stock.filter(t=>t!==goal.t)
-   choices=[P(others[(n*7+3)%others.length]),P(others[(n*7+11)%others.length])]
+   const others=(tiles.includes(goal.t)?tiles:stock).filter(t=>t!==goal.t)
+   choices=[P(others[(n*7+3)%others.length]),P(others[(n*7+8)%others.length])]
    choices.splice((n*5+index+1)%3,0,goal)
   }else if(free()&&!waiting)choices=stock.slice(page*3,page*3+3).map(t=>P(t,0,0,0,colors[color]))
   choices.forEach((p,i)=>{
@@ -137,6 +137,11 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   const b=bounds(p),c=b.getCenter(new V())
   return P('screw',c.x,b.max.y,c.z,undefined,0,0,-half)
  }
+ function needsClamp(i){
+  // Lock each structural section before starting the next one.
+  if(plans[index][2]==='decor')return i===ps.length-1||plans[index][4].some(([start])=>start===i+1)
+  return i===ps.length-1&&!ps.some(screw)
+ }
  function rebuild(){
   cancelGrip();waiting=null;outline.visible=false;attach=null;tip='';showMotion=false
   ps=free()?store():plans[index][3]
@@ -145,7 +150,7 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   visible().forEach((p,i)=>{
    const m=meshOf(p,assembly)
    mounted.push(m)
-   if(free()?needsTool(p):i===ps.length-1&&!ps.some(screw)){
+   if(free()?needsTool(p):needsClamp(i)){
     // The auxiliary fastening follows the moving mechanism, without adding mass twice.
     const q=fixing(p),fastener=meshOf(q,m)
     const inverse=rotation(p).invert()
@@ -190,7 +195,7 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
    db.counts[index]++
    if(db.counts[index]===ps.length){
     if(!db.won.includes(index))db.won.push(index)
-    mode='complete';save();rebuild();showMotion=true;finish();return
+    mode='complete';save();rebuild();showMotion=plans[index][2]!=='decor';finish();return
    }
   }
   save();rebuild();redraw()
@@ -203,7 +208,7 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
  }
  function insert(p,replace=-1){
   if(screw(p)){fasten(p,replace);return}
-  const last=mode==='guide'&&n===ps.length-1&&!ps.some(screw)
+  const last=mode==='guide'&&needsClamp(n)
   if(last||free()&&needsTool(p)){
    // The clamp is a temporary fixture. The part is committed only once secured.
    attach={p,replace}
@@ -434,7 +439,7 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
    return pct+'   •   '+(driver?driver.engaged?'Tourne à droite, puis ramène le poignet.':'Approche la pointe du cercle orange.':'Prends le tournevis orange à droite.')
   }
   if(tip)return tip
-  if(mode==='complete')return 'Montage terminé ! Le mécanisme est prêt.'
+  if(mode==='complete')return plans[index][2]==='decor'?'Décor terminé ! Place-le sur ton terrain.':'Montage terminé ! Le mécanisme est prêt.'
   if(mode==='preview')return 'Observe le modèle. Saisis le bord du plateau pour le tourner.'
   if(goal)return name(goal)+'   •   Saisis la pièce, aligne-la sur le bleu et relâche sur le vert.'
   return 'Déplace les pièces à la main. Bac orange à gauche pour les retirer.'

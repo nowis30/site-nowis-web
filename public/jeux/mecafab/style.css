@@ -288,3 +288,15 @@ nav button{min-width:0;padding:0 12px}
 @media(max-width:800px){#miniMap{left:auto;right:9px;top:118px;width:99px}}
 @media(max-height:510px){#miniMap{left:10px;top:62px;width:88px}}
 @media(max-width:420px){#race.online:has(#miniMap) .topbar>*{padding:6px;font-size:.8rem}}
+#filters{flex-wrap:wrap}
+#filters button{flex:1 0 auto}
+#meta .track{flex-shrink:1}
+@media(max-width:520px){
+ #filters button:nth-child(-n+4){flex-basis:22%}
+ #filters button{font-size:.76rem;padding:5px}
+ #meta .track{max-width:15vw}
+}
+#universe.placing #whHint{bottom:94px}
+@media(max-width:730px),(max-height:510px){
+ #universe.placing #whHint{bottom:65px}
+}

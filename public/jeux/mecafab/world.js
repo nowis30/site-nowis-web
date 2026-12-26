@@ -108,7 +108,7 @@ function village(){
 }
 const valid=p=>p&&['x','y','z','t','c','r'].every(k=>Number.isInteger(p[k]))&&Math.abs(p.x)<=radius&&Math.abs(p.z)<=radius&&p.y>=0&&p.y<ceiling&&names[p.t]&&palette[p.c]&&p.r>=0&&p.r<4
 const key=p=>p.x+','+p.y+','+p.z
-export function terrain(){
+export function terrain(blueprint=null){
  const slots=[new Map(),new Map()],undo=[[],[]],redo=[[],[]]
  let slot=0,warning=''
  for(let i=0;i<2;i++){
@@ -122,14 +122,26 @@ export function terrain(){
  }
  try{slot=Number(localStorage.getItem('mf-world-slot')==='1')}catch{}
  const state={t:0,c:0,r:0,mode:'add',get slot(){return slot},get items(){return slots[slot]},
+  get blueprint(){return blueprint},
+  cancel(){blueprint=null;warning=''},
+  project(p){
+   if(!blueprint||!p)return null
+   const pieces=blueprint.map(cell=>{
+    let {x,z}=cell
+    for(let i=0;i<state.r;i++)[x,z]=[z,-x]
+    return {...cell,x:x+p.x,z:z+p.z,r:(cell.r+state.r)%4}
+   })
+   const ok=p.y===0&&pieces.every(q=>valid(q)&&!state.items.has(key(q)))
+   return {ok,pieces}
+  },
   get label(){return slot?'Terrain libre':'Village'},get warning(){return warning},
   get canUndo(){return !!undo[slot].length},get canRedo(){return !!redo[slot].length},
   swap(){slot=1-slot;state.mode='add';try{localStorage.setItem('mf-world-slot',String(slot))}catch{}},
-  turn(){state.r=(state.r+1)%4},
+  turn(){state.r=(state.r+1)%4;if(blueprint)warning=''},
   target(ray){
    let near=Infinity,hit,normal
    const cube=new T.Box3(),point=new V()
-   for(let p of state.items.values()){
+   if(!blueprint)for(let p of state.items.values()){
     cube.min.set(p.x-.5,p.y,p.z-.5);cube.max.set(p.x+.5,p.y+1,p.z+.5)
     if(!ray.intersectBox(cube,point))continue
     let d=point.distanceToSquared(ray.origin)
@@ -148,20 +160,27 @@ export function terrain(){
     ray.at(-ray.origin.y/ray.direction.y,point)
     q.x=Math.round(point.x);q.y=0;q.z=Math.round(point.z)
    }
-   return valid(q)&&!state.items.has(key(q))?q:null
+   return valid(q)&&(blueprint||!state.items.has(key(q)))?q:null
   },
   edit(p){
    if(!valid(p)||state.mode==='move')return false
    const remove=state.mode==='remove'
-   if(remove!==state.items.has(key(p)))return false
-   const item=remove?state.items.get(key(p)):p
+   if(!blueprint&&remove!==state.items.has(key(p)))return false
+   let item=remove?state.items.get(key(p)):p
+   if(blueprint){
+    const group=state.project(p)
+    if(!group.ok||remove)return false
+    item=group.pieces;blueprint=null
+   }
    undo[slot].push([item,remove]);if(undo[slot].length>150)undo[slot].shift()
    redo[slot].length=0;return apply(item,remove)
   },
   undo(){return restore(undo,redo)},redo(){return restore(redo,undo)}
  }
  function apply(p,remove){
-  if(remove)state.items.delete(key(p));else state.items.set(key(p),p)
+  for(const q of Array.isArray(p)?p:[p]){
+   if(remove)state.items.delete(key(q));else state.items.set(key(q),q)
+  }
   try{localStorage.setItem('mf-world-'+slot,JSON.stringify([...state.items.values()]));warning=''}catch{warning='Non enregistré sur cet appareil'}
   return {p,remove}
  }

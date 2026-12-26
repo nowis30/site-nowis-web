@@ -4,10 +4,10 @@ import {measure} from './physics.js'
 import {drive,stats,explain} from './drive.js'
 import {enterXR} from './vr.js'
 import {V,half,camera,thumb,draw,bounds,frame,shadow} from './engine.js'
-import {make,assemble,plans,cats,defs,P,red,yellow,blue,orange,steel,green,navy,white} from './parts.js'
+import {make,assemble,plans,section,tiles,cats,defs,P,red,yellow,blue,orange,steel,green,navy,white} from './parts.js'
 import {ic} from './icons.js'
 const $=s=>document.getElementById(s), main=document.querySelector('main'),cv=$('view'),ctx=cv.getContext('2d'),modal=$('modal')
-const limited=(x,l,h)=>Math.max(l,Math.min(x,h)),types=Object.keys(defs),names=t=>defs[t][0],icons=['grid','bar','wheel','panel','nut','extras']
+const limited=(x,l,h)=>Math.max(l,Math.min(x,h)),types=Object.keys(defs).filter(t=>!tiles.includes(t)),names=t=>defs[t][0],icons=['grid','bar','wheel','panel','nut','extras','blocks']
 let db={counts:[0,0,0,0,0],won:[],slots:[[],[],[]],slot:0,mute:false}
 try{Object.assign(db,JSON.parse(localStorage.getItem('mecafab1')))}catch{}
 db.counts=plans.map((p,i)=>Math.min(db.counts[i]||0,p[3].length))
@@ -43,15 +43,16 @@ function photo(t){
 }
 function preview(i){return previews[i]??=thumb(assemble(plans[i][3]),364,206,[ -.67,-.79,-.32,-.31,-.63][i],.32)}
 function planList(){
- let el=sheet('Les 20 plans','<div id="filters" class="row"></div><div class="grid plans" id="plans"></div>')
- const labels=['Tous','Autos','Avions','Objets']
+ let el=sheet('Les '+plans.length+' plans','<div id="filters" class="row"></div><div class="grid plans" id="plans"></div>')
+ const labels=['Tous','Autos','Avions','Objets','Découverte','Moyen · 40–60','Décors · 100+']
  function show(k){
  let grid=$('plans');grid.replaceChildren()
  Array.from($('filters').children).forEach((b,i)=>b.className=i===k?'blue':'')
- plans.forEach(([label,d,m,ps],i)=>{
+ plans.map((_,i)=>i).sort((a,b)=>plans[b][1]-plans[a][1]).forEach(i=>{
+ let [label,d,m,ps]=plans[i]
  let kind=m==='vole'?2:m==='roule'?1:3
- if(k&&kind!==k)return
- let b=document.createElement('button');b.className='card';b.innerHTML='<img alt=""><b>'+label+'</b><small>'+(db.won.includes(i)?ic('star',16)+' Terminé':(db.counts[i]?db.counts[i]+' / ':'')+ps.length+' pièces')+'</small>'
+ if(k>=4?d!==k-3:k===3?(kind!==3||d===3):k&&kind!==k)return
+ let b=document.createElement('button');b.className='card';b.innerHTML='<img alt=""><b>'+label+'</b><small>'+(db.won.includes(i)?ic('star',16)+' '+ps.length+' pièces':(db.counts[i]?db.counts[i]+' / ':'')+ps.length+' pièces')+'</small>'
  let photo=b.firstChild
  if(previews[i])photo.src=previews[i]
  else{let io=new IntersectionObserver(records=>{if(!b.isConnected){io.disconnect();return}if(records[0].isIntersecting){photo.src=preview(i);io.disconnect()}},{root:modal,rootMargin:'180px'});io.observe(b)}
@@ -62,6 +63,8 @@ function planList(){
  labels.forEach((label,k)=>{let b=document.createElement('button');b.textContent=label;b.onclick=()=>show(k);$('filters').append(b)})
  show(0)
 }
+const decor=()=>!free()&&design()[2]==='decor'
+const libraryTypes=()=>decor()?tiles:types
 function vehicle(){return free()?slot().some(p=>['wheel','small','tire','prop','wing','body','base'].includes(p.t)):['roule','vole'].includes(design()[2])}
 function vrStart(fromLobby=false){
  fromLobby=fromLobby===true
@@ -101,7 +104,7 @@ function slots(){
  if(slot().length)action(el,'trash','Vider cet atelier',()=>{modal.close();record();slot().length=0;selection=-1;refresh(true);toast('Atelier vidé. Tu peux annuler.')},'white wide')
 }
 function help(){
- sheet('Comment jouer ?','<h3>Plans guidés</h3><p>Choisis un modèle en touchant son nom. Lance le montage. Observe la forme bleue et cherche la bonne pièce dans le tiroir. Glisse-la sur le + ou touche la pièce puis le +. L’ampoule donne un indice et l’œil montre le modèle final.</p><h3>Bac à sable</h3><p>Choisis une pièce, puis touche le plateau ou une autre pièce pour les assembler. Tu peux aussi la glisser depuis le tiroir. Déplace-la au doigt ou utilise la croix de déplacement pour ajuster les trois axes. X déplace de côté, Y en hauteur et Z en profondeur. Touche le nom de ton atelier pour changer de création.</p><h3>Piloter</h3><p>Une fois le véhicule terminé, choisis Piloter. Dans le bac à sable, touche la coche après une modification, puis Essayer. Les pièces doivent se toucher ou presque. Le moteur et les roues font avancer l’auto. L’hélice intègre son moteur. La masse et la surface des ailes changent la vitesse de décollage. Dans la simulation, la carrosserie reste rigide.</p><h3>Mon monde</h3><p>Monte et démonte un village ou passe au terrain libre avec le bouton ⇄. Choisis une pièce et sa couleur. Touche le sol ou une face, ou vise avec la manette et valide avec la gâchette ou un pincement. Utilise Retirer pour démonter, Annuler pour revenir en arrière. En VR, choisis À la main pour prendre la pièce dans le bac bleu. Pour la retirer, sélectionne Retirer, saisis la pièce et soulève-la. Le bouton Au rayon redonne accès aux zones éloignées. Les deux terrains sont enregistrés séparément dans le navigateur.</p><h3>Monde partagé</h3><p>Ouvre Mon monde, puis Entre amis. Choisis le terrain actuel, le circuit du garage, un terrain vide ou la dernière partie partagée. Crée le salon et donne son code à tes amis. Utilisez tous des autos ou tous des avions.</p><p>Dans Construire, posez les pièces Route au sol, côte à côte. Un sprint demande au moins 4 routes et une boucle au moins 8. Évitez les embranchements. Les arches ou les anneaux suivent les routes dans l’ordre. La flèche indique le départ. La course verrouille le tracé jusqu’au retour au salon.</p><p>Choisis Se promener pour explorer pendant que tes amis construisent. Pour revenir, touche Salon ou maintiens B une seconde en VR. Le bouton ↻ ou A replace le véhicule. Sur ordinateur, utilise les flèches pour conduire. En avion, W pour accélérer et les flèches pour diriger. Les avions commencent en vol.</p><p>Le salon accueille 4 joueurs et 1 000 pièces. Le dernier monde partagé est enregistré séparément dans ce navigateur. Pour le reprendre après la fermeture du salon, crée un nouveau salon avec ce terrain.</p><h3>Entre amis</h3><p>Dans le bac à sable, construis ton véhicule ou modifie un modèle terminé. Ouvre Entre amis, choisis ton atelier et crée un salon. Partage le code avec tes amis. Chaque pilote confirme son véhicule avant que l’hôte donne le départ. Tu peux aussi choisir un buggy ou un avion de départ.</p><h3>Établi en VR</h3><p>Garde de la place autour de toi. Choisis Régler la table pour régler la hauteur et la distance. Regarde droit devant et appuie sur Y pour recentrer. Saisis la pièce au centre avec le bouton latéral de la manette ou en pinçant le pouce et l’index. Déplace-la sur la cible bleue et relâche quand elle devient verte. Tourne le plateau par le bord ou avec le joystick gauche.</p><p>Insère la vis, puis prends le tournevis orange à droite. Approche sa pointe du cercle et tourne le poignet dans le sens des aiguilles d’une montre. Ramène le poignet et répète jusqu’à 100 %. Le cliquet garde ton progrès pendant le serrage. Les pièces sont enregistrées après fixation.</p><p>Dans le bac à sable, change de bacs pour trouver les pièces. Fais pivoter ta main pour les orienter. Tu peux aussi reprendre une pièce et la déposer dans le bac orange à gauche pour la retirer. Une fois ton montage prêt, choisis Essai.</p><h3>Casque VR</h3><p>Ouvre le jeu dans le navigateur du casque avec les manettes ou le suivi des mains, puis touche VR. Vise et valide avec la gâchette ou en pinçant les doigts. Tu pilotes depuis le siège de ton auto ou le cockpit de ton avion, en solo et entre amis. Assieds-toi, regarde droit devant et appuie sur Y pour te recentrer. X passe à la vue extérieure ou revient à la première personne. En solo, A relance l’essai et B ramène à l’atelier. En VR, choisis Entre amis pour créer un salon ou entrer le code de tes amis sur cellulaire, ordinateur ou casque. Si tu ouvres un lien dans le navigateur du casque, rejoins la course puis touche Passer en VR avant de confirmer ton véhicule. En course, maintiens B une seconde pour quitter.</p><h3>Piloter avec les mains</h3><p>Approche tes mains du volant ou des poignées du manche. Quand les points deviennent verts, maintiens les boutons latéraux ou pince le pouce et l’index. Tourne les mains ensemble. Pour monter en avion, tire le manche vers toi. Pour descendre, pousse-le. Avec les manettes, la gâchette droite accélère et la gauche freine. Les joysticks fonctionnent quand tu lâches les poignées.</p><p>Avec les mains nues, tiens les deux côtés pour accélérer, relâche un côté pour rouler sur ton élan ou les deux pour freiner. Pince à hauteur des yeux pendant une seconde avec la main gauche pour quitter ou la droite pour recommencer en solo.</p><h3>Vue 3D</h3><p>Glisse sur le fond pour tourner. Pince avec deux doigts pour zoomer. Le cube recentre la vue. La progression est enregistrée dans ce navigateur.</p>')
+ sheet('Comment jouer ?','<h3>Plans guidés</h3><p>Choisis un modèle en touchant son nom. Lance le montage. Observe la forme bleue et cherche la bonne pièce dans le tiroir. Glisse-la sur le + ou touche la pièce puis le +. L’ampoule donne un indice et l’œil montre le modèle final.</p><h3>Grands décors</h3><p>Choisis Décors · 100+ et termine les sections. En VR, visse la dernière pièce de chaque section. Choisis Placer, pivote le modèle et vise un espace libre au sol. Annuler retire le montage entier juste après sa pose. Pour le transformer, retire ou ajoute des pièces dans Mon monde. Pour jouer avec tes amis, crée ensuite un salon avec ce terrain.</p><h3>Bac à sable</h3><p>Choisis une pièce, puis touche le plateau ou une autre pièce pour les assembler. Tu peux aussi la glisser depuis le tiroir. Déplace-la au doigt ou utilise la croix de déplacement pour ajuster les trois axes. X déplace de côté, Y en hauteur et Z en profondeur. Touche le nom de ton atelier pour changer de création.</p><h3>Piloter</h3><p>Une fois le véhicule terminé, choisis Piloter. Dans le bac à sable, touche la coche après une modification, puis Essayer. Les pièces doivent se toucher ou presque. Le moteur et les roues font avancer l’auto. L’hélice intègre son moteur. La masse et la surface des ailes changent la vitesse de décollage. Dans la simulation, la carrosserie reste rigide.</p><h3>Mon monde</h3><p>Monte et démonte un village ou passe au terrain libre avec le bouton ⇄. Choisis une pièce et sa couleur. Touche le sol ou une face, ou vise avec la manette et valide avec la gâchette ou un pincement. Utilise Retirer pour démonter, Annuler pour revenir en arrière. En VR, choisis À la main pour prendre la pièce dans le bac bleu. Pour la retirer, sélectionne Retirer, saisis la pièce et soulève-la. Le bouton Au rayon redonne accès aux zones éloignées. Les deux terrains sont enregistrés séparément dans le navigateur.</p><h3>Monde partagé</h3><p>Ouvre Mon monde, puis Entre amis. Choisis le terrain actuel, le circuit du garage, un terrain vide ou la dernière partie partagée. Crée le salon et donne son code à tes amis. Utilisez tous des autos ou tous des avions.</p><p>Dans Construire, posez les pièces Route au sol, côte à côte. Un sprint demande au moins 4 routes et une boucle au moins 8. Évitez les embranchements. Les arches ou les anneaux suivent les routes dans l’ordre. La flèche indique le départ. La course verrouille le tracé jusqu’au retour au salon.</p><p>Choisis Se promener pour explorer pendant que tes amis construisent. Pour revenir, touche Salon ou maintiens B une seconde en VR. Le bouton ↻ ou A replace le véhicule. Sur ordinateur, utilise les flèches pour conduire. En avion, W pour accélérer et les flèches pour diriger. Les avions commencent en vol.</p><p>Le salon accueille 4 joueurs et 1 000 pièces. Le dernier monde partagé est enregistré séparément dans ce navigateur. Pour le reprendre après la fermeture du salon, crée un nouveau salon avec ce terrain.</p><h3>Entre amis</h3><p>Dans le bac à sable, construis ton véhicule ou modifie un modèle terminé. Ouvre Entre amis, choisis ton atelier et crée un salon. Partage le code avec tes amis. Chaque pilote confirme son véhicule avant que l’hôte donne le départ. Tu peux aussi choisir un buggy ou un avion de départ.</p><h3>Établi en VR</h3><p>Garde de la place autour de toi. Choisis Régler la table pour régler la hauteur et la distance. Regarde droit devant et appuie sur Y pour recentrer. Saisis la pièce au centre avec le bouton latéral de la manette ou en pinçant le pouce et l’index. Déplace-la sur la cible bleue et relâche quand elle devient verte. Tourne le plateau par le bord ou avec le joystick gauche.</p><p>Insère la vis, puis prends le tournevis orange à droite. Approche sa pointe du cercle et tourne le poignet dans le sens des aiguilles d’une montre. Ramène le poignet et répète jusqu’à 100 %. Le cliquet garde ton progrès pendant le serrage. Les pièces sont enregistrées après fixation.</p><p>Dans le bac à sable, change de bacs pour trouver les pièces. Fais pivoter ta main pour les orienter. Tu peux aussi reprendre une pièce et la déposer dans le bac orange à gauche pour la retirer. Une fois ton montage prêt, choisis Essai.</p><h3>Casque VR</h3><p>Ouvre le jeu dans le navigateur du casque avec les manettes ou le suivi des mains, puis touche VR. Vise et valide avec la gâchette ou en pinçant les doigts. Tu pilotes depuis le siège de ton auto ou le cockpit de ton avion, en solo et entre amis. Assieds-toi, regarde droit devant et appuie sur Y pour te recentrer. X passe à la vue extérieure ou revient à la première personne. En solo, A relance l’essai et B ramène à l’atelier. En VR, choisis Entre amis pour créer un salon ou entrer le code de tes amis sur cellulaire, ordinateur ou casque. Si tu ouvres un lien dans le navigateur du casque, rejoins la course puis touche Passer en VR avant de confirmer ton véhicule. En course, maintiens B une seconde pour quitter.</p><h3>Piloter avec les mains</h3><p>Approche tes mains du volant ou des poignées du manche. Quand les points deviennent verts, maintiens les boutons latéraux ou pince le pouce et l’index. Tourne les mains ensemble. Pour monter en avion, tire le manche vers toi. Pour descendre, pousse-le. Avec les manettes, la gâchette droite accélère et la gauche freine. Les joysticks fonctionnent quand tu lâches les poignées.</p><p>Avec les mains nues, tiens les deux côtés pour accélérer, relâche un côté pour rouler sur ton élan ou les deux pour freiner. Pince à hauteur des yeux pendant une seconde avec la main gauche pour quitter ou la droite pour recommencer en solo.</p><h3>Vue 3D</h3><p>Glisse sur le fond pour tourner. Pince avec deux doigts pour zoomer. Le cube recentre la vue. La progression est enregistrée dans ce navigateur.</p>')
 }
 function sound(){let b=$('sound');b.innerHTML=ic(db.mute?'mute':'speaker');b.title=db.mute?'Activer le son':'Couper le son';b.setAttribute('aria-label',b.title)}
 $('vr').innerHTML=ic('vr',23)+'<span>VR</span>';$('vr').onclick=vrStart
@@ -110,10 +113,16 @@ $('free').innerHTML=ic('blocks')+'Bac à sable';$('free').onclick=()=>free()?slo
 const worldBtn=document.createElement('button')
 worldBtn.id='world';worldBtn.innerHTML=ic('grid')+'Mon monde'
 $('friends').before(worldBtn)
-worldBtn.onclick=()=>{
+worldBtn.onclick=()=>openWorld()
+function placeDecor(){
+ if(!decor()||n()!==steps().length)return
+ if(modal.open)modal.close()
+ openWorld(design()[5])
+}
+function openWorld(blueprint=null){
  if(racing)return
  if(playing)stop()
- racing=true;buildWorld(()=>{racing=false;resize();paint()},clickSound,null,()=>openFriends(true))
+ racing=true;buildWorld(()=>{racing=false;resize();paint()},clickSound,null,()=>openFriends(true),blueprint)
 }
 $('help').innerHTML=ic('help');$('help').onclick=help
 $('score').onclick=planList;$('sound').onclick=()=>{db.mute=!db.mute;sound();clickSound();save()};sound()
@@ -123,7 +132,7 @@ for(let [id,icon,fn] of [['in','plus',()=>magnify(1.22)],['out','minus',()=>magn
  $(id).innerHTML=ic(icon,id==='home'?25:22);$(id).onclick=fn;$(id).title=$(id).ariaLabel
 }
 $('all').innerHTML=ic('tiles',20)+'<span>Tout voir</span>';$('all').ariaLabel='Toutes les pièces'
-$('all').onclick=()=>{sheet('Les '+types.length+' pièces','<div class="grid" id="library"></div>');types.forEach(t=>$('library').append(card(t,true)))}
+$('all').onclick=()=>{sheet('Les '+libraryTypes().length+' pièces','<div class="grid" id="library"></div>');libraryTypes().forEach(t=>$('library').append(card(t,true)))}
 function scrollParts(j){$('items').scrollBy({left:j*$('items').clientWidth*.79,behavior:'smooth'})}
 function edges(){let a=$('items');$('prev').disabled=a.scrollLeft<=2;$('next').disabled=a.scrollLeft+a.clientWidth>=a.scrollWidth-3}
 $('items').onscroll=edges
@@ -136,10 +145,13 @@ function card(t,library=false){
  return b
 }
 function tray(){
- Array.from($('tabs').children).forEach((b,i)=>b.classList.toggle('active',filter===i))
- let choices=types.filter(t=>!filter||defs[t][1]===filter)
+ Array.from($('tabs').children).forEach((b,i)=>{
+  b.classList.toggle('active',filter===i)
+  b.style.display=i&&decor()!==(i===6)?'none':''
+ })
+ let choices=libraryTypes().filter(t=>!filter||defs[t][1]===filter)
  if(building()&&!filter&&wanted()){
-   let target=wanted(),pool=types.filter(t=>t!==target)
+   let target=wanted(),pool=libraryTypes().filter(t=>t!==target)
    let start=(plan*7+n()*5+3)%pool.length
    choices=pool.slice(start).concat(pool.slice(0,start))
    choices.splice((plan*2+n()*7+1)%3,0,target)
@@ -152,8 +164,9 @@ function choose(t){
  if(playing)stop()
  if(!building()&&!free()){
  let el=sheet(names(t),'<img class="particon" alt="" src="'+photo(t)+'"><p>'+cats[defs[t][1]]+' · '+steps().filter(p=>p.t===t).length+' sur ce modèle</p>')
- action(el,'blocks','Utiliser dans le bac à sable',()=>{modal.close();switchMode('free');choose(t)},'blue wide')
- action(el,'hammer','Monter le modèle',()=>{modal.close();start()},'white wide');return
+ if(!decor())action(el,'blocks','Utiliser dans le bac à sable',()=>{modal.close();switchMode('free');choose(t)},'blue wide')
+ if(decor()&&n()===steps().length)action(el,'grid','Placer dans mon monde',placeDecor,'blue wide')
+ else action(el,'hammer','Monter le modèle',()=>{modal.close();start()},'white wide');return
  }
  if(building()&&t!==wanted()){clickSound(false);toast('Essaie une autre pièce ou touche l’ampoule.');return}
  peek=false;selection=-1;picked=picked===t?null:t;clickSound();ui();paint()
@@ -164,7 +177,15 @@ function switchMode(next,i=plan){
  $('notice').classList.remove('show');$('tabs').scrollLeft=0;tray();refresh(true)
 }
 function refresh(reset=false){
- model=assemble(state());full=free()?model:assemble(steps())
+ if(free())full=model=assemble(slot())
+ else{
+  if(reset||!full)full=assemble(steps())
+  if(!building())model=full
+  else if(!reset&&model!==full&&n()===model.children.length+1){
+   const next=assemble([steps()[n()-1]]).children[0]
+   model.add(next)
+  }else model=assemble(state())
+ }
  ghost=building()&&wanted()?assemble([steps()[n()]]):null
  if(reset)resetCamera()
  ui();paint();save()
@@ -189,8 +210,8 @@ function ui(){
  $('score').innerHTML=ic('star',25)+db.won.length+' / '+plans.length
  $('title').innerHTML=(free()?'Atelier '+(db.slot+1):label)+ic('down',20)
  $('meta').innerHTML=free()?slot().length+' pièce'+(slot().length===1?'':'s'):building()?
- 'Étape '+(n()+1)+' / '+ps.length+'<span class="track"><b style="width:'+100*n()/ps.length+'%"></b></span>':
- '<span class="level l'+l+'">'+[1,2,3].map(j=>'<i class="'+(j<=l?'on':'')+'"></i>').join('')+'</span>'+['','Facile','Intermédiaire','Avancé'][l]+'<span class="dot"></span>'+ps.length+' pièces'
+ (section(design(),n())||'Étape')+' · '+(n()+1)+' / '+ps.length+'<span class="track"><b style="width:'+100*n()/ps.length+'%"></b></span>':
+ '<span class="level l'+l+'">'+[1,2,3].map(j=>'<i class="'+(j<=l?'on':'')+'"></i>').join('')+'</span>'+['','Découverte','Moyen','Grand décor'][l]+'<span class="dot"></span>'+ps.length+' pièces'
  let a=$('actions'),p=$('prompt'),ed=$('edit')
  main.className=building()?'building':free()?'editing':''
  a.replaceChildren();p.replaceChildren();ed.replaceChildren();$('target')?.remove()
@@ -222,8 +243,8 @@ function ui(){
  else{let icon=new Image();icon.className='sample';icon.alt='';icon.src=photo(wanted());p.firstChild.prepend(icon)}
  }
  }else if(done){
- if(vehicle())action(p,'play','Piloter',testDrive);else action(p,'play','Animer',play);action(p,'undo','Refaire',start,'white big')
- btn(a,'blocks','Modifier dans le bac à sable',clonePlan)
+ if(decor())action(p,'grid','Placer',placeDecor);else if(vehicle())action(p,'play','Piloter',testDrive);else action(p,'play','Animer',play);action(p,'undo','Refaire',start,'white big')
+ if(!decor())btn(a,'blocks','Modifier dans le bac à sable',clonePlan)
  }else{
  action(p,'hammer',n()?'Continuer le montage':'Commencer le montage',start)
  if(vehicle())action(a,'play','Essai démo',testDrive,'demo')
@@ -238,9 +259,10 @@ function fit(){
  if(!db.won.includes(plan))db.won.push(plan)
  switchMode('preview')
  let el=sheet('Bravo !','<img class="particon" src="'+preview(plan)+'" alt=""><h3>'+design()[0]+' terminé !</h3><p>'+steps().length+' pièces assemblées. Tu as gagné une étoile !</p>')
- if(vehicle())action(el,'play',design()[2]==='vole'?'Faire voler mon avion':'Conduire mon véhicule',testDrive,'blue wide');else action(el,'play','Animer le modèle',()=>{modal.close();play()},'blue wide')
+ if(decor())action(el,'grid','Placer dans mon monde',placeDecor,'blue wide')
+ else if(vehicle())action(el,'play',design()[2]==='vole'?'Faire voler mon avion':'Conduire mon véhicule',testDrive,'blue wide');else action(el,'play','Animer le modèle',()=>{modal.close();play()},'blue wide')
  if(vehicle())action(el,'play','Course entre amis',openFriends,'white wide')
- action(el,'blocks','Personnaliser',clonePlan,'white wide')
+ if(!decor())action(el,'blocks','Personnaliser',clonePlan,'white wide')
  action(el,'book','Autres plans',planList,'white wide')
  }else{filter=0;$('tabs').scrollLeft=0;tray();refresh();if(!onBoard(guidePos)){resetCamera();paint()}}
 }

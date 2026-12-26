@@ -4,13 +4,14 @@ import {palette,part,names,hex,radius,ceiling,terrain} from './world.js'
 import {ic} from './icons.js'
 import {clamp} from './physics.js'
 
-export function buildWorld(done,tone,shared=null,invite=null){
- const land=shared?.land||terrain(),root=document.createElement('section')
+export function buildWorld(done,tone,shared=null,invite=null,blueprint=null){
+ const land=shared?.land||terrain(blueprint),root=document.createElement('section')
  root.id='universe';root.setAttribute('aria-label','Mon monde')
  root.innerHTML='<canvas aria-label="Terrain de construction"></canvas><div class="wh"><button id="whBack">'+ic('left')+'Atelier</button><button id="whLand"></button><span id="whCount"></span><button id="whUndo" aria-label="Annuler">'+ic('undo')+'</button><button id="whRedo" aria-label="Rétablir">'+ic('redo')+'</button></div><div class="whZoom"><button aria-label="Zoom avant" id="whIn">'+ic('plus')+'</button><button aria-label="Zoom arrière" id="whOut">'+ic('minus')+'</button><button id="whView" aria-label="Tourner la vue">'+ic('turn')+'</button><button id="whHome" aria-label="Recentrer">'+ic('cube')+'</button></div><div id="whHint" role="status"></div><div class="whShelf"><div class="whTools"><button id="whAdd">'+ic('plus',18)+'Poser</button><button id="whDel">'+ic('trash',18)+'Retirer</button><button id="whTurn">'+ic('redo',18)+'Pivoter</button><div id="whPaint"></div></div><div id="whParts"></div></div>'
  document.body.append(root)
  const $=s=>root.querySelector('#wh'+s),cv=root.querySelector('canvas'),ctx=cv.getContext('2d')
  const frames=new Map(),cache=new Map(),contacts=new Map(),sel=[],paints=[]
+ let site=null
  let W,H,yaw=-Math.PI/4,zoom=1,cam,over=null,drag,anim,frame=0,closed=false
  const center=new V()
  if(shared){
@@ -72,7 +73,16 @@ export function buildWorld(done,tone,shared=null,invite=null){
    const k=p.x+','+p.z
    if(!shadows.has(k)){path(tile(p.x+.13,p.z+.14,0,.51),'#164e542d');shadows.add(k)}
   }
-  if(over&&land.mode==='add')add(over,true)
+  const preview=land.project(site||over)
+  if(preview){
+   const occupied=new Set()
+   for(const p of preview.pieces){
+    const key=p.x+','+p.z
+    if(!occupied.has(key))path(tile(p.x,p.z),preview.ok?'#10a850aa':'#ff203acc')
+    occupied.add(key)
+    add(p,true)
+   }
+  }else if(over&&land.mode==='add')add(over,true)
   const t=anim?clamp((now-anim.time)/215,0,1):1
   if(anim?.remove)add(anim.p)
   for(const {p,x,y,ghost} of list.sort((a,b)=>a.d-b.d)){
@@ -93,7 +103,7 @@ export function buildWorld(done,tone,shared=null,invite=null){
    path([[r,0],[-r,-r*.68],[-r*.52,0],[-r,r*.68]],'#ffda35','#102953')
    ctx.restore()
   }
-  if(over){
+  if(over&&!preview){
    const col=land.mode==='remove'?'#ff3c2e':'#0b6eea'
    ctx.lineWidth=2.6
    let a=tile(over.x,over.z,over.y),b=tile(over.x,over.z,over.y+1)
@@ -114,6 +124,14 @@ export function buildWorld(done,tone,shared=null,invite=null){
   $('Add').className=land.mode==='add'?'on':'';$('Del').className=land.mode==='remove'?'on red':''
   $('Turn').disabled=land.mode==='remove'
   $('Hint').textContent=land.warning||(land.mode==='remove'?'Touche une pièce pour la retirer.':'Touche le sol ou une face pour construire. Glisse pour explorer.')
+  root.classList.toggle('placing',!!land.blueprint)
+  const pending=land.project(site)
+  $('Add').innerHTML=land.blueprint?'Poser ici':ic('plus',18)+'Poser'
+  $('Add').disabled=!!land.blueprint&&!pending?.ok
+  $('Del').innerHTML=land.blueprint?'Annuler la pose':ic('trash',18)+'Retirer'
+  $('Parts').hidden=$('Paint').hidden=!!land.blueprint
+  $('Parts').style.display=$('Paint').style.display=land.blueprint?'none':''
+  if(land.blueprint)$('Hint').textContent=!pending?'Touche un espace libre au sol pour voir le décor.':pending.ok?'Emplacement libre. Touche « Poser ici ».':'Espace occupé ou hors du terrain. Choisis un autre endroit.'
   if(shared){
    $('Count').textContent=shared.code+' · '+shared.people+' en ligne'
    $('Hint').textContent=land.warning||((land.mode==='remove'?'Retirer':'Poser')+' · '+shared.map.label)
@@ -126,8 +144,13 @@ export function buildWorld(done,tone,shared=null,invite=null){
   paints.forEach((b,i)=>{b.innerHTML=land.c===i?ic('check',17):'';b.setAttribute('aria-pressed',String(land.c===i))})
   over=null;paint()
  }
- function change(op){if(!op)return;anim={...op,time:performance.now()};tone(!op.remove);sync()}
- function reset(){zoom=1;yaw=-Math.PI/4;center.set(0,land.slot?1.1:3,0);anim=null;sync()}
+ function change(op){
+  if(!op)return
+  site=null
+  anim=Array.isArray(op.p)?null:{...op,time:performance.now()}
+  tone(!op.remove);sync()
+ }
+ function reset(){site=null;zoom=land.blueprint?.63:1;yaw=-Math.PI/4;center.set(0,land.slot?1.1:3,0);anim=null;sync()}
  function scale(x){zoom=clamp(x,.38,6);over=null;paint()}
  function action(id,fn){const b=$(id);b.onclick=fn;b.title=b.getAttribute('aria-label')||b.textContent}
  for(let [i,n] of names.entries()){
@@ -146,7 +169,8 @@ export function buildWorld(done,tone,shared=null,invite=null){
  action('In',()=>scale(zoom*1.25));action('Out',()=>scale(zoom*.8))
  action('View',()=>{yaw+=Math.PI/2;if(yaw>Math.PI)yaw-=2*Math.PI;sync()})
  action('Home',reset);action('Turn',()=>{land.turn();sync()})
- action('Add',()=>{land.mode='add';sync()});action('Del',()=>{land.mode='remove';sync()})
+ action('Add',()=>{if(land.blueprint)return change(land.edit(site));land.mode='add';sync()})
+ action('Del',()=>{if(land.blueprint){land.cancel();site=null}else land.mode='remove';sync()})
  action('Undo',()=>change(land.undo()));action('Redo',()=>change(land.redo()))
  function pick(e){
   if(!cam)return null
@@ -176,7 +200,10 @@ export function buildWorld(done,tone,shared=null,invite=null){
  cv.onpointercancel=cv.onpointerup=e=>{
   contacts.delete(e.pointerId)
   if(!contacts.size){
-   if(drag&&!drag.moved&&!drag.pinch&&e.type==='pointerup')change(land.edit(pick(e)))
+   if(drag&&!drag.moved&&!drag.pinch&&e.type==='pointerup'){
+    if(land.blueprint){site=pick(e);sync()}
+    else change(land.edit(pick(e)))
+   }
    drag=null;over=null;paint()
   }
  }

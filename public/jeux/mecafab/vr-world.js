@@ -6,8 +6,8 @@ import {clamp} from './physics.js'
 import {terrain,part,names,palette,hex,radius} from './world.js'
 
 // A shared plot, displayed as a movable scale model. All positions stay on the same grid.
-export function worldTable(scene,{button,text,rect,refresh,exit,shared,invite}){
- const land=shared?.land||terrain(),pivot=new T.Group(),map=new T.Group()
+export function worldTable(scene,{button,text,rect,refresh,exit,shared,invite,blueprint=null}){
+ const land=shared?.land||terrain(blueprint),pivot=new T.Group(),map=new T.Group()
  scene.add(pivot);pivot.add(map)
  const board=group()
  for(let x=-radius;x<=radius;x++)for(let z=-radius;z<=radius;z++){
@@ -25,7 +25,7 @@ export function worldTable(scene,{button,text,rect,refresh,exit,shared,invite}){
  start.visible=false;map.add(start)
  const prototypes=new Map(),batches=new Map(),inverse=new T.Matrix4(),ray=new T.Ray()
  const touch=touchPlot(scene,land,map,refresh,rebuild)
- let scale=.098,focus=new V(),rotation=.43
+ let scale=blueprint?.061:.098,focus=new V(),rotation=.43
  function place(){
   if(touch.active){
    pivot.position.set(0,-.411,-.644);pivot.scale.setScalar(scale*.207)
@@ -75,6 +75,15 @@ export function worldTable(scene,{button,text,rect,refresh,exit,shared,invite}){
   marker.position.set(p.x,p.y+.5,p.z)
   marker.material.color.setHex(land.mode==='remove'?0xff3015:land.mode==='move'?0xffd512:0x0084ff)
   marker.visible=true
+  marker.scale.setScalar(1);marker.rotation.y=0
+  const preview=land.project(p)
+  if(preview){
+   const box=new T.Box3()
+   for(const q of preview.pieces)box.expandByPoint(new V(q.x,q.y+.5,q.z))
+   box.getCenter(marker.position);box.getSize(marker.scale).addScalar(1)
+   marker.material.color.setHex(preview.ok?0x13d883:0xff3015)
+   if(!preview.ok)click=false
+  }
   const where=marker.getWorldPosition(new V())
   if(click){
    if(land.mode==='move'){focus.set(p.x,p.y,p.z);land.mode='add';place()}
@@ -83,7 +92,7 @@ export function worldTable(scene,{button,text,rect,refresh,exit,shared,invite}){
   }
   return where
  }
- function reset(){focus.set(0,0,0);rotation=.43;scale=.098;place()}
+ function reset(){focus.set(0,0,0);rotation=.43;scale=land.blueprint?.061:.098;place()}
  function toolbar(){
   rect(0,0,1600,488,'#e4f1ff')
   function b(label,x,y,w,fn,on=false,h=82){
@@ -96,6 +105,15 @@ export function worldTable(scene,{button,text,rect,refresh,exit,shared,invite}){
   b('Rétablir',829,16,230,()=>{if(land.redo())rebuild()})
   b('Vue ↻',1075,16,225,()=>{rotation+=Math.PI/2;place()})
   b('Centrer',1317,16,262,reset)
+  if(land.blueprint){
+   b('Pivoter · '+land.r*90+'°',22,117,480,land.turn,true)
+   b('Annuler la pose',522,117,475,land.cancel)
+   b('−',1020,117,232,()=>{scale=clamp(scale/1.32,.048,.23);place()})
+   b('+',1270,117,250,()=>{scale=clamp(scale*1.32,.048,.23);place()})
+   text('Vise le sol. Quand le volume est vert, valide pour installer le décor.',800,285,44)
+   text('En rouge, décale ton montage ou change de terrain.',800,388,40)
+   return
+  }
   const cycle=n=>{land.t=(land.t+n+names.length)%names.length;land.mode='add'}
   b('‹',22,117,106,()=>cycle(-1))
   text(names[land.t],312,158,41,'#13468f',341)

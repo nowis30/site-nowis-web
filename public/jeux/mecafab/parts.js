@@ -1,10 +1,15 @@
+import {projects,tiles,tileDefinitions} from './projects.js'
+import {part as worldPart,palette} from './world.js'
 import {V,pi,half,group,box,cyl,ring,plate,bounds} from './engine.js'
 export const blue=0x1862e4,red=0xf23927,yellow=0xffb617,green=0x12b981,orange=0xff6717,steel=0xbac8dc,navy=0x20324b,white=0xf2f6ff,black=0x222936
 const dark=0x111928,chrome=0xdbe3ea
-export const cats=['Toutes','Barres','Roues','Panneaux','Visserie','Accessoires']
+export const cats=['Toutes','Barres','Roues','Panneaux','Visserie','Accessoires','Décors']
 export const defs={
  wheel:['Roue 4×4',2,yellow],bar5:['Barre 5',1,blue],p32:['Panneau 3×2',3,red],screw:['Vis',4,steel],bar3:['Barre 3',1,yellow],angle:['Équerre',1,green],nut:['Écrou',4,steel],prop:['Hélice',5,red],p22:['Carré 2×2',3,blue],small:['Roulette',2,red],axle:['Essieu',4,steel],bar9:['Barre 9',1,red],base:['Châssis',3,navy],lamp:['Phare',5,yellow],roof:['Toit',3,yellow],cab:['Arceau',1,blue],spoiler:['Aileron',5,blue],motor:['Moteur',5,orange],body:['Fuselage',3,blue],wing:['Aile',3,yellow],tail:['Dérive',3,red],window:['Verrière',5,0x5fc5f9],foot:['Socle',3,green],face:['Visage',5,blue],bar7:['Barre 7',1,green],nose:['Calandre',5,yellow],hood:['Capot',3,yellow],side:['Portière',3,yellow],pin:['Boulon',4,chrome],tire:['Pneu fin',2,blue],cube:['Bloc',3,orange],bar2:['Barre 2',1,orange],washer:['Rondelle',4,chrome],fin:['Pale',5,green]
 }
+tileDefinitions(defs)
+export {tiles}
+export const section=(plan,n)=>plan[4]?.findLast(([start])=>start<=n)?.[1]||''
 function bolt(g,x,y,z,r=.14,c=steel){
  cyl(g,r*1.19,.055,navy,x,y,z);cyl(g,r,.095,c,x,y,z+.036,6)
  cyl(g,r*.51,.012,0x384863,x,y,z+.087,6)
@@ -41,6 +46,7 @@ function seven(p){
  box(p,.093,.47,.02,navy,.03,-.01,.165,.008).rotation.z=-.45
 }
 export function make(type,col){
+ if(tiles.includes(type))return worldPart({t:+type.slice(4),c:palette.indexOf(col??defs[type][2]),r:0})
  let g=group(),c=col??defs[type][2]
  switch(type){
  case 'wheel':case 'small':case 'tire':wheel(g,c,type==='small'?.61:1,type==='tire');break
@@ -217,3 +223,7 @@ jet('Cargo polaire',[...air(blue,white),rotor(red),P('wing',1.459,1.224,0,white)
 jet('Aile du soleil',[...air(yellow,red,-.28),rotor(blue),...pair(i=>P('tail',.076,1.892,i*4.324,yellow,-.215)),P('bar5',2.674,1.836,0,red,0,half,half)])
 plans.push(['Ventilateur',1,'ventile',[P('foot',0,.2,0,blue),P('bar5',0,1.961,0,white,half),P('cube',0,3.09,0,blue),P('prop',0,3.09,.85,yellow),P('screw',0,3.09,1.155)]],
  ['Grande roue',3,'roue',[P('foot',0,.2,0,navy),P('bar7',0,2.65,0,blue,half),P('pin',0,3.742,.163),...[0,1,2,3].map(i=>P('bar9',0,3.742,.39+i*.176,[red,green,orange,blue][i],i*pi/4)),...Array.from({length:8},(_,i)=>P('cube',2.756*Math.cos(i*pi/4),3.742+2.756*Math.sin(i*pi/4),1.649,[yellow,red,green,blue][i%4])),P('screw',0,3.742,1.043)]])
+
+// Append only. Saved progress and stars use the original plan numbers.
+for(const plan of plans)plan[1]=1
+plans.push(...projects({P,road,grille,engine,cabSet,sides,light,air,rotor,pair,red,navy,yellow,steel,white,blue,orange,green}))

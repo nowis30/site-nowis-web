@@ -3,7 +3,7 @@ import {worldTable} from './vr-world.js'
 import {cockpit} from './cockpit.js'
 import {headsetRoom} from './vr-room.js'
 import * as T from './three.js'
-import {plans,assemble} from './parts.js'
+import {plans,assemble,section} from './parts.js'
 import {batch,track3D,lights,clean} from './track.js'
 import {measure,initial,clamp} from './physics.js'
 import {advance,empty,readout} from './drive.js'
@@ -87,6 +87,11 @@ export async function enterXR(api){
   rig.add(menu);menu.position.set(0,0,-2.23);menu.scale.setScalar(1)
   bench.hide();settings=false
  }
+ const groups=[]
+ for(let d of [1,2,3]){
+  const ids=plans.map((p,i)=>p[1]===d?i:-1).filter(i=>i>=0)
+  while(ids.length)groups.push(ids.splice(0,10))
+ }
  function displayBench(){
   const free=current<0,progress=free?slot().length:db.counts[current]
   const ready=!free&&progress===parts().length
@@ -96,12 +101,13 @@ export async function enterXR(api){
   bench.frame.add(menu)
   menu.scale.setScalar(.397);menu.position.set(0,-.056,-1.08)
   const title=free?'Bac à sable   /   Atelier '+(db.slot+1):plans[current][0]
+  const decor=!free&&plans[current][2]==='decor'
   const step=bench.pending?'Fixation':free?progress+' pièces':ready?'Terminé':preview?'Aperçu':'Étape '+(progress+1)+' / '+parts().length
   const pending=bench.pending
   rect(9,12,1582,537,'#102b49')
   rect(28,30,300,72,'#ffcb3f')
   text('MÉCAFAB',178,67,43,'#122b43',273)
-  text(title,803,68,49,'white',870)
+  text(building&&section(plans[current],progress)?section(plans[current],progress):title,803,68,49,'white',870)
   text(step,1409,70,36,'#66ecd2',314)
   text(notice||bench.message(),800,157,39,notice?'#ffd079':'#f0f7ff',1510)
   const b=(label,i,row,fn,accent=false,total=5)=>{
@@ -123,7 +129,7 @@ export async function enterXR(api){
    text(pending?'Le cliquet garde chaque tour. Tu peux relâcher et reprendre le tournevis.':'Relâche la pièce au-dessus du plateau.',800,320,39,'#86efcf')
    return
   }
-  function list(){stage='list';page=Math.floor(Math.max(0,current)/10);refresh()}
+  function list(){stage='list';page=Math.max(0,groups.findIndex(g=>g.includes(current)));refresh()}
   function tryOut(){
    veh=measure(parts())
    if(veh.problems.length){notice=veh.problems[0];return}
@@ -158,15 +164,16 @@ export async function enterXR(api){
     if(ready){db.counts[current]=0;api.save()}
     preview=false
    },true)
-   b(bench.motion?'Arrêter':'Animer',1,1,()=>bench.animate())
+   if(decor){if(ready)b('Placer',1,1,()=>visit(null,null,plans[current][5]),true)}
+   else b(bench.motion?'Arrêter':'Animer',1,1,()=>bench.animate())
    if(['roule','vole'].includes(plans[current][2]))b(ready?'Piloter':'Essai démo',2,1,tryOut,true)
-   if(ready)b('Copier au bac',3,1,()=>{
+   if(ready&&!decor)b('Copier au bac',3,1,()=>{
     const k=db.slots.findIndex(a=>!a.length)
     if(k<0){notice='Aucun atelier vide';return}
     db.slots[k]=structuredClone(parts());db.slot=k;current=-1;preview=false;api.save()
    })
    b('Tourner',4,1,()=>bench.turn(1))
-   text(ready?'Actionne le mécanisme ou choisis un autre plan.':'Aperçu du modèle complet · ta progression reste enregistrée.',628,473,34,'#8ceadf',1155)
+   text(ready&&decor?'Vise un espace libre dans Mon monde pour installer le décor.':ready?'Actionne le mécanisme ou choisis un autre plan.':'Aperçu du modèle complet · ta progression reste enregistrée.',628,473,34,'#8ceadf',1155)
   }else{
    b('Tourner ‹',0,1,()=>bench.turn(-1))
    b('Tourner ›',1,1,()=>bench.turn(1))
@@ -194,7 +201,7 @@ export async function enterXR(api){
   }
   api.fromLobby=false
  }
- function visit(shared=null,done=null){
+ function visit(shared=null,done=null,blueprint=null){
   dock()
   stage='table'
   menu.position.set(0,.012,-1.4);menu.scale.setScalar(.583);menu.material.depthTest=false;menu.renderOrder=3
@@ -202,7 +209,7 @@ export async function enterXR(api){
    table?.dispose();table=null;stage='home'
    menu.position.set(0,0,-2.23);menu.scale.setScalar(1);menu.material.depthTest=true;menu.renderOrder=0
   }
-  table=worldTable(scene,{button,text,rect,refresh,shared,exit(){clearTable();done?.()},
+  table=worldTable(scene,{button,text,rect,refresh,shared,blueprint,exit(){clearTable();done?.()},
    invite(){clearTable();enterFriends(true)}
   })
   refresh()
@@ -219,12 +226,14 @@ export async function enterXR(api){
  function home(){preview=false;building=false;stage='home';refresh()}
  const close=()=>session.end()
  if(stage==='list'){
- text('MécaFab   •   Les 20 plans',800,64,57)
- for(let i=0;i<10;i++){
- let j=page*10+i
- button((db.won.includes(j)?'★ ':'')+plans[j][0],60+i%2*756,140+Math.floor(i/2)*123,728,()=>{current=j;home()},false,105)
+ const pages=groups.length
+ text('Plans   •   '+(page+1)+' / '+pages,316,65,48)
+ button('Moyen · 40–60',625,15,408,()=>{page=groups.findIndex(g=>plans[g[0]][1]===2);refresh()},false,95)
+ button('Décors · 100+',1060,15,460,()=>{page=groups.findIndex(g=>plans[g[0]][1]===3);refresh()},true,95)
+ for(const [i,j] of groups[page].entries()){
+ button((db.won.includes(j)?'★ ':'')+plans[j][0]+' · '+plans[j][3].length+' p.',60+i%2*756,140+Math.floor(i/2)*123,728,()=>{current=j;home()},false,105)
  }
- button('Retour',60,785,448,home);button('Page '+(page?1:2),540,785,520,()=>{page=1-page;refresh()},true)
+ button('Retour',60,785,448,home);button('‹',540,785,240,()=>{page=(page+pages-1)%pages;refresh()});button('›',800,785,240,()=>{page=(page+1)%pages;refresh()},true)
  button('Quitter la VR',1090,785,445,close)
  }else if(stage==='ready'){
  text(veh.air?'Vol d’essai':'Essai sur circuit',800,83,58)

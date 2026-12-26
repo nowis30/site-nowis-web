@@ -77,7 +77,7 @@ for(const [i,[label,,,parts]] of plans.entries()){
  assert(db.won.includes(i));tick()
  console.log(label,db.counts[i])
 }
-assert.equal(finish,20)
+assert.equal(finish,plans.length)
 assert.equal(saves,plans.reduce((n,p)=>n+p[3].length,0))
 console.log('OK',ticks,saves)
 bench.load(-1,'free');tick()
