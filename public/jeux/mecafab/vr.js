@@ -1,3 +1,4 @@
+import {worldTable} from './vr-world.js'
 import {cockpit} from './cockpit.js'
 import {headsetRoom} from './vr-room.js'
 import * as T from './three.js'
@@ -7,16 +8,16 @@ import {measure,initial,clamp} from './physics.js'
 import {advance,empty,readout} from './drive.js'
 export async function enterXR(api){
  if(!navigator.xr)throw Error('Ouvre MécaFab dans le navigateur du casque pour utiliser la VR.')
- const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']})
+ const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking']})
  let renderer,scene,rig,cam,finished=false,world,menu,model,stage='home',inputs=[],last=0,page=0,partsPage=0,current=api.plan,sel=-1,vrstate,veh,building=false,delay=0,prevA=false,prevB=false
- let cabin,prevX=false,prevY=false,firstPerson=true,view,drawRoom,net=null,quitRace,rank,holdB=0
+ let table,handInfo={},cabin,prevX=false,prevY=false,firstPerson=true,view,drawRoom,net=null,quitRace,rank,holdB=0
  const db=api.db,slot=()=>db.slots[db.slot],parts=()=>current<0?slot():plans[current][3]
  if(current<0)sel=slot().length-1
  const dispose=()=>{
  if(finished)return
  finished=true;renderer?.setAnimationLoop(null)
  if(view)api.friends.detach(view)
- if(scene)clean(scene);renderer?.dispose();api.done(current,building)
+ table?.dispose();if(scene)clean(scene);renderer?.dispose();api.done(current,building)
  }
  session.addEventListener('end',dispose,{once:true})
  try{
@@ -38,20 +39,26 @@ export async function enterXR(api){
  hudPanel.renderOrder=10;hudPanel.position.set(0,.63,-2.25);hudPanel.visible=false;rig.add(hudPanel)
  let boxes=[],yaw=-.62,pitch=.22,notice=''
  const ray=new T.Raycaster(),dir=new T.Vector3(),origin=new T.Vector3()
- function cursor(c){
+ function cursor(c,click=false){
  c.getWorldPosition(origin);dir.set(0,0,-1).applyQuaternion(c.getWorldQuaternion(new T.Quaternion()))
  ray.set(origin,dir)
  const hit=ray.intersectObject(menu,false)[0]
+ if(table&&(!hit||(1-hit.uv.y)*cv.height>488)){
+  const p=table.point(ray,c.userData.handIndex,click)
+  if(p)return {p}
+  return null
+ }
+ if(table)table.point(null,c.userData.handIndex)
  if(!hit)return null
  let x=hit.uv.x*cv.width,y=(1-hit.uv.y)*cv.height
  return {p:hit.point,btn:boxes.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)}
  }
  for(let i=0;i<2;i++){
- let c=renderer.xr.getController(i);rig.add(c)
+ let c=renderer.xr.getController(i);c.userData.handIndex=i;rig.add(c)
  let line=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3(0,0,-1)]),new T.LineBasicMaterial({color:0x1960f0}))
  let dot=new T.Mesh(new T.SphereGeometry(.016,12,8),new T.MeshBasicMaterial({color:0xff9b19,depthTest:false}))
  dot.renderOrder=5;scene.add(dot);c.add(line);inputs.push({c,dot,line})
- c.addEventListener('selectstart',()=>{if(stage==='test'||performance.now()<delay)return;let h=cursor(c);if(h?.btn){delay=performance.now()+220;notice='';h.btn.fn()}})
+ c.addEventListener('selectstart',()=>{if(stage==='test'||performance.now()<delay)return;let h=cursor(c,true);if(table)delay=performance.now()+180;if(h?.btn){delay=performance.now()+220;notice='';h.btn.fn()}})
  }
  function text(str,x,y,size=42,color='#102b54',max=1480){
  ctx.fillStyle=color;ctx.font='900 '+size+'px Round, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(str,x,y,max)
@@ -91,9 +98,19 @@ export async function enterXR(api){
   }
   api.fromLobby=false
  }
+ function visit(){
+  stage='table'
+  menu.position.set(0,.012,-1.4);menu.scale.setScalar(.583);menu.material.depthTest=false;menu.renderOrder=3
+  table=worldTable(scene,{button,text,rect,refresh,exit(){
+   table.dispose();table=null;stage='home'
+   menu.position.set(0,0,-2.23);menu.scale.setScalar(1);menu.material.depthTest=true;menu.renderOrder=0
+  }})
+  refresh()
+ }
  function refresh(){
  if(model)clean(model);model=null;boxes=[]
  ctx.clearRect(0,0,1600,920)
+ if(table){table.toolbar();tex.needsUpdate=true;return}
  rect(0,0,1600,920,'#e4f1ff')
  if(stage==='online'){drawRoom();tex.needsUpdate=true;return}
  const name=current<0?'Atelier '+(db.slot+1):plans[current][0],ps=parts()
@@ -122,9 +139,11 @@ export async function enterXR(api){
  button('Retour',55,785,474,home);button('Suite  ·  '+(partsPage+1)+' / 3',555,785,480,()=>{partsPage=(partsPage+1)%3;refresh()},true)
  }else if(stage==='ready'){
  text(veh.air?'Vol d’essai':'Essai sur circuit',800,83,58)
- text('Gâchette droite pour accélérer  •  gauche pour freiner',800,206)
- text('Manche gauche pour tourner'+(veh.air?'  •  Tire le droit pour monter':''),800,300)
- text('Bouton A pour repartir  •  B pour revenir à l’atelier',800,394)
+ text('Serre les boutons latéraux ou pince les poignées quand les points sont verts.',800,184,35)
+ text(veh.air?'Tourne le manche, tire pour monter et pousse pour descendre.':'Tourne le volant à une ou deux mains. Les joysticks restent disponibles.',800,252,35)
+ text('Gâchettes droite et gauche pour accélérer et freiner   •   A pour repartir   •   B pour sortir',800,320,32)
+ text('Mains nues   •   Deux prises pour accélérer, aucune pour freiner.',800,387,34)
+ text('Pince à hauteur des yeux 1 s   •   Gauche pour sortir, droite pour repartir',800,445,31)
  button(firstPerson?(veh.air?'Vue cockpit':'Vue au volant'):'Vue extérieure',68,490,478,()=>{firstPerson=!firstPerson;refresh()},true)
  text('X pour changer de vue   •   Y pour recentrer',1040,535,37,'#14345c',920)
  text(veh.air?'Vitesse de décollage   '+Math.ceil(veh.stall*3.6)+' km/h':'Ralentis avant les virages',800,651,38,'#1065e8')
@@ -150,18 +169,20 @@ export async function enterXR(api){
  button('Indice',55,788,475,()=>{notice='Cherche « '+defs[want][0]+' »';refresh()});button('Retour',1055,788,475,home)
  }else if(current>=0){
  const ready=progress===ps.length,kind=plans[current][2],vehicle=['roule','vole'].includes(kind)
- text(notice||'Manche gauche pour tourner   •   Gâchette pour choisir',800,606,37)
+ text(notice||'Vise et pince ou utilise la gâchette   •   Manche gauche pour tourner',800,606,37)
  button(ready?'Reconstruire':progress?'Continuer':'Construire',44,677,493,()=>{if(ready)db.counts[current]=0;building=true;api.save();refresh()},true)
  button('Bac à sable',550,677,493,()=>{current=-1;sel=slot().length-1;home()})
  if(vehicle)button(ready?'Piloter':'Essai démo',1056,677,493,test,true)
  button('Entre amis',44,795,493,enterFriends,true)
- if(ready)button('Copier dans un atelier',550,795,999,()=>{let k=db.slots.findIndex(a=>!a.length);if(k<0){notice='Aucun atelier vide';refresh();return}db.slots[k]=structuredClone(ps);db.slot=k;current=-1;sel=0;api.save();home()})
+ button('Mon monde',550,795,493,visit,true)
+ if(ready)button('Copier au bac',1056,795,493,()=>{let k=db.slots.findIndex(a=>!a.length);if(k<0){notice='Aucun atelier vide';refresh();return}db.slots[k]=structuredClone(ps);db.slot=k;current=-1;sel=0;api.save();home()})
  }else{
  const q=ps[sel]
- text(notice||(q?defs[q.t][0]+'  ·  '+(sel+1)+' / '+ps.length:'Ajoute ta première pièce'),q?510:800,564,38,'#102b54',q?660:1350)
+ text(notice||(q?defs[q.t][0]+'  ·  '+(sel+1)+' / '+ps.length:'Ajoute ta première pièce'),800,564,38,'#102b54',790)
  button('Atelier '+(db.slot+1),30,161,324,()=>{db.slot=(db.slot+1)%3;sel=slot().length-1;api.save();refresh()})
  button('Ajouter',30,279,324,()=>{stage='catalog';refresh()},true)
  button('Entre amis',1240,161,324,enterFriends,true)
+ button('Mon monde',30,515,324,visit,true)
  if(q){
  button('Sélection',30,397,324,()=>{sel=(sel+1)%ps.length;refresh()})
  button('Essai',1240,515,324,test,true)
@@ -188,7 +209,7 @@ export async function enterXR(api){
  }
  function launch(ps=parts()){
   if(model)clean(model);model=null
-  stage='test';boxes=[];vrstate=initial(veh);holdB=0
+  handInfo={};stage='test';boxes=[];vrstate=initial(veh);holdB=0
   rank=net?.sync(vrstate,0)
   cabin=cockpit(ps,veh.air)
   world=track3D(scene,ps,veh,vrstate,net?.others,cabin)
@@ -214,7 +235,7 @@ export async function enterXR(api){
   d.fillText(pos+r.speed+' km/h   '+(veh.air?r.alt+' m   ':'')+r.score+'   •   '+s.time.toFixed(1)+' s',576,47,1100)
   d.font='900 36px Round, sans-serif';d.fillStyle='#ffdd75'
   const info=r.info+(s.time?'   '+r.dist+' m':'')
-  const hint=holdB?'Quitter dans '+Math.ceil((1-holdB)*10)/10+' s':rank?.note||s.ended||info
+  const hint=handInfo.hint|| (holdB?'Quitter dans '+Math.ceil((1-holdB)*10)/10+' s':rank?.note||s.ended||info)
   if(firstPerson){
    d.fillText(hint,576,112,1104)
   }else d.fillText(hint+(net?(rank?.note||holdB?'':'   •   Maintiens B pour quitter'):'   •   A  Repartir    B  Atelier'),576,112,1104)
@@ -226,7 +247,13 @@ export async function enterXR(api){
  renderer.setAnimationLoop((t,xrFrame)=>{
  const dt=clamp((t-last)/1000,0,.09);last=t
  let l,r
- for(let src of session.inputSources)if(src.gamepad){if(src.handedness==='left')l=src.gamepad;else r=src.gamepad}
+ const sources=[null,null]
+ for(const src of session.inputSources){
+  const i=src.handedness==='left'?0:src.handedness==='right'?1:-1
+  if(i>=0&&(!sources[i]||!src.hand))sources[i]=src
+ }
+ if(!sources[0]?.hand)l=sources[0]?.gamepad
+ if(!sources[1]?.hand)r=sources[1]?.gamepad
  const axis=(p,j)=>{let v=p?.axes[j]||0;return Math.abs(v)>.13?v:0}
  const A=r?.buttons[4]?.pressed,B=r?.buttons[5]?.pressed
  const X=l?.buttons[4]?.pressed,Y=l?.buttons[5]?.pressed
@@ -236,20 +263,26 @@ export async function enterXR(api){
  else if(!net&&B&&!prevB)back()
  else{
  if(X&&!prevX)setCamera(!firstPerson)
+ if(!firstPerson&&sources.some(src=>src?.hand)&&!l&&!r)setCamera(true)
  if(!net&&A&&!prevA)vrstate=initial(veh)
+ const recenter=Y&&!prevY
+ const space=renderer.xr.getReferenceSpace?.()
+ const pose=firstPerson&&(recenter||cabin.needsOrigin)&&space&&xrFrame?.getViewerPose(space)?.transform
+ cabin.calibrate(pose,recenter)
+ handInfo={}
  let controls=empty()
  if(performance.now()>delay&&(!session.visibilityState||session.visibilityState==='visible')){
  controls.gas=r?.buttons[0]?.value||0;controls.brake=l?.buttons[0]?.value||0
  controls.turn=axis(l,2);controls.pull=axis(r,3)
- }
+ if(firstPerson)handInfo=cabin.hands.read(sources,xrFrame,space,dt,controls,vrstate.speed)
+ if(handInfo.fire==='quit'){if(net)quitRace();else back();return}
+ if(!net&&handInfo.fire==='restart')vrstate=initial(veh)
+ }else cabin.hands.reset()
  if(net){
   net.control(controls);rank=net.sync(vrstate,dt)
  }else advance(veh,vrstate,controls,dt)
  world.update(vrstate,rig,true)
- const recenter=Y&&!prevY
- const space=renderer.xr.getReferenceSpace?.()
- const pose=firstPerson&&(recenter||cabin.needsOrigin)&&space&&xrFrame?.getViewerPose(space)?.transform
- cabin.update(rig,controls,dt,pose,recenter,vrstate.speed)
+ cabin.update(rig,controls,dt,null,false,vrstate.speed,handInfo.n>0)
  if(t-lastHud>90){lastHud=t;hud()}
  }
  }else if(model){
@@ -260,6 +293,7 @@ export async function enterXR(api){
  rig.updateMatrixWorld(true)
  for(let {c,line,dot} of inputs){
  line.visible=stage!=='test';dot.visible=false
+ if(!c.visible&&table)table.point(null,c.userData.handIndex)
  if(c.visible&&line.visible){let h=cursor(c);line.scale.z=h?origin.distanceTo(h.p):2.4;if(h){dot.visible=true;dot.position.copy(h.p);dot.material.color.setHex(h.btn?0xff8a00:0x286bf4)}}
  }
  renderer.render(scene,cam)

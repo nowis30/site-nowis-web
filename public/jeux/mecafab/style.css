@@ -226,3 +226,47 @@ a.brand{color:inherit;text-decoration:none}
 #position{cursor:pointer}#raceBoard{position:absolute;right:14px;top:76px;display:grid;gap:4px;pointer-events:none}
 #raceBoard div{border-left:5px solid white;background:#132e52d9;padding:7px 12px;color:white;font-size:.91rem;border-radius:9px}
 @media(max-width:800px),(max-height:580px){#raceBoard:not(.expanded){display:none}#raceBoard{z-index:2;top:64px}}
+
+/* Construction d'un monde */
+#world{background:#fff0cb;color:#784100;box-shadow:0 3px #ecd090}
+nav button{min-width:0;padding:0 12px}
+@media(min-width:801px) and (max-width:1260px){nav button{padding:0 8px;font-size:.88rem}nav{left:48%}#score{display:none}.options i{display:none}}
+@media(min-width:801px) and (max-width:1010px){nav button svg{display:none}nav button{padding:0 7px;font-size:.8rem}.options button{min-width:36px}.brand{font-size:1.48rem}.brand svg{width:30px}}
+@media(max-width:800px){nav button{padding:0 3px;font-size:clamp(.7rem,2.6vw,.88rem)}}
+@media(max-width:565px),(max-height:660px) and (max-width:800px){nav button svg{display:none}nav button{padding:0 3px;font-size:clamp(.66rem,2.79vw,.79rem)}}
+@media(max-width:800px) and (min-width:451px) and (max-height:660px){#sound,#score{display:none}.brand{display:none}nav{left:8px;transform:none;right:105px;width:auto}}
+#universe{position:fixed;inset:0;z-index:20;background:#96defb;touch-action:none;isolation:isolate}
+#universe canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.wh,.whZoom,.whShelf,.whTools,#whPaint,#whParts{display:flex;align-items:center;gap:8px}
+.wh,.whZoom,.whShelf,#whHint{position:absolute}
+#universe button{background:white;color:var(--ink);box-shadow:0 2px 0 #11315129;min-height:42px;min-width:42px;padding:0 12px;gap:5px}
+#universe button.on{background:#195edf;color:#fff}
+#universe button.red{background:#c73f32}
+.wh{left:0;top:0;right:0;background:#f9fcffeb;padding:10px 15px;box-shadow:0 2px 15px #22325219}
+#universe #whLand{font:1.45rem Pop;color:#055849;background:#d8f8e9}
+#whCount{flex:1;font-weight:900;font-size:.95rem}
+.whZoom{right:14px;top:82px;flex-direction:column}
+.whShelf{bottom:12px;left:50%;width:min(1050px,97%);transform:translateX(-50%);flex-direction:column;background:#f6fafff7;padding:12px;border-radius:22px;box-shadow:0 8px 27px #18325b36}
+.whTools{width:100%;justify-content:center}
+#whPaint{gap:6px;margin-left:14px}
+#universe #whPaint button{border-radius:50%;height:32px;width:32px;min-width:0;min-height:0;padding:0;border:2px solid #13396c22}
+#whPaint button[aria-pressed=true]{outline:2px solid #122746;outline-offset:1px}
+#whPaint button svg{stroke:#fff;filter:drop-shadow(0 1px 2px black)}
+#whParts{width:100%;overflow-x:auto;touch-action:pan-x;scrollbar-width:thin;gap:6px;padding:2px 0 5px}
+#universe #whParts button{flex:1 0 74px;flex-direction:column;gap:0;font-size:.81rem;padding:0 5px 5px;touch-action:pan-x}
+#whParts img{width:62px;height:62px}
+#whHint{bottom:189px;left:50%;transform:translateX(-50%);background:#0d2846de;color:#fff;text-align:center;padding:7px 18px;border-radius:20px;pointer-events:none;font-size:.9rem;width:max-content;max-width:94%}
+@media(max-width:730px){
+ .wh{padding:6px;gap:5px}#universe button{padding:0 7px;font-size:.8rem;min-width:35px;min-height:37px}
+ #universe #whLand{font-size:1.07rem}#whCount{font-size:.72rem;text-align:center}#whBack svg{display:none}
+ .whZoom{top:61px;right:7px;gap:5px}.whShelf{padding:7px;gap:2px;bottom:5px}.whTools{flex-wrap:wrap;gap:5px}
+ #whPaint{margin:3px 0;width:100%;justify-content:center;gap:8px}#universe #whPaint button{width:28px;height:28px}
+ #whHint{bottom:170px;font-size:.74rem;padding:5px 11px}
+ #whParts img{width:48px;height:48px}#universe #whParts button{flex-basis:66px;font-size:.73rem}
+}
+@media(max-height:510px) and (orientation:landscape){
+ .wh{padding:4px}.whShelf{bottom:4px;padding:4px;gap:1px}
+ #whPaint{width:auto;gap:5px;margin:0}#universe #whPaint button{width:22px;height:22px}
+ #universe button{min-height:30px;font-size:.73rem;padding:0 6px}#whParts img{height:34px;width:34px}
+ #whHint{display:none}.whZoom{top:48px;gap:4px;right:6px}
+}

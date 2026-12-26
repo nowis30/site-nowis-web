@@ -1,3 +1,4 @@
+import {grips} from './grip.js'
 import * as T from './three.js'
 import {V,group,box,cyl,ring,bounds} from './engine.js'
 import {batch} from './track.js'
@@ -115,6 +116,7 @@ export function cockpit(ps,air){
  cyl(control,.016,.01,black,0,0,.054,6)
  const wheel=batch(control),mount=group(seat,0,-.377,-.431,0,0,-.31)
  mount.add(wheel);seat.add(batch(trim))
+ const hands=grips(seat,mount,wheel,air,p=>p.sub(neutral).applyQuaternion(alignment))
  function install(world){
   const {craft,body,spin,exterior}=world
   cutaway=exterior
@@ -131,27 +133,31 @@ export function cockpit(ps,air){
   setView(true)
  }
  function setView(value){
-  inside=value;seat.visible=inside;needsOrigin=true
+  hands.reset();inside=value;seat.visible=inside;needsOrigin=true
   if(cutaway)cutaway.visible=!inside
   for(const mesh of hidden)mesh.visible=!inside
   for(const mesh of rotors){mesh.material.opacity=inside?.12:1;mesh.material.depthWrite=!inside}
  }
- function update(rig,inputs,dt,pose,recenter,speed=0){
+ function calibrate(pose,recenter){
   if(!inside)return
   if((needsOrigin||recenter)&&pose){
-   neutral.copy(pose.position);alignment.identity()
+   hands.reset();neutral.copy(pose.position);alignment.identity()
    if(recenter){
     const line=forward.clone().applyQuaternion(pose.orientation)
     alignment.setFromAxisAngle(up,Math.atan2(line.x,-line.z))
    }
    needsOrigin=false
   }
+ }
+ function update(rig,inputs,dt,pose,recenter,speed=0,held=false){
+  if(!inside)return
+  calibrate(pose,recenter)
   // Transform the reference space, leaving both tracked eyes and neck motion to WebXR.
   const craft=seat.parent
   rig.quaternion.copy(craft.quaternion).multiply(alignment)
   rig.position.copy(seat.position).applyQuaternion(craft.quaternion).add(craft.position)
   rig.position.sub(relative.copy(neutral).applyQuaternion(rig.quaternion))
-  const k=1-Math.exp(-12*dt)
+  const k=held?1:1-Math.exp(-12*dt)
   steer+=(clamp(inputs.turn,-1,1)-steer)*k
   pull+=(clamp(inputs.pull,-1,1)-pull)*k
   needles[0].rotation.z=2.125-4.25*clamp(Math.abs(speed)/(air?100:60),0,1)
@@ -159,5 +165,5 @@ export function cockpit(ps,air){
   wheel.rotation.z=-steer*(air?.53:1.45)
   if(air)mount.position.z=-.431+pull*.066
  }
- return {seat,install,obstructs,update,setView,get needsOrigin(){return needsOrigin},get inside(){return inside}}
+ return {seat,hands,calibrate,install,obstructs,update,setView,get needsOrigin(){return needsOrigin},get inside(){return inside}}
 }

@@ -1,0 +1,110 @@
+import * as T from './three.js'
+import {V,group,box} from './engine.js'
+import {batch,clean} from './track.js'
+import {clamp} from './physics.js'
+import {terrain,part,names,palette,hex,radius} from './world.js'
+
+// A shared plot, displayed as a movable scale model. All positions stay on the same grid.
+export function worldTable(scene,{button,text,rect,refresh,exit}){
+ const land=terrain(),pivot=new T.Group(),map=new T.Group()
+ scene.add(pivot);pivot.add(map)
+ const board=group()
+ for(let x=-radius;x<=radius;x++)for(let z=-radius;z<=radius;z++){
+  box(board,.974,.10,.974,(x+z)%2?0x92d678:0xa5df89,x,-.05,z,0)
+ }
+ const d=2*radius+1
+ box(board,d,.38,d,0x49946d,0,-.28,0,0)
+ box(board,d,.37,d,0xeca966,0,-.65,0,0)
+ map.add(batch(board))
+ const pointers=[0,1].map(()=>{
+  const marker=new T.Mesh(new T.BoxGeometry(1.025,1.025,1.025),new T.MeshBasicMaterial({transparent:true,opacity:.53,depthWrite:false}))
+  marker.visible=false;map.add(marker);return marker
+ })
+ const prototypes=new Map(),batches=new Map(),inverse=new T.Matrix4(),ray=new T.Ray()
+ let scale=.098,focus=new V(),rotation=.43
+ function place(){
+  pivot.position.set(0,-.68,-1.81);pivot.rotation.y=rotation;pivot.scale.setScalar(scale)
+  map.position.copy(focus).negate()
+  pivot.updateMatrixWorld(true);inverse.copy(map.matrixWorld).invert()
+ }
+ function rebuild(){
+  const sets=new Map()
+  for(let p of land.items.values()){
+   let k=p.t*8+p.c
+   if(!sets.has(k))sets.set(k,[])
+   sets.get(k).push(p)
+  }
+  for(let [k,m] of batches)if(!sets.has(k))m.visible=false
+  const matrix=new T.Matrix4()
+  for(const [k,items] of sets){
+   if(!prototypes.has(k))prototypes.set(k,batch(part({...items[0],r:0})))
+   const sample=prototypes.get(k)
+   let mesh=batches.get(k)
+   if(!mesh||mesh.instanceMatrix.count<items.length){
+    if(mesh){mesh.removeFromParent();mesh.dispose()}
+    mesh=new T.InstancedMesh(sample.geometry,sample.material,Math.max(8,items.length*2))
+    map.add(mesh);batches.set(k,mesh)
+   }
+   mesh.visible=true;mesh.count=items.length
+   items.forEach(({x,y,z,r},i)=>mesh.setMatrixAt(i,matrix.makeRotationY(r*Math.PI/2).setPosition(x,y+.5,z)))
+   mesh.instanceMatrix.needsUpdate=true;mesh.boundingSphere=null
+  }
+  place()
+ }
+ function point(r,i,click=false){
+  const marker=pointers[i]
+  marker.visible=false
+  if(!r)return null
+  ray.copy(r).applyMatrix4(inverse)
+  const p=land.target(ray)
+  if(!p)return null
+  marker.position.set(p.x,p.y+.5,p.z)
+  marker.material.color.setHex(land.mode==='remove'?0xff3015:land.mode==='move'?0xffd512:0x0084ff)
+  marker.visible=true
+  const where=marker.getWorldPosition(new V())
+  if(click){
+   if(land.mode==='move'){focus.set(p.x,p.y,p.z);land.mode='add';place()}
+   else if(land.edit(p))rebuild()
+   refresh()
+  }
+  return where
+ }
+ function reset(){focus.set(0,0,0);rotation=.43;scale=.098;place()}
+ function toolbar(){
+  rect(0,0,1600,488,'#e4f1ff')
+  function b(label,x,y,w,fn,on=false,h=82){
+   button(label,x,y,w,()=>{fn();refresh()},on,h)
+  }
+  b('Atelier',19,16,203,exit)
+  b(land.label+'  ⇄',238,16,336,()=>{land.swap();reset();rebuild()})
+  b('Annuler',591,16,222,()=>{if(land.undo())rebuild()})
+  b('Rétablir',829,16,230,()=>{if(land.redo())rebuild()})
+  b('Vue ↻',1075,16,225,()=>{rotation+=Math.PI/2;place()})
+  b('Centrer',1317,16,262,reset)
+  const cycle=n=>{land.t=(land.t+n+names.length)%names.length;land.mode='add'}
+  b('‹',22,117,106,()=>cycle(-1))
+  text(names[land.t],312,158,41,'#13468f',341)
+  b('›',492,117,106,()=>cycle(1))
+  b('Poser',620,117,208,()=>land.mode='add',land.mode==='add')
+  b('Retirer',845,117,210,()=>land.mode='remove',land.mode==='remove')
+  b('Pivoter',1074,117,227,land.turn)
+  b('Déplacer',1317,117,262,()=>land.mode='move',land.mode==='move')
+  palette.forEach((col,i)=>{
+   const x=24+i*116
+   b('',x,221,101,()=>{land.c=i;land.mode='add'},land.c===i)
+   rect(x+10,231,81,62,hex(col))
+   if(i===land.c)text('✓',x+51,262,44,i===4?'#173254':'white')
+  })
+  b('−',970,221,120,()=>{scale=clamp(scale/1.32,.048,.23);place()})
+  b('+',1104,221,120,()=>{scale=clamp(scale*1.32,.048,.23);place()})
+  text(land.items.size+' pièces',1410,260,37,'#1c4381',300)
+  text(land.warning||(land.mode==='add'?'Vise le sol ou une face pour poser la pièce.':land.mode==='move'?'Choisis le nouveau centre de ta maquette.':'Vise la pièce à démonter.'),800,366,40)
+  text('Pince ou appuie sur la gâchette pour valider. Déplacer rapproche la zone choisie.',800,434,31,'#365b88')
+ }
+ rebuild()
+ return {point,toolbar,dispose(){
+  for(const m of batches.values()){m.removeFromParent();m.dispose()}
+  for(const m of prototypes.values())clean(m)
+  clean(pivot)
+ }}
+}
