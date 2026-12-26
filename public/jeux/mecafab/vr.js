@@ -44,7 +44,7 @@ export async function enterXR(api){
  ray.set(origin,dir)
  const hit=ray.intersectObject(menu,false)[0]
  if(table&&(!hit||(1-hit.uv.y)*cv.height>488)){
-  const p=table.point(ray,c.userData.handIndex,click)
+  const p=table.point(ray.ray,c.userData.handIndex,click)
   if(p)return {p}
   return null
  }

@@ -97,7 +97,7 @@ export function worldTable(scene,{button,text,rect,refresh,exit}){
   })
   b('−',970,221,120,()=>{scale=clamp(scale/1.32,.048,.23);place()})
   b('+',1104,221,120,()=>{scale=clamp(scale*1.32,.048,.23);place()})
-  text(land.items.size+' pièces',1410,260,37,'#1c4381',300)
+  text(land.items.size+(land.items.size===1?' pièce':' pièces'),1410,260,37,'#1c4381',300)
   text(land.warning||(land.mode==='add'?'Vise le sol ou une face pour poser la pièce.':land.mode==='move'?'Choisis le nouveau centre de ta maquette.':'Vise la pièce à démonter.'),800,366,40)
   text('Pince ou appuie sur la gâchette pour valider. Déplacer rapproche la zone choisie.',800,434,31,'#365b88')
  }
