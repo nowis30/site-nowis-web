@@ -1,3 +1,4 @@
+import {touchPlot} from './world-touch.js'
 import * as T from './three.js'
 import {V,group,box} from './engine.js'
 import {batch,clean} from './track.js'
@@ -23,9 +24,13 @@ export function worldTable(scene,{button,text,rect,refresh,exit,shared,invite}){
  const start=new T.ArrowHelper(new V(0,0,-1),new V(),1,0xffc700,.53,.55)
  start.visible=false;map.add(start)
  const prototypes=new Map(),batches=new Map(),inverse=new T.Matrix4(),ray=new T.Ray()
+ const touch=touchPlot(scene,land,map,refresh,rebuild)
  let scale=.098,focus=new V(),rotation=.43
  function place(){
-  pivot.position.set(0,-.68,-1.81);pivot.rotation.y=rotation;pivot.scale.setScalar(scale)
+  if(touch.active){
+   pivot.position.set(0,-.411,-.644);pivot.scale.setScalar(scale*.207)
+  }else{pivot.position.set(0,-.68,-1.81);pivot.scale.setScalar(scale)}
+  pivot.rotation.y=rotation
   map.position.copy(focus).negate()
   pivot.updateMatrixWorld(true);inverse.copy(map.matrixWorld).invert()
  }
@@ -62,7 +67,8 @@ export function worldTable(scene,{button,text,rect,refresh,exit,shared,invite}){
  function point(r,i,click=false){
   const marker=pointers[i]
   marker.visible=false
-  if(!r)return null
+  if(!r||touch.active&&land.mode!=='move')return null
+  if(touch.active){map.updateWorldMatrix(true,false);inverse.copy(map.matrixWorld).invert()}
   ray.copy(r).applyMatrix4(inverse)
   const p=land.target(ray)
   if(!p)return null
@@ -107,17 +113,23 @@ export function worldTable(scene,{button,text,rect,refresh,exit,shared,invite}){
   b('−',970,221,120,()=>{scale=clamp(scale/1.32,.048,.23);place()})
   b('+',1104,221,120,()=>{scale=clamp(scale*1.32,.048,.23);place()})
   text(land.items.size+(land.items.size===1?' pièce':' pièces'),1410,260,37,'#1c4381',300)
-  text(land.warning||(land.mode==='add'?'Vise le sol ou une face pour poser la pièce.':land.mode==='move'?'Choisis le nouveau centre de ta maquette.':'Vise la pièce à démonter.'),800,366,40)
+  touch.sync()
+  b(touch.active?'Au rayon':'À la main',20,324,285,()=>{
+   if(touch.busy)return
+   if(touch.active)scene.add(pivot);else touch.root.add(pivot)
+   touch.toggle();reset()
+  },touch.active,69)
+  text(land.warning||(touch.active?touch.hint:land.mode==='add'?'Vise le sol ou une face pour poser la pièce.':land.mode==='move'?'Choisis le nouveau centre de ta maquette.':'Vise la pièce à démonter.'),951,360,36,'#102b54',1240)
   if(shared)text(shared.code+'   •   '+shared.people+' en ligne   •   '+shared.map.label,800,435,32,'#1554ad')
   else if(invite)b('Entre amis',565,403,470,invite,true,72)
   else text('Pince ou appuie sur la gâchette pour valider. Déplacer rapproche la zone choisie.',800,434,31,'#365b88')
  }
  rebuild()
  if(shared)shared.change=()=>{rebuild();refresh()}
- return {point,toolbar,dispose(){
+ return {point,toolbar,touch,dispose(){
   if(shared)shared.change=null
   for(const m of batches.values()){m.removeFromParent();m.dispose()}
   for(const m of prototypes.values())clean(m)
-  clean(pivot)
+  clean(pivot);touch.dispose()
  }}
 }

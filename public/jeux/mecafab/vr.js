@@ -1,23 +1,24 @@
+import {workbench} from './bench.js'
 import {worldTable} from './vr-world.js'
 import {cockpit} from './cockpit.js'
 import {headsetRoom} from './vr-room.js'
 import * as T from './three.js'
-import {plans,defs,assemble,P} from './parts.js'
+import {plans,assemble} from './parts.js'
 import {batch,track3D,lights,clean} from './track.js'
 import {measure,initial,clamp} from './physics.js'
 import {advance,empty,readout} from './drive.js'
 export async function enterXR(api){
  if(!navigator.xr)throw Error('Ouvre MécaFab dans le navigateur du casque pour utiliser la VR.')
  const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking']})
- let renderer,scene,rig,cam,finished=false,world,menu,model,stage='home',inputs=[],last=0,page=0,partsPage=0,current=api.plan,sel=-1,vrstate,veh,building=false,delay=0,prevA=false,prevB=false
+ let renderer,scene,rig,cam,finished=false,world,menu,model,stage='home',inputs=[],last=0,page=0,current=api.plan,vrstate,veh,building=false,delay=0,prevA=false,prevB=false
  let table,handInfo={},cabin,prevX=false,prevY=false,firstPerson=true,view,drawRoom,net=null,quitRace,rank,holdB=0
  const db=api.db,slot=()=>db.slots[db.slot],parts=()=>current<0?slot():plans[current][3]
- if(current<0)sel=slot().length-1
+ let bench,preview=false,settings=false
  const dispose=()=>{
  if(finished)return
  finished=true;renderer?.setAnimationLoop(null)
  if(view)api.friends.detach(view)
- table?.dispose();if(scene)clean(scene);renderer?.dispose();api.done(current,building)
+ bench?.dispose();table?.dispose();if(scene)clean(scene);renderer?.dispose();api.done(current,building)
  }
  session.addEventListener('end',dispose,{once:true})
  try{
@@ -58,7 +59,7 @@ export async function enterXR(api){
  let line=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3(0,0,-1)]),new T.LineBasicMaterial({color:0x1960f0}))
  let dot=new T.Mesh(new T.SphereGeometry(.016,12,8),new T.MeshBasicMaterial({color:0xff9b19,depthTest:false}))
  dot.renderOrder=5;scene.add(dot);c.add(line);inputs.push({c,dot,line})
- c.addEventListener('selectstart',()=>{if(stage==='test'||performance.now()<delay)return;let h=cursor(c,true);if(table)delay=performance.now()+180;if(h?.btn){delay=performance.now()+220;notice='';h.btn.fn()}})
+ c.addEventListener('selectstart',()=>{if(stage==='test'||performance.now()<delay||table?.touch.near(i)||bench?.active&&(bench.busy||bench.near(i)))return;let h=cursor(c,true);if(table)delay=performance.now()+180;if(h?.btn){delay=performance.now()+220;notice='';h.btn.fn()}})
  }
  function text(str,x,y,size=42,color='#102b54',max=1480){
  ctx.fillStyle=color;ctx.font='900 '+size+'px Round, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(str,x,y,max)
@@ -69,18 +70,112 @@ export async function enterXR(api){
  function button(label,x,y,w,fn,accent=false,h=92){
  rect(x,y,w,h,accent?'#1d63f1':'#f9fcff');text(label,x+w*.5,y+h*.5,37,accent?'white':'#193455',w-20);boxes.push({x,y,w,h,fn})
  }
- function modelView(ps,ghost=-1,selected=-1){
- if(model)clean(model)
- if(!ps.length){model=null;return}
- let src=assemble(ps)
- if(selected>=0&&src.children[selected])src.children[selected].traverse(m=>{if(m.isMesh)m.c=0xffb218})
- let target
- if(ghost>=0){let g=src.children[ghost];g.removeFromParent();target=batch(g);target.material=new T.MeshBasicMaterial({color:0x2781ff,transparent:true,opacity:.46})}
- const solid=batch(src),holder=new T.Group();holder.add(solid);if(target)holder.add(target)
+ function modelView(ps){
+  if(model)clean(model)
+  if(!ps.length){model=null;return}
+  const solid=batch(assemble(ps)),holder=new T.Group();holder.add(solid)
  let bound=new T.Box3().setFromObject(holder),extent=bound.getSize(new T.Vector3())
  holder.position.copy(bound.getCenter(new T.Vector3())).negate()
  model=new T.Group();model.add(holder);model.scale.setScalar(.69/Math.max(extent.x,extent.y*1.25,extent.z,1))
  model.position.set(0,.112,-1.76);rig.add(model)
+ }
+ bench=workbench(scene,{db,save:api.save,tone:api.tone,redraw:refresh,finish(){
+  building=false;preview=false;notice='';refresh()
+ }})
+ function dock(){
+  if(!bench?.active)return
+  rig.add(menu);menu.position.set(0,0,-2.23);menu.scale.setScalar(1)
+  bench.hide();settings=false
+ }
+ function displayBench(){
+  const free=current<0,progress=free?slot().length:db.counts[current]
+  const ready=!free&&progress===parts().length
+  const mode=free?'free':ready?'complete':preview?'preview':'guide'
+  building=mode==='guide'
+  bench.load(current,mode)
+  bench.frame.add(menu)
+  menu.scale.setScalar(.397);menu.position.set(0,-.056,-1.08)
+  const title=free?'Bac à sable   /   Atelier '+(db.slot+1):plans[current][0]
+  const step=bench.pending?'Fixation':free?progress+' pièces':ready?'Terminé':preview?'Aperçu':'Étape '+(progress+1)+' / '+parts().length
+  const pending=bench.pending
+  rect(9,12,1582,537,'#102b49')
+  rect(28,30,300,72,'#ffcb3f')
+  text('MÉCAFAB',178,67,43,'#122b43',273)
+  text(title,803,68,49,'white',870)
+  text(step,1409,70,36,'#66ecd2',314)
+  text(notice||bench.message(),800,157,39,notice?'#ffd079':'#f0f7ff',1510)
+  const b=(label,i,row,fn,accent=false,total=5)=>{
+   const w=1540/total
+   button(label,30+i*w,219+105*row,w-12,()=>{notice='';fn();if(stage==='home'&&bench.active)refresh()},accent,86)
+  }
+  if(settings){
+   b('Plus haut',0,0,()=>bench.configure(0,.035))
+   b('Plus bas',1,0,()=>bench.configure(0,-.035))
+   b('Rapprocher',2,0,()=>bench.configure(.035,0))
+   b('Éloigner',3,0,()=>bench.configure(-.035,0))
+   b('Recentrer',4,0,()=>bench.center(),true)
+   text('Manettes · serre le bouton latéral. Mains · pince le pouce et l’index.',800,368,37,'#87e8fc')
+   text('Saisis le bord du plateau pour le tourner ou utilise le joystick gauche.',618,472,33,'white',1150)
+   b('Retour',4,2,()=>settings=false,true)
+   return
+  }
+  if(bench.busy){
+   text(pending?'Le cliquet garde chaque tour. Tu peux relâcher et reprendre le tournevis.':'Relâche la pièce au-dessus du plateau.',800,320,39,'#86efcf')
+   return
+  }
+  function list(){stage='list';page=Math.floor(Math.max(0,current)/10);refresh()}
+  function tryOut(){
+   veh=measure(parts())
+   if(veh.problems.length){notice=veh.problems[0];return}
+   stage='ready';refresh()
+  }
+  const previous=()=>{bench.undo()}
+  if(!pending){
+   b('Plans',0,0,list)
+   if(free)b('Atelier '+(db.slot+1)+'  ›',1,0,()=>{db.slot=(db.slot+1)%3;api.save()})
+   else b('Bac à sable',1,0,()=>{current=-1;preview=false})
+   b('Entre amis',2,0,()=>enterFriends())
+   b('Mon monde',3,0,()=>visit())
+   b('Quitter',4,0,()=>session.end())
+  }else{
+   b('Annuler la pose',0,0,previous,false,3)
+   b('Table',1,0,()=>settings=true,false,3)
+   b('Quitter',2,0,()=>session.end(),false,3)
+  }
+  if(pending){
+   text('Une vis mal serrée reste à faire. Seules les pièces fixées sont sauvegardées.',800,385,35,'white')
+   return
+  }
+  if(free){
+   b('‹ Bacs',0,1,()=>bench.change(-1))
+   b('Bacs '+(bench.page+1)+'/'+bench.pages+' ›',1,1,()=>bench.change(1),true)
+   b(bench.tint,2,1,()=>bench.paint())
+   b('Annuler',3,1,previous)
+   if(progress)b('Essai',4,1,tryOut,true)
+   text(bench.labels.join('    •    '),628,473,38,'#85f4d8',1160)
+  }else if(ready||preview){
+   b(ready?'Reconstruire':'Construire',0,1,()=>{
+    if(ready){db.counts[current]=0;api.save()}
+    preview=false
+   },true)
+   b(bench.motion?'Arrêter':'Animer',1,1,()=>bench.animate())
+   if(['roule','vole'].includes(plans[current][2]))b(ready?'Piloter':'Essai démo',2,1,tryOut,true)
+   if(ready)b('Copier au bac',3,1,()=>{
+    const k=db.slots.findIndex(a=>!a.length)
+    if(k<0){notice='Aucun atelier vide';return}
+    db.slots[k]=structuredClone(parts());db.slot=k;current=-1;preview=false;api.save()
+   })
+   b('Tourner',4,1,()=>bench.turn(1))
+   text(ready?'Actionne le mécanisme ou choisis un autre plan.':'Aperçu du modèle complet · ta progression reste enregistrée.',628,473,34,'#8ceadf',1155)
+  }else{
+   b('Tourner ‹',0,1,()=>bench.turn(-1))
+   b('Tourner ›',1,1,()=>bench.turn(1))
+   b('Annuler',2,1,previous)
+   b('Aperçu',3,1,()=>preview=true)
+   b('Aide',4,1,()=>settings=true,true)
+   text('Serre le bouton latéral ou pince avec deux doigts. Prends une pièce dans les bacs.',625,473,33,'#88f8dd',1175)
+  }
+  b('Régler la table',4,2,()=>settings=true)
  }
  view=headsetRoom({
   button,rect,text,preview:ps=>modelView(ps),
@@ -100,6 +195,7 @@ export async function enterXR(api){
   api.fromLobby=false
  }
  function visit(shared=null,done=null){
+  dock()
   stage='table'
   menu.position.set(0,.012,-1.4);menu.scale.setScalar(.583);menu.material.depthTest=false;menu.renderOrder=3
   function clearTable(){
@@ -115,17 +211,13 @@ export async function enterXR(api){
  function refresh(){
  if(model)clean(model);model=null;boxes=[]
  ctx.clearRect(0,0,1600,920)
+ if(stage==='home'){displayBench();tex.needsUpdate=true;return}
+ dock()
  if(table){table.toolbar();tex.needsUpdate=true;return}
  rect(0,0,1600,920,'#e4f1ff')
  if(stage==='online'){drawRoom();tex.needsUpdate=true;return}
- const name=current<0?'Atelier '+(db.slot+1):plans[current][0],ps=parts()
+ function home(){preview=false;building=false;stage='home';refresh()}
  const close=()=>session.end()
- function home(){building=false;stage='home';refresh()}
- function test(){
- veh=measure(ps)
- if(veh.problems.length){notice=veh.problems[0];refresh();return}
- stage='ready';refresh()
- }
  if(stage==='list'){
  text('MécaFab   •   Les 20 plans',800,64,57)
  for(let i=0;i<10;i++){
@@ -134,14 +226,6 @@ export async function enterXR(api){
  }
  button('Retour',60,785,448,home);button('Page '+(page?1:2),540,785,520,()=>{page=1-page;refresh()},true)
  button('Quitter la VR',1090,785,445,close)
- }else if(stage==='catalog'){
- text('Choisis une pièce',800,67,49)
- Object.keys(defs).slice(12*partsPage,12*partsPage+12).forEach((t,i)=>{
- button(defs[t][0],55+(i%3)*500,160+Math.floor(i/3)*146,478,()=>{
- const q=P(t);q.y=slot().length?Math.max(...slot().map(p=>p.y))+.69:0;slot().push(q);sel=slot().length-1;api.save();home()
- },false,120)
- })
- button('Retour',55,785,474,home);button('Suite  ·  '+(partsPage+1)+' / 3',555,785,480,()=>{partsPage=(partsPage+1)%3;refresh()},true)
  }else if(stage==='ready'){
  text(veh.air?'Vol d’essai':'Essai sur circuit',800,83,58)
  text('Serre les boutons latéraux ou pince les poignées quand les points sont verts.',800,184,35)
@@ -153,50 +237,6 @@ export async function enterXR(api){
  text('X pour changer de vue   •   Y pour recentrer',1040,535,37,'#14345c',920)
  text(veh.air?'Vitesse de décollage   '+Math.ceil(veh.stall*3.6)+' km/h':'Ralentis avant les virages',800,651,38,'#1065e8')
  button('Retour',130,725,550,home);button('Départ',724,725,735,launch,true)
- }else{
- text(name,800,67,52)
- button('Plans',33,26,225,()=>{stage='list';page=Math.floor(Math.max(0,current)/10);refresh()})
- button('Quitter',1344,26,225,close)
- const progress=current<0?0:db.counts[current]
- modelView(building?ps.slice(0,progress+1):ps,building?progress:-1,current<0?sel:-1)
- if(building){
- const part=ps[progress],want=part.t
- text(notice||'Étape '+(progress+1)+' / '+ps.length+'   •   Trouve la pièce bleue',800,602,38)
- const keys=Object.keys(defs).filter(t=>t!==want)
- const choices=[keys[(progress*5)%keys.length],keys[(progress*5+7)%keys.length]]
- choices.splice((progress*7+current)%3,0,want)
- choices.forEach((t,i)=>button(defs[t][0],55+i*500,674,476,()=>{
- if(t!==want){notice='Essaie encore !';refresh();return}
- db.counts[current]++
- if(db.counts[current]===ps.length){building=false;if(!db.won.includes(current))db.won.push(current);notice='Bravo !'}
- api.save();refresh()
- },true))
- button('Indice',55,788,475,()=>{notice='Cherche « '+defs[want][0]+' »';refresh()});button('Retour',1055,788,475,home)
- }else if(current>=0){
- const ready=progress===ps.length,kind=plans[current][2],vehicle=['roule','vole'].includes(kind)
- text(notice||'Vise et pince ou utilise la gâchette   •   Manche gauche pour tourner',800,606,37)
- button(ready?'Reconstruire':progress?'Continuer':'Construire',44,677,493,()=>{if(ready)db.counts[current]=0;building=true;api.save();refresh()},true)
- button('Bac à sable',550,677,493,()=>{current=-1;sel=slot().length-1;home()})
- if(vehicle)button(ready?'Piloter':'Essai démo',1056,677,493,test,true)
- button('Entre amis',44,795,493,enterFriends,true)
- button('Mon monde',550,795,493,visit,true)
- if(ready)button('Copier au bac',1056,795,493,()=>{let k=db.slots.findIndex(a=>!a.length);if(k<0){notice='Aucun atelier vide';refresh();return}db.slots[k]=structuredClone(ps);db.slot=k;current=-1;sel=0;api.save();home()})
- }else{
- const q=ps[sel]
- text(notice||(q?defs[q.t][0]+'  ·  '+(sel+1)+' / '+ps.length:'Ajoute ta première pièce'),800,564,38,'#102b54',790)
- button('Atelier '+(db.slot+1),30,161,324,()=>{db.slot=(db.slot+1)%3;sel=slot().length-1;api.save();refresh()})
- button('Ajouter',30,279,324,()=>{stage='catalog';refresh()},true)
- button('Entre amis',1240,161,324,enterFriends,true)
- button('Mon monde',30,515,324,visit,true)
- if(q){
- button('Sélection',30,397,324,()=>{sel=(sel+1)%ps.length;refresh()})
- button('Essai',1240,515,324,test,true)
- button('Retirer',1240,279,324,()=>{ps.splice(sel,1);sel=Math.min(ps.length-1,sel);api.save();refresh()})
- button('Couleur',1240,397,324,()=>{let colors=[0xf23927,0x1862e4,0xffb617,0x12b981,0xf2f6ff];q.c=colors[(colors.indexOf(q.c)+1)%colors.length];api.save();refresh()})
- ;['x','y','z'].forEach((k,i)=>[-1,1].forEach((d,j)=>button(k.toUpperCase()+(d===1?' +':' −'),44+(2*i+j)*253,631,232,()=>{q[k]+=d*.345;api.save();refresh()})))
- ;['rx','ry','rz'].forEach((k,i)=>button('Tourner '+k[1].toUpperCase(),44+i*505,759,484,()=>{q[k]+=Math.PI/2;api.save();refresh()}))
- }
- }
  }
  tex.needsUpdate=true
  }
@@ -290,16 +330,21 @@ export async function enterXR(api){
  cabin.update(rig,controls,dt,null,false,vrstate.speed,handInfo.n>0)
  if(t-lastHud>90){lastHud=t;hud()}
  }
+ }else if(table){
+  table.touch.update(sources,xrFrame,renderer.xr.getReferenceSpace?.(),Y&&!prevY,!session.visibilityState||session.visibilityState==='visible')
+ }else if(bench.active){
+  bench.update(sources,xrFrame,renderer.xr.getReferenceSpace?.(),dt,Y&&!prevY,axis(l,2),!session.visibilityState||session.visibilityState==='visible')
  }else if(model){
  yaw+=axis(l,2)*dt*2;pitch=clamp(pitch+axis(l,3)*dt*1.4,-1,1)
  model.rotation.set(pitch,-yaw,0,'XYZ')
  }
  prevA=A;prevB=B;prevX=X;prevY=Y
  rig.updateMatrixWorld(true)
+ if(bench.active)bench.frame.updateMatrixWorld(true)
  for(let {c,line,dot} of inputs){
- line.visible=stage!=='test';dot.visible=false
+ line.visible=stage!=='test'&&!table?.touch.near(c.userData.handIndex)&&!(bench.active&&(bench.busy||bench.near(c.userData.handIndex)));dot.visible=false
  if(!c.visible&&table)table.point(null,c.userData.handIndex)
- if(c.visible&&line.visible){let h=cursor(c);line.scale.z=h?origin.distanceTo(h.p):2.4;if(h){dot.visible=true;dot.position.copy(h.p);dot.material.color.setHex(h.btn?0xff8a00:0x286bf4)}}
+ if(c.visible&&line.visible){let h=cursor(c);if(bench.active&&!h?.btn){line.visible=false;continue}line.scale.z=h?origin.distanceTo(h.p):2.4;if(h){dot.visible=true;dot.position.copy(h.p);dot.material.color.setHex(h.btn?0xff8a00:0x286bf4)}}
  }
  renderer.render(scene,cam)
  })
