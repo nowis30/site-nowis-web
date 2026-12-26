@@ -1137,7 +1137,7 @@ function jourInventions(m) { const c = m.camp; if (c.epi && m.temperature > 3) c
 /* --- l'intelligence des inventions : remarquer, réfléchir, réunir, essayer --- */
 /* une découverte change la vie : il faut quelques jours pour s'y faire avant d'en remarquer une autre */
 const RYTHME = 3.2;
-const possible = (g, k) => !g.sait[k] && INVENTIONS[k].apres.every(s => g.sait[s]) && (!INVENTIONS[k].dans || bati2(INVENTIONS[k].dans));
+const possible = (g, k) => !!INVENTIONS[k] && !g.sait[k] && INVENTIONS[k].apres.every(s => g.sait[s]) && (!INVENTIONS[k].dans || bati2(INVENTIONS[k].dans));
 Object.assign(Vivant.prototype, {
   /* un indice ne vient qu'à celui qui sait déjà ce qu'il faut pour le comprendre */
   remarquer() { const t = maintenant(), repos = t - (m.camp.trouve ?? -99); if (repos < RYTHME) return false; const l = Object.keys(INVENTIONS).filter(k => possible(this, k) && !this.indices[k]); if (!l.length || Object.keys(INVENTIONS).some(k => m.gens.some(g => g.indices[k] && possible(g, k)) && t - (m.camp.idee ?? -99) < 9) || Math.random() > .022 * gout(this, "chercher")) return false; const k = l[Math.random() * Math.min(4, l.length) | 0]; this.indices[k] = 1; m.camp.idee = t; this.pense = INVENTIONS[k].indice; this.raison = "comprendre ce que ça veut dire"; this.attend = 6; if (!m.gens.some(g => g != this && (g.indices[k] || g.sait[k]))) noter(this.Titre + " " + INVENTIONS[k].indice + "."); return true; },
@@ -1593,12 +1593,12 @@ function murs(p, r, ax, az) {
 /* peut-on poser un plancher ici ? rend la hauteur, ou la raison du refus */
 function terrain(i, j, libre) {
   if (i < 3 || j < 3 || i > NC - 4 || j > NC - 4) return "C'est trop près du bord de l'île."; const x = centre(i), z = centre(j), h = coins(i, j), lo = Math.min(...h), hi = Math.max(...h), dedans = (a, b, r) => Math.abs(a - x) < 2 + r && Math.abs(b - z) < 2 + r;
-  if (fond(x, z) > -.3 || [[-2, -2], [2, -2], [-2, 2], [2, 2]].some(([a, b]) => fond(x + a, z + b) > -.2) || lo < .8) return "Le sol est trop mouillé ici."; if (hi - lo > 1.1) return "Le terrain penche trop ici. Cherche un endroit plus plat."; if (ARBRES.some(a => dedans(a[1], a[2], .3 * a[3]))) return "Un arbre est dans le chemin."; if (ROCHERS.some(a => dedans(a[0], a[1], a[2] * .7))) return "Un rocher est dans le chemin."; if (BUISSONS.some(b => dedans(b.x, b.z, .6))) return "Un buisson à baies pousse ici. Laisse-le nourrir les gens."; if (FILONS.some(f => f.x !== undefined && dedans(f.x, f.z, 1.2))) return "Il y a une roche précieuse ici.";
+  if (fond(x, z) > -.3 || [[-2, -2], [2, -2], [-2, 2], [2, 2]].some(([a, b]) => fond(x + a, z + b) > -.2) || lo < .8) return "Le sol est trop mouillé ici."; if (hi - lo > (libre ? 1.1 : 1.5)) return "Le terrain penche trop ici. Cherche un endroit plus plat."; if (ARBRES.some(a => dedans(a[1], a[2], .3 * a[3]))) return "Un arbre est dans le chemin."; if (ROCHERS.some(a => dedans(a[0], a[1], a[2] * .7))) return "Un rocher est dans le chemin."; if (BUISSONS.some(b => dedans(b.x, b.z, .6))) return "Un buisson à baies pousse ici. Laisse-le nourrir les gens."; if (FILONS.some(f => f.x !== undefined && dedans(f.x, f.z, 1.2))) return "Il y a une roche précieuse ici.";
   if (!libre) { if (Math.hypot(x - CAMP[0], z - CAMP[1]) < 15 || Math.abs(x - SITES.potager[0]) < 10.5 && Math.abs(z - SITES.potager[1]) < 9 || Object.values(SITES).some(s => Math.hypot(x - s[0], z - s[1]) < 5.5) || ECOLE && Math.abs(i - ECOLE[0]) < 4 && Math.abs(j - ECOLE[1]) < 3) return "C'est la place du campement. Éloigne-toi un peu pour bâtir."; if (m.gens.some(g => dedans(g.x, g.z, .4))) return "Quelqu'un se tient là."; }
   return hi + .14;
 }
 const VOISINES = [[1, 0], [-1, 0], [0, 1], [0, -1]], bords = (i, j) => [`n,${i},${j}`, `n,${i},${j + 1}`, `o,${i},${j}`, `o,${i + 1},${j}`], casesDe = k => { const [t, i, j] = k.split(","); return t == "n" ? [[+i, +j], [+i, j - 1]] : [[+i, +j], [i - 1, +j]]; }, milieu = k => { const [t, i, j] = k.split(","); return t == "n" ? [centre(+i), centre(+j) - 2] : t == "o" ? [centre(+i) - 2, centre(+j)] : [centre(+i), centre(+j)]; };
-const LIMITE = 160, LIMITE_MONDE = 2400, manqueDe = (sac, prix) => Object.keys(prix).filter(o => (sac[o] || 0) < prix[o]).map(o => compter(prix[o] - (sac[o] || 0), o));
+const SAC_MAX = 99, LIMITE = 240, LIMITE_MONDE = 2400, manqueDe = (sac, prix) => Object.keys(prix).filter(o => (sac[o] || 0) < prix[o]).map(o => compter(prix[o] - (sac[o] || 0), o));
 function compter(n, o) { return n + " " + NOMS[o][0].toLowerCase().split(" ").map(w => n > 1 && !/[sx]$/.test(w) && !["lin", "sable", "argile", "de"].includes(w) ? w + "s" : w).join(" "); }
 
 /* le joueur bâtit : p sa place, (dx, dz) son regard, qui son nom de compte, sac et sait ce qu'il a et ce qu'on lui a appris */
@@ -1607,7 +1607,7 @@ function batirJoueur(q, k) {
   if (k == "enlever") {
     let b = null, s = 2.6; for (const [c, v] of BATI) { if (v.p !== qui) continue; const [a, d] = c[0] == "a" ? [v.x, v.z] : milieu(c), e = Math.hypot(a - x - dx * 1.6, d - z - dz * 1.6) - (c[0] == "a" ? .8 : 0) + (c[0] == "s" ? .9 : c[0] == "t" ? .6 : 0); if (e < s) { s = e; b = c; } } if (!b) return non("Rien à toi n'est assez proche."); const v = BATI.get(b), [t, i, j] = b.split(",");
     if (t == "s" && (BATI.has(`t,${i},${j}`) || bords(+i, +j).some(c => BATI.has(c) && !casesDe(c).some(([a, d]) => (a != i || d != j) && BATI.has(`s,${a},${d}`))))) return non("Enlève d'abord le toit et les murs."); if (t == "s" && [...BATI].some(([c, w]) => c[0] == "a" && cel(w.x) == i && cel(w.z) == j)) return non("Enlève d'abord ce qui est posé dessus.");
-    if ((t == "n" || t == "o") && casesDe(b).some(([a, d]) => BATI.has(`t,${a},${d}`) && bords(a, d).filter(c => BATI.has(c)).length <= 2)) return non("Ce mur porte le toit. Enlève d'abord le toit."); poserBati(b, 0); const prix = PIECES[v.k].prix; for (const o in prix) sac[o] = Math.min(20, (sac[o] || 0) + Math.floor(prix[o] / 2)); return { ok: true, m: PIECES[v.k].nom + " : enlevé. Tu récupères une partie du bois." };
+    if ((t == "n" || t == "o") && casesDe(b).some(([a, d]) => BATI.has(`t,${a},${d}`) && bords(a, d).filter(c => BATI.has(c)).length <= 2)) return non("Ce mur porte le toit. Enlève d'abord le toit."); poserBati(b, 0); const prix = PIECES[v.k].prix; for (const o in prix) sac[o] = Math.min(SAC_MAX, (sac[o] || 0) + Math.floor(prix[o] / 2)); return { ok: true, m: PIECES[v.k].nom + " : enlevé. Tu récupères une partie du bois." };
   }
   if (!P) return non(""); if (!sait[P.sait]) return non("Tu ne sais pas encore le faire. Demande à un habitant de te montrer " + SAVOIRS[P.sait][0] + "."); const manque = manqueDe(sac, P.prix); if (manque.length) return non("Il te manque " + manque.join(", ") + "."); let n = 0; for (const v of BATI.values()) if (v.p === qui) n++; if (n >= LIMITE) return non("Tu as déjà posé " + LIMITE + " pièces. C'est le maximum par personne."); if (BATI.size >= LIMITE_MONDE) return non("L'île a atteint sa limite de constructions.");
   const cx = cel(x + dx * 2.2), cz = cel(z + dz * 2.2), ici = [cel(x), cel(z)]; let cle, v = { k, p: qui };
@@ -1622,7 +1622,7 @@ function batirJoueur(q, k) {
   }
   if (P.m || P.t) v.y = casesDe(cle[0] == "t" ? "n" + cle.slice(1) : cle).map(([a, b]) => BATI.get(`s,${a},${b}`)?.y).find(h => h !== undefined); if (q.sec) return { ok: true, cle, v }; for (const o in P.prix) sac[o] -= P.prix[o]; poserBati(cle, v); return { ok: true, m: P.nom + " : posé." };
 }
-function facon(sac, sait, k) { const T2 = TOURNEMAIN[k]; if (!T2) return ""; if (!sait[T2.sait]) return "Tu ne sais pas encore le faire. Demande à un habitant."; const q = manqueDe(sac, T2.prix); if (q.length) return "Il te manque " + q.join(", ") + "."; if ((sac[k] || 0) + T2.n > 20) return "Ton sac est plein de ça."; for (const o in T2.prix) sac[o] -= T2.prix[o]; sac[k] = (sac[k] || 0) + T2.n; return T2.t; }
+function facon(sac, sait, k) { const T2 = TOURNEMAIN[k]; if (!T2) return ""; if (!sait[T2.sait]) return "Tu ne sais pas encore le faire. Demande à un habitant."; const q = manqueDe(sac, T2.prix); if (q.length) return "Il te manque " + q.join(", ") + "."; if ((sac[k] || 0) + T2.n > SAC_MAX) return "Ton sac est plein de ça."; for (const o in T2.prix) sac[o] -= T2.prix[o]; sac[k] = (sac[k] || 0) + T2.n; return T2.t; }
 
 /* demander à un habitant : il montre ce qu'il sait, dit qui le sait, ou essaie avec toi */
 function demanderComment(g, s, j) {
@@ -1630,10 +1630,10 @@ function demanderComment(g, s, j) {
   g.but = null; g.cap2 = Math.atan2(j.x - g.x, j.z - g.z); g.vers = j; if (g.sait[s]) { j.sait[s] = g.titre; g.metier.enseigner = (g.metier.enseigner || 0) + 1; g.prendre("montre à un visiteur " + nom, null, "parler"); return g.Titre + " te montre " + nom + ". « " + LECON[s] + " »"; }
   const qui = m.gens.find(a => a.sait[s] && ageDe(a) >= 5); if (qui) { g.pense = "te dit d'aller voir " + qui.titre; g.faire("saluer"); return g.Titre + " ne le sait pas, mais " + qui.titre + " pourra te montrer."; }
   const v = INVENTIONS[s], manque = v ? v.apres.filter(a => !g.sait[a]) : []; if (manque.length) { g.pense = "réfléchit à ta question"; g.faire("saluer"); return "Personne ne le sait encore. Avant, il faut trouver " + manque.map(a => SAVOIRS[a][0]).join(" et ") + "."; }
-  g.indices[s] = 1; g.prendre("essaie avec toi de trouver " + nom, null, "accroupi"); if (Math.random() < .3) { g.apprendre(s); j.sait[s] = g.titre; return "Vous essayez ensemble, et ça marche ! Vous venez de découvrir " + nom + "."; } return "Vous essayez ensemble " + nom + ". Ça ne marche pas encore. Recommencez !";
+  if (INVENTIONS[s]) g.indices[s] = 1; g.prendre("essaie avec toi de trouver " + nom, null, "accroupi"); if (Math.random() < .3) { g.apprendre(s); j.sait[s] = g.titre; return "Vous essayez ensemble, et ça marche ! Vous venez de découvrir " + nom + "."; } return "Vous essayez ensemble " + nom + ". Ça ne marche pas encore. Recommencez !";
 }
 /* demander un coup de main : une planche préparée par quelqu'un qui sait, pas plus de deux fois par jour */
-function demanderAide(g, j) { if (ageDe(g) < 12 || auSol(g)) return g.Titre + " ne peut pas t'aider maintenant."; if (!g.sait.planche) return g.Titre + " aimerait t'aider, mais ne sait pas encore faire de planches."; if (Math.max(g.soif, g.faim, g.fatigue) > 75) return g.Titre + " a besoin de se reposer ou de manger d'abord."; if ((g.aideV || 0) > maintenant()) return g.Titre + " t'a déjà aidé. Laisse-lui un peu de temps."; g.vers = j; g.cap2 = Math.atan2(j.x - g.x, j.z - g.z); const n = Math.min(3, 20 - (j.sac.planche || 0)); if (n < 1) return "Ton sac est déjà plein de planches."; j.sac.planche = (j.sac.planche || 0) + n; j.sac.clou = Math.min(20, (j.sac.clou || 0) + 2); g.aideV = maintenant() + .4; g.but = null; g.prendre("rabote des planches pour t'aider", null, "marteler"); return g.Titre + " t'aide : " + n + " planches et 2 clous pour ta maison."; }
+function demanderAide(g, j) { if (ageDe(g) < 12 || auSol(g)) return g.Titre + " ne peut pas t'aider maintenant."; if (!g.sait.planche) return g.Titre + " aimerait t'aider, mais ne sait pas encore faire de planches."; if (Math.max(g.soif, g.faim, g.fatigue) > 75) return g.Titre + " a besoin de se reposer ou de manger d'abord."; if ((g.aideV || 0) > maintenant()) return g.Titre + " t'a déjà aidé. Laisse-lui un peu de temps."; g.vers = j; g.cap2 = Math.atan2(j.x - g.x, j.z - g.z); const n = Math.min(6, SAC_MAX - (j.sac.planche || 0)); if (n < 1) return "Ton sac est déjà plein de planches."; j.sac.planche = (j.sac.planche || 0) + n; j.sac.clou = Math.min(SAC_MAX, (j.sac.clou || 0) + 4); g.aideV = maintenant() + .4; g.but = null; g.prendre("rabote des planches pour t'aider", null, "marteler"); return g.Titre + " t'aide : " + n + " planches et 4 clous pour ta maison."; }
 
 /* --- l'école : deux cases, bâties pièce par pièce par les habitants eux-mêmes --- */
 let ECOLE = null; { let s = 1e9; const [I, J2] = [cel(ABRI[0]), cel(ABRI[1])], prise = (i, j) => Object.values(SITES).concat([ABRI, FOYER, CAMP, [CAMP[0] - 2, CAMP[1] + 9]]).some(p => Math.abs(p[0] - centre(i)) < 4.3 && Math.abs(p[1] - centre(j)) < 4.3); for (let j = J2 - 16; j <= J2 + 16; j++) for (let i = I - 16; i <= I + 16; i++) { const a = terrain(i, j, true), b = terrain(i + 1, j, true); if (typeof a == "string" || typeof b == "string" || Math.max(a, b) - Math.min(...coins(i, j), ...coins(i + 1, j)) > 1.5 || prise(i, j) || prise(i + 1, j) || !PRIX[(j - 1) * NC + i] || !PRIX[(j - 1) * NC + i + 1]) continue; const d = Math.hypot(centre(i) + 2 - ABRI[0], centre(j) - ABRI[1]) + Math.abs(a - b) * 12; if (d < s && chemin(...FOYER, centre(i), centre(j) - 4)) { s = d; ECOLE = [i, j, Math.max(a, b)]; } } }
@@ -2494,7 +2494,7 @@ function lacher(j, g, x, z) {
 }
 /* après un jour, la nature reprend ce qui traîne */
 const vieilles = () => { const l = []; for (const [k, o] of POSEES) if (maintenant() - o.t > 1 || maintenant() < o.t - .1) { POSEES.delete(k); l.push(k); } return l; };
-function ramasserPosee(j, k) { const o = POSEES.get(k); if (!o || Math.hypot(o.x - j.x, o.z - j.z) > 3.4) return "Quelqu'un l'a déjà pris."; if ((j.sac[o.g] || 0) >= 20) return "Ton sac est plein de ça."; POSEES.delete(k); j.sac[o.g] = (j.sac[o.g] || 0) + 1; return "Tu ramasses " + NOMS[o.g][1] + "."; }
+function ramasserPosee(j, k) { const o = POSEES.get(k); if (!o || Math.hypot(o.x - j.x, o.z - j.z) > 3.4) return "Quelqu'un l'a déjà pris."; if ((j.sac[o.g] || 0) >= SAC_MAX) return "Ton sac est plein de ça."; POSEES.delete(k); j.sac[o.g] = (j.sac[o.g] || 0) + 1; return "Tu ramasses " + NOMS[o.g][1] + "."; }
 const remettrePosee = o => { if (o && LACHABLES.includes(o.g) && [o.x, o.z, o.t].every(Number.isFinite)) POSEES.set(poseeSuite++, { g: o.g, x: o.x, z: o.z, t: o.t }); };
 
 /* Lot 2 du visiteur : fabriquer et user de vrais outils, inventer un air, jouer en duo avec un habitant. Partagé par la page et le serveur : les règles sont vérifiées ici. */
@@ -2517,12 +2517,12 @@ const rivePres = (x, z, dx, dz) => fond(x, z) > .3 ? null : [.6, 1.3, 2].map(d =
 function travailOutil(j, i, dx, dz) {
   const o = OUTILS_V[i]; if (!o) return ""; if (!j.sac[o]) return "Il te faut " + NOMS[o][1] + ". Un habitant peut te montrer comment faire."; if (Date.now() - (j.trav || 0) < 1000) return "";
   let g, k, t; if (i == 0) { if (!arbrePres(j.x, j.z, 2.6)) return "Approche-toi d'un arbre."; g = "branche"; k = "bois"; t = "Tu coupes des branches mortes"; } else if (i == 1) { if (!rocherPres(j.x, j.z, 2.6)) return "Approche-toi d'un gros rocher."; g = "pierre"; k = "roche"; t = "Le rocher se fend"; } else { const r = rivePres(j.x, j.z, dx, dz); if (!r) return "Creuse au bord de l'eau."; g = niveau(...r) > .1 ? "argile" : "sable"; k = "terre"; t = "Tu creuses la rive"; }
-  const n = Math.min(2, 20 - (j.sac[g] || 0)); if (n < 1) return "Ton sac est plein de ça."; if (reste(j, k) < 1) return { bois: "Assez de bois pour aujourd'hui. Laisse la forêt respirer.", roche: "Assez de pierres pour aujourd'hui.", terre: "Assez creusé pour aujourd'hui. La rive a besoin de repos." }[k];
+  const n = Math.min(8, SAC_MAX - (j.sac[g] || 0)); if (n < 1) return "Ton sac est plein de ça."; if (reste(j, k) < 1) return { bois: "Assez de bois pour aujourd'hui. Laisse la forêt respirer.", roche: "Assez de pierres pour aujourd'hui.", terre: "Assez creusé pour aujourd'hui. La rive a besoin de repos." }[k];
   j.trav = Date.now(); compteJour(j, k); j.sac[g] = (j.sac[g] || 0) + n; const u = j.us ||= {}; u[o] = (u[o] || 0) + 1; let fin = ""; if (u[o] >= TIENT[o]) { u[o] = 0; if (!--j.sac[o]) delete j.sac[o]; fin = " " + { hache: "Ta hache se brise.", marteau: "Ton marteau se brise.", baton: "Ton bâton se brise." }[o] + " Il faudra en refaire."; } else if (u[o] == TIENT[o] - 4) fin = " Ton outil commence à s'user.";
   return t + " : + " + n + " " + NOMS[g][0].toLowerCase() + (n > 1 && !/^(argile|sable)$/.test(g) ? "s" : "") + "." + fin;
 }
 /* une hache tire une planche de plus du même bois */
-facon = (f => function (sac, sait, k) { const av = sac[k] || 0, t = f(sac, sait, k); if (k == "planche" && sac.hache && (sac.planche || 0) > av && sac.planche < 20) { sac.planche++; return "Avec ta hache, tu fends le bois bien droit : trois planches au lieu de deux."; } return t; })(facon);
+facon = (f => function (sac, sait, k) { const av = sac[k] || 0, t = f(sac, sait, k); if (k == "planche" && sac.hache && (sac.planche || 0) > av && sac.planche < SAC_MAX) { sac.planche++; return "Avec ta hache, tu fends le bois bien droit : trois planches au lieu de deux."; } return t; })(facon);
 
 /* --- inventer un air : ce qu'on vient de jouer devient un vrai morceau, que les habitants apprennent --- */
 function airVisiteur(j, l) {
@@ -2553,6 +2553,63 @@ Vivant.prototype.tenirConcert = (f => function (m) {
 Vivant.prototype.saluerFin = (f => function (C) {
   f.call(this, C); const j = C.duo, g = C.a; if (!j || j.parti || Math.hypot(j.x - g.x, j.z - g.z) > 12) return; const joue = Date.now() - (j.joue || 0) < 2e4; g.vers = j; g.cap2 = Math.atan2(j.x - g.x, j.z - g.z); g.pense = joue ? "te remercie pour ce duo" : "aurait aimé que tu joues aussi"; g.attend = 4; if (joue) { g.ennui = Math.max(0, (g.ennui || 0) - 20); noter(g.Titre + " joue " + C.x.n + " en duo avec un visiteur."); }
 })(Vivant.prototype.saluerFin);
+
+/* Bâtir sans attendre : une trousse de départ, des brassées au lieu d'une branche à la fois, et des maisons entières posées d'un coup. Partagé par la page et le serveur : les règles sont vérifiées ici. */
+
+/* --- la trousse : de quoi bâtir une première cabane tout de suite, et les leçons de base --- */
+const TROUSSE = { hache: 1, marteau: 1, baton: 1, planche: 30, clou: 20, feuilles: 12, sable: 4, branche: 6, pierre: 4 }, LECONS_TROUSSE = ["planche", "clou", "charpente", "verre", "couverture", "corde", "feu", "hache", "marteau", "baton"];
+function trousse(j) { for (const o in TROUSSE) j.sac[o] = Math.max(j.sac[o] || 0, TROUSSE[o]); for (const s of LECONS_TROUSSE) j.sait[s] ||= "ta trousse"; }
+
+/* --- ramasser une brassée : tout ce qui est pareil autour de soi --- */
+function prendreTas(j, i) {
+  const o = m.objets[i]; if (!o || o.pris || Math.hypot(o.x - j.x, o.z - j.z) > 3.4) return "Quelqu'un l'a déjà pris."; if ((j.sac[o.g] || 0) >= SAC_MAX) return "Ton sac est plein de ça.";
+  let n = 0; for (const p of m.objets) if (!p.pris && p.g == o.g && (p == o || Math.hypot(p.x - j.x, p.z - j.z) < 3.4)) { p.pris = m.jour + 1; n += 2; } n = Math.min(n, SAC_MAX - (j.sac[o.g] || 0)); j.sac[o.g] = (j.sac[o.g] || 0) + n; m.neuf = true; return "Tu ramasses " + (n > 1 ? compter(n, o.g) : NOMS[o.g][1]) + ".";
+}
+
+/* --- récolter à la main, sans rien connaître : arbre, buisson, rocher, rive --- */
+Object.assign(PAR_JOUR, { bois: 80, roche: 60, terre: 60, brassees: 200 }); Object.assign(TIENT, { hache: 60, marteau: 60, baton: 60 });
+const RECOLTES = [["branche", 4, "Tu ramasses du bois mort"], ["feuilles", 6, "Tu cueilles des feuilles"], ["pierre", 4, "Tu détaches des pierres"], ["rive", 4, "Tu creuses la rive à deux mains"]], buissonPres = (x, z, r = 2.4) => plusPres(BUISSONS, b => Math.hypot(b.x - x, b.z - z), r);
+function recolter(j, i, dx, dz) {
+  const R2 = RECOLTES[i]; if (!R2) return ""; if (Date.now() - (j.recolte || 0) < 550) return ""; let [g, n, t] = R2;
+  if (i == 0 && !arbrePres(j.x, j.z, 2.6)) return "Approche-toi d'un arbre."; if (i == 1 && !arbrePres(j.x, j.z, 2.6) && !buissonPres(j.x, j.z, 3)) return "Approche-toi d'un arbre ou d'un buisson."; if (i == 2 && !rocherPres(j.x, j.z, 2.6)) return "Approche-toi d'un gros rocher."; if (i == 3) { const r = rivePres(j.x, j.z, dx, dz); if (!r) return "Creuse au bord de l'eau."; g = niveau(...r) > .1 ? "argile" : "sable"; }
+  n = Math.min(n, SAC_MAX - (j.sac[g] || 0)); if (n < 1) return "Ton sac est plein de ça."; if (reste(j, "brassees") < 1) return "Tu as beaucoup récolté aujourd'hui. Laisse la nature respirer jusqu'à demain."; j.recolte = Date.now(); compteJour(j, "brassees"); j.sac[g] = (j.sac[g] || 0) + n; return t + " : + " + compter(n, g) + ".";
+}
+
+/* --- ce qui manque se taille tout seul dans les branches du sac --- */
+function preparer(sac, prix, faire) {
+  const s = { ...sac }, besoin = { ...prix }; let bois = 0; const p = Math.max(0, (prix.planche || 0) - (s.planche || 0)), c = Math.max(0, (prix.clou || 0) - (s.clou || 0)), parBille = s.hache ? 3 : 2, billes = Math.ceil(p / parBille), bouts = Math.ceil(c / 4);
+  bois = billes * 2 + bouts; const manque = Object.keys(prix).filter(o => o != "planche" && o != "clou").map(o => [o, prix[o] + (o == "branche" ? bois : 0) - (s[o] || 0)]); if (!prix.branche) manque.push(["branche", bois - (s.branche || 0)]); const l = manque.filter(q => q[1] > 0).map(([o, n]) => compter(n, o));
+  if (faire && !l.length && bois) { sac.branche -= bois; if (billes) sac.planche = (sac.planche || 0) + billes * parBille; if (bouts) sac.clou = (sac.clou || 0) + bouts * 4; } return l;
+}
+batirJoueur = (f => function (q, k) {
+  const P = PIECES[k]; if (q.sec || !P || !q.sait[P.sait]) return f(q, k); const l = preparer(q.sac, P.prix); if (l.length) return { ok: false, m: "Il te manque " + l.join(", ") + "." }; const essai = f({ ...q, sec: true, sac: { ...P.prix } }, k); if (!essai.ok) return essai; preparer(q.sac, P.prix, true); return f(q, k);
+})(batirJoueur);
+
+/* --- les plans : [largeur, profondeur] en cases de 4 m, les meubles sont compris --- */
+const PLANS_M = { abri: { nom: "Un abri ouvert", l: 1, p: 1, ouvert: 1 }, cabane: { nom: "Une cabane", l: 1, p: 1, meubles: ["lit"] }, longue: { nom: "Une maison longue", l: 2, p: 1, meubles: ["lit", "table", "coffre"] }, maison: { nom: "Une grande maison", l: 2, p: 2, meubles: ["lit", "table", "banc", "coffre", "etagere"] }, manoir: { nom: "Une très grande maison", l: 3, p: 2, meubles: ["lit", "lit", "table", "banc", "coffre", "etagere"] } }, CLES_PLAN = Object.keys(PLANS_M), SENS4 = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+/* o = [i, j] la case de la porte, d = le sens où la maison s'allonge. Rend les pièces, ou la raison du refus. */
+function tracerPlan(k, i, j, d, qui) {
+  const P = PLANS_M[k], [fx, fz] = SENS4[d], sx = fz, sz = -fx, cases = [], pieces = []; for (let b = 0; b < P.p; b++) for (let a = 0; a < P.l; a++) cases.push([i + fx * b + sx * (a - (P.l - 1 >> 1)), j + fz * b + sz * (a - (P.l - 1 >> 1))]);
+  let y = -1e9, bas = 1e9; for (const [a, b] of cases) { if (BATI.has(`s,${a},${b}`)) return "Il y a déjà une construction ici."; const h = terrain(a, b); if (typeof h == "string") return h; y = Math.max(y, h); bas = Math.min(bas, ...coins(a, b)); for (const [u, v] of VOISINES) { const w = BATI.get(`s,${a + u},${b + v}`); if (w) return w.p === qui ? "C'est collé à une autre de tes maisons." : "C'est trop près de la maison de quelqu'un d'autre."; } }
+  if (bas < y - 1.7) return "Le terrain penche trop ici."; y = +y.toFixed(2); const met = (c, t, o = {}) => pieces.push([c, { k: t, p: qui, y, ...o }]); for (const [a, b] of cases) met(`s,${a},${b}`, "sol");
+  const n = new Map; for (const [a, b] of cases) for (const c of bords(a, b)) n.set(c, (n.get(c) || 0) + 1); const devant = [centre(i) - fx * 2, centre(j) - fz * 2]; let q = 0;
+  for (const [c, u] of n) { if (u > 1) continue; const [x, z] = milieu(c), face = Math.hypot(x - devant[0], z - devant[1]) < .1, avant = Math.abs((x - devant[0]) * fx + (z - devant[1]) * fz) < .1; if (P.ouvert && avant) continue; met(c, face ? "porte" : P.ouvert ? "mur" : q++ % 2 ? "mur" : "fenetre"); }
+  for (const [a, b] of cases) met(`t,${a},${b}`, "toit"); const C2 = centre;
+  (P.meubles || []).forEach((t, x) => { const [a, b] = cases[(cases.length - 1 - x % cases.length)], cote = x >= cases.length ? -1 : 1, larg = 1.15 * cote, prof = 1.05; met("a,?", t, { x: +(C2(a) + sx * larg + fx * prof).toFixed(2), z: +(C2(b) + sz * larg + fz * prof).toFixed(2), t: +(Math.atan2(-fx, -fz)).toFixed(3) }); });
+  return pieces;
+}
+const prixPlan = k => { const p = {}; for (const t of [...Array(PLANS_M[k].l * PLANS_M[k].p).fill("sol"), ...Array(PLANS_M[k].l * PLANS_M[k].p).fill("toit"), ...(PLANS_M[k].ouvert ? ["mur", "mur", "mur"] : ["porte", ...Array(2 * (PLANS_M[k].l + PLANS_M[k].p) - 1).fill(0).map((_, i) => i % 2 ? "mur" : "fenetre")]), ...(PLANS_M[k].meubles || [])]) for (const o in PIECES[t].prix) p[o] = (p[o] || 0) + PIECES[t].prix[o]; return p; };
+/* la meilleure place devant soi : on cherche tout autour jusqu'à trouver un endroit plat */
+function placePlan(k, x, z, dx, dz, qui) {
+  const d = Math.abs(dx) > Math.abs(dz) ? dx > 0 ? 1 : 3 : dz > 0 ? 0 : 2, ci = cel(x + dx * 5), cj = cel(z + dz * 5); let raison = ""; for (let r = 0; r < 6; r++) { let b = null, s = 1e9; for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) { if (Math.max(Math.abs(a), Math.abs(c)) != r) continue; const i = ci + a, j = cj + c, e = Math.hypot(centre(i) - x - dx * 5, centre(j) - z - dz * 5) + ((centre(i) - x) * dx + (centre(j) - z) * dz < 1 ? 8 : 0); if (e >= s) continue; const l = tracerPlan(k, i, j, d, qui); if (typeof l == "string") { raison ||= l; continue; } if (l.some(([c, v]) => v.k == "sol" && Math.hypot(milieu(c)[0] - x, milieu(c)[1] - z) < 3)) continue; s = e; b = { i, j, d, l }; } if (b) return b; } return { m: raison || "Pas de place ici." };
+}
+/* le numéro envoyé au serveur dit le plan, la case et le sens */
+const codePlan = (k, p) => (CLES_PLAN.indexOf(k) * NC * NC + p.j * NC + p.i) * 4 + p.d;
+function batirPlan(j, code) {
+  if (!Number.isInteger(code) || code < 0) return ""; const d = code & 3, c = code >> 2, k = CLES_PLAN[Math.floor(c / NC / NC)], i = c % NC, jj = Math.floor(c / NC) % NC; if (!k) return ""; if (Math.hypot(centre(i) - j.x, centre(jj) - j.z) > 42) return "Approche-toi de l'endroit choisi."; if (!j.sait.charpente) return "Demande d'abord à un habitant de te montrer la charpente.";
+  const prix = prixPlan(k), l = preparer(j.sac, prix); if (l.length) return "Il te manque " + l.join(", ") + "."; const p = tracerPlan(k, i, jj, d, j.qui); if (typeof p == "string") return p; let n = 0; for (const v of BATI.values()) if (v.p === j.qui) n++; if (n + p.length > LIMITE) return "Tu as déjà beaucoup bâti : " + n + " pièces sur " + LIMITE + "."; if (BATI.size + p.length > LIMITE_MONDE) return "L'île a atteint sa limite de constructions.";
+  preparer(j.sac, prix, true); for (const o in prix) j.sac[o] -= prix[o]; let q = 1; for (const [c2, v] of p) { let cle = c2; if (c2 == "a,?") { while (BATI.has("a," + q)) q++; cle = "a," + q; } poserBati(cle, v); } noter("Un visiteur bâtit " + PLANS_M[k].nom.toLowerCase() + "."); return PLANS_M[k].nom + " : c'est bâti ! Entre par la porte.";
+}
 
 /* La station NOWIS : une tablette sur un pied, près du campement. Elle ne montre que nowis.store : les jeux, la musique, le tarot, la communauté IA.
    Les habitants y jouent pour de vrai : les règles sont ici, ils commencent maladroits et s'améliorent en jouant. Partagé par la page et le serveur. Le serveur ne va jamais sur Internet. */
@@ -2643,7 +2700,7 @@ function rassembler(j, r, n, pense, ennui) { const l = m.gens.filter(g => ageDe(
 const nomsG = l => l.map(g => g.titre).join(l.length > 2 ? ", " : " et ");
 const appelU = (j, dit) => { const l = m.gens.filter(g => ageDe(g) >= 4 && Math.hypot(g.x - j.x, g.z - j.z) > 6), g = l[Math.random() * l.length | 0]; return g ? dit + " " + g.titre + " : « " + (vecu(g)[0]?.[1] || "Tout va bien ici.") + " »" : dit + " Personne ne répond : ils sont tous près de toi."; };
 const montreU = (j, pense) => { const l = rassembler(j, 22, 4, pense, 22); return l.length ? nomsG(l) + (l.length > 1 ? " viennent" : " vient") + " regarder." : "Il n'y a personne de libre tout près pour regarder."; };
-const aimanter = (j, r, sortes, max) => { let n = 0; for (const o of m.objets) if (n < max && !o.pris && sortes.includes(o.g) && Math.hypot(o.x - j.x, o.z - j.z) < r && (j.sac[o.g] || 0) < 20) { o.pris = m.jour + 1; j.sac[o.g] = (j.sac[o.g] || 0) + 1; n++; } if (n) m.neuf = true; return n; };
+const aimanter = (j, r, sortes, max) => { let n = 0; for (const o of m.objets) if (n < max && !o.pris && sortes.includes(o.g) && Math.hypot(o.x - j.x, o.z - j.z) < r && (j.sac[o.g] || 0) < SAC_MAX) { o.pris = m.jour + 1; j.sac[o.g] = (j.sac[o.g] || 0) + 1; n++; } if (n) m.neuf = true; return n; };
 const EFFET_U = {
   boussole: j => "Le campement est " + versOu(CAMP[0] - j.x, CAMP[1] - j.z) + ", à " + Math.round(Math.hypot(CAMP[0] - j.x, CAMP[1] - j.z)) + " mètres. Tu regardes " + versOu(-Math.sin(j.cap2 ?? j.cap), -Math.cos(j.cap2 ?? j.cap)) + ".",
   carte: j => "Autour de toi : " + [["le lac", LAC.x, LAC.z], ["la montagne", 66, -122], ["le campement", ...CAMP], ["le potager", ...SITES.potager]].map(([n, x, z]) => n + " " + versOu(x - j.x, z - j.z) + " à " + Math.round(Math.hypot(x - j.x, z - j.z)) + " m").join(", ") + ".",
@@ -2782,14 +2839,14 @@ class Personne extends Vivant {
   constructor(cle, ...reste) { super(cle, ...reste); this.habiller(); }
   habiller() { if (this.porte == this.cle) return; if (!GENS[this.cle]) return chargerCorps(this.cle); this.porte = this.cle; this.c = MODELES[this.cle] ||= charger(GENS[this.cle]); this.G = []; this.f = 1; const n = this.c.m.noeuds;[this.Q, this.Q2] = [0, 1].map(() => n.map(e => e[2].slice()));[this.T, this.T2] = [0, 1].map(() => n.map(e => e[1].slice())); this.X = new Float32Array(this.c.m.os.length * 12); }
   animer(dt) {
-    this.habiller(); if (!this.c) return; const k = this.c.clips; const va = this.allure || allure(this), rec = n => { let c = n == "marcher" && k[va] && (va == "porter" || va == "courir") ? va : n == "repos" && k.parler && /^(raconte|explique|décrit|propose|dit à|dit oui|avoue|demande pardon|répond|parle durement|annonce)/.test(this.pense) ? "parler" : k[n] ? n : "repos"; return [c, (k[n] || k.repos).d]; }, passe = (n, t, Q, T) => { const [c, d] = rec(n); pose(this.c, c, t / d * k[c].d, Q, T); }; const ge = k[this.geste] ? this.geste : "repos", e0 = this.porte == this.cle ? this.ech : echelle(this, this.porte); if (!k[this.av]) this.f = 1;
+    this.habiller(); if (!this.c) return; const k = this.c.clips; const va = this.allure || allure(this), rec = n => { let c = n == "marcher" && k[va] && va == "courir" ? va : n == "repos" && k.parler && /^(raconte|explique|décrit|propose|dit à|dit oui|avoue|demande pardon|répond|parle durement|annonce)/.test(this.pense) ? "parler" : k[n] ? n : "repos"; return [c, (k[n] || k.repos).d]; }, passe = (n, t, Q, T) => { const [c, d] = rec(n); pose(this.c, c, t / d * k[c].d, Q, T); }; const ge = k[this.geste] ? this.geste : "repos", e0 = this.porte == this.cle ? this.ech : echelle(this, this.porte); if (!k[this.av]) this.f = 1;
     passe(ge, this.t, this.Q, this.T); if (this.f < 1 && this.av) { this.tav = this.av == "marcher" || this.av == "repos" ? (this.tav + dt) % k[this.av].d : this.tav; passe(this.av, this.tav, this.Q2, this.T2); const w = 1 - this.f * this.f * (3 - 2 * this.f); this.Q.forEach((q, i) => { const r = this.Q2[i]; let e = 0, s = 0; for (let x = 0; x < 4; x++) e += q[x] * r[x]; const g = e < 0 ? -w : w; for (let x = 0; x < 4; x++) { q[x] = q[x] * (1 - w) + r[x] * g; s += q[x] * q[x]; } s = 1 / Math.sqrt(s); for (let x = 0; x < 4; x++) q[x] *= s; for (let x = 0; x < 3; x++) this.T[i][x] = this.T[i][x] * (1 - w) + this.T2[i][x] * w; }); }
     articuler(this, dt, rec(ge)[0], this.t / k[ge].d); if (!this.pend || R.ok) balancer(this, dt, ge == "marcher" ? 1 : 0);
     const y = Math.max(piedA(this.x, this.z), niveau(this.x, this.z) - 1.25) + (this.sur || 0); this.y = this.y === undefined ? y : melange(this.y, y, 1 - Math.exp(-dt * 14)); const gl2 = this.glisse || 0, base = trs([this.x + Math.sin(this.cap) * gl2, this.y - .015, this.z + Math.cos(this.cap) * gl2], [0, Math.sin(this.cap / 2), 0, Math.cos(this.cap / 2)], [e0, e0, e0]), n = this.c.m.noeuds, A = this.c.anat, sc = Math.sin(this.cap), cc = Math.cos(this.cap), debout = (ge == "repos" || ge == "marcher") && ageDe(this) >= 1 ? 1 : 0, P = this.penche ||= [0, 0, 0], q = 1 - Math.exp(-dt * 9), pa = this.pend?.a || [0, 0];
     P[0] += (pa[0] * debout - P[0]) * q; P[1] += (pa[1] * debout - P[1]) * q; P[2] += (debout * borne((Math.hypot(...pa) * 3.2 + (1 - equilibreDe(this)) * .55 - .12), 0, .9) - P[2]) * q; /* tenir la main, prendre dans ses bras : les bras suivent l'autre corps */
     const D = this.tendre ||= [0, 0, 0], enlace = ge == "repos" && /^(serre dans|embrasse |se réconcilie|promet de)/.test(this.pense) ? 1 : 0, tientMain = (ge == "marcher" || ge == "repos") && /^marche main dans/.test(this.pense) ? 1 : 0; let cote = 0; if (enlace || tientMain) { let o = null, dm = 1.3; for (const p of m.gens) if (p != this) { const l = Math.hypot(p.x - this.x, p.z - this.z); if (l < dm) { dm = l; o = p; } } if (o) cote = (o.x - this.x) * cc - (o.z - this.z) * sc > 0 ? 1 : -1; if (o) this.ecart = [dm, o.ech / (this.ech || 1)]; } { const s = 1 - Math.exp(-dt * 5); D[0] += ((enlace && cote ? 1 : 0) - D[0]) * s; D[1] += ((tientMain ? cote : 0) - D[1]) * s; }
     const av = [cc, 0, -sc], co = [-sc, 0, -cc], cy = [sc, 0, cc]; if (debout || Math.abs(P[0]) + Math.abs(P[1]) > .002) { tourneMonde(base, av, P[0]); tourneMonde(base, co, P[1]); }
-    for (const i of this.c.ordre) { const g = this.G[i] = mul(n[i][0] < 0 ? base : this.G[n[i][0]], trs(this.T[i], this.Q[i], n[i][3])); if (i == A.dos[1]) { tourneMonde(g, av, -P[0] * .75); tourneMonde(g, co, -P[1] * .9); } else if (i == A.cou) tourneMonde(g, [0, 1, 0], (this.tourneTete || 0) * .4); else if (i == A.tete) tourneMonde(g, [0, 1, 0], (this.tourneTete || 0) * .6); else if (D[0] > .01 && (i == A.mains.l.haut || i == A.mains.r.haut)) { const s = i == A.mains.l.haut ? 1 : -1, b = this.pron == "il" ? 1.02 : 1.28; tourneMonde(g, cy, s * .30 * D[0]); tourneMonde(g, av, -b * D[0]); } else if (D[0] > .01 && (i == A.mains.l.avant || i == A.mains.r.avant)) tourneMonde(g, [0, 1, 0], (i == A.mains.l.avant ? -1 : 1) * .95 * D[0]); else if (Math.abs(D[1]) > .01 && i == (D[1] > 0 ? A.mains.l.haut : A.mains.r.haut)) tourneMonde(g, cy, D[1] * .16);
+    for (const i of this.c.ordre) { const g = this.G[i] = mul(n[i][0] < 0 ? base : this.G[n[i][0]], trs(this.T[i], this.Q[i], n[i][3])); if (this.plus) tournerPlus(this, i, g, av, cy); if (i == A.dos[1]) { tourneMonde(g, av, -P[0] * .75); tourneMonde(g, co, -P[1] * .9); } else if (i == A.cou) tourneMonde(g, [0, 1, 0], (this.tourneTete || 0) * .4); else if (i == A.tete) tourneMonde(g, [0, 1, 0], (this.tourneTete || 0) * .6); else if (D[0] > .01 && (i == A.mains.l.haut || i == A.mains.r.haut)) { const s = i == A.mains.l.haut ? 1 : -1, b = this.pron == "il" ? 1.02 : 1.28; tourneMonde(g, cy, s * .30 * D[0]); tourneMonde(g, av, -b * D[0]); } else if (D[0] > .01 && (i == A.mains.l.avant || i == A.mains.r.avant)) tourneMonde(g, [0, 1, 0], (i == A.mains.l.avant ? -1 : 1) * .95 * D[0]); else if (Math.abs(D[1]) > .01 && i == (D[1] > 0 ? A.mains.l.haut : A.mains.r.haut)) tourneMonde(g, cy, D[1] * .16);
       else if (P[2] > .01 && i == A.mains.l.haut) tourneMonde(g, cy, P[2]); else if (P[2] > .01 && i == A.mains.r.haut) tourneMonde(g, cy, -P[2]); }
     deuxMains(this, rec(ge)[0], this.t / k[ge].d); this.c.m.os.forEach((o, i) => { const a = mul(this.G[o], this.c.bind[i]); for (let l = 0; l < 3; l++) for (let c = 0; c < 4; c++) this.X[i * 12 + l * 4 + c] = a[c * 4 + l]; });
   }
@@ -2927,7 +2984,7 @@ function recu(d) {
   else if (d.t == "v") { famille(d.v); affiche(true); }
   else if (d.t == "m") { if (d.sac) J.sac = d.sac; if (d.su) { J.sait = d.su; if (!$("batir").hidden) panneauBatir(); if (!$("parler").hidden) { listeDemandes(); if (d.m && AVEC) ligne(AVEC.Titre, d.m); } } if (d.m) dire(d.m); affiche(true); } else if (d.t == "r") { J.x = d.x; J.z = d.z; }
   else if (d.t == "J" || d.t == "K" || d.t == "K1") recuJeu(d); else if (d.t == "F") recuFil(d); else if (d.t == "P") recuPeche(d.d); else if (d.t == "T") recuTambour(d.i); else if (d.t == "N") recuNote(d); else if (d.t == "W") recuVoix(d); else if (d.t == "V") recuEcrit(d); else if (d.t == "A") recuMusique(d); else if (d.t == "C") entendre(d.c); else if (d.t == "d") recuParole(d); else if (d.t == "B") { for (const [k, v] of d.l) poserBati(k, v); } else if (d.t == "f") recevoirEffet(d.k, d.c); else if (d.t == "+") { autre(d.j); dire(d.j[1] + " arrive sur l'île."); affiche(true); } else if (d.t == "-") { const p = R.autres.get(d.id); R.autres.delete(d.id); if (p) dire(p.nom + " quitte l'île."); affiche(true); } else if (d.t == "s") { const p = R.autres.get(d.id); if (p) { p.faire("saluer"); if (Math.hypot(p.x - J.x, p.z - J.z) < 12) dire(p.nom + " fait bonjour."); } }
-  else if (d.t == "Y") listeTerres(d.l); else if (d.t == "x" && d.r == "voyage") changerDeTerre(d.civ); else if (d.t == "x") { R.fini = true; dire({ plein: "La Terre commune est pleine. Tu joues seul ; recharge la page plus tard.", autre: "Tu as ouvert la Terre ailleurs. Cette page continue seule.", repos: "Tu étais au repos depuis longtemps. Recharge la page pour revenir." }[d.r] || ""); }
+  else if (d.t == "KT") ditTrousse(); else if (d.t == "Y") listeTerres(d.l); else if (d.t == "x" && d.r == "voyage") changerDeTerre(d.civ); else if (d.t == "x") { R.fini = true; dire({ plein: "La Terre commune est pleine. Tu joues seul ; recharge la page plus tard.", autre: "Tu as ouvert la Terre ailleurs. Cette page continue seule.", repos: "Tu étais au repos depuis longtemps. Recharge la page pour revenir." }[d.r] || ""); }
 }
 /* suivre en douceur ce que le serveur annonce */
 function suivre(dt) {
@@ -3562,7 +3619,7 @@ const T = {}; let marche = [0, 0], cible = null, message = "", tMsg = 0, son = n
 const compte = g => J.sac[g] || 0, prend = (g, n = 1) => J.sac[g] = compte(g) + n;
 function chercherAction() { if (JP && !JP.G.type) return null; if (POSE) return actionPose(); actionPose.vu = null; /* ce que le joueur a devant lui */
   const fx = -Math.sin(J.cap), fz = -Math.cos(J.cap); let mieux = [null, 1e9]; const voir = (x, z, r, a) => { const dx = x - J.x, dz = z - J.z, d = Math.hypot(dx, dz); if (d > r) return; const c = (dx * fx + dz * fz) / (d || 1); if (d > .9 && c < .55) return; const s = d + (1 - c) * 1.6; if (s < mieux[1]) mieux = [a, s]; };
-  m.objets.forEach((o, i) => { if (!o.pris) voir(o.x, o.z, 2.3, { k: ["prendre", i], t: "Prendre " + NOMS[o.g][1], f: () => { o.pris = m.jour + 1; prend(o.g); m.neuf = true; dire("Tu ramasses " + NOMS[o.g][1] + "."); } }); });
+  m.objets.forEach((o, i) => { if (!o.pris) voir(o.x, o.z, 2.3, { k: ["prendre", i], t: "Prendre " + NOMS[o.g][1], f: () => dire(prendreTas(J, i)) }); });
   if (m.mures) BUISSONS.forEach((b, i) => { if (b.baies >= 1) voir(b.x, b.z, 2.4, { k: ["baies", i], t: "Cueillir des baies", f: () => { b.baies--; prend("baies"); m.neuf = true; dire("Tu cueilles une poignée de baies."); } }); });
   actionJeu(voir); actionsVisiteur(voir); for (const g of m.gens) voir(g.x, g.z, 3, ageDe(g) < 1 ? { t: "Regarder " + g.titre, f: () => dire(g.Titre + " " + g.pense + ".") } : compte("baies") && (R.ok || g.faim > 18) ? { k: ["donner", m.gens.indexOf(g)], t: "Donner des baies à " + g.titre, f: () => { J.sac.baies--; g.faim = Math.max(0, g.faim - 30); g.but = null; g.cap2 = Math.atan2(J.x - g.x, J.z - g.z); g.pense = "te remercie pour les baies"; if (!auSol(g)) g.faire("saluer"); dire(g.Titre + " accepte tes baies et te remercie."); } } : m.temps - (g.salue || -99) < 25 && aDemander(g) ? { k: ["apprendre", m.gens.indexOf(g) * 100 + A_APPRENDRE.indexOf(aDemander(g))], t: "Demander à " + g.titre + " : " + SAVOIRS[aDemander(g)][0], f: () => { dire(demanderComment(g, aDemander(g), J)); garder(); } } : { deux2: () => g.salue = m.temps, k: ["saluer", m.gens.indexOf(g)], t: "Saluer " + g.titre, f: () => { if (!auSol(g) && !travaille(g)) { g.but = null; g.cap2 = Math.atan2(J.x - g.x, J.z - g.z); g.pense = "te salue"; g.faire("saluer"); } dire(reponse(g)); } });
   for (const f of FILONS) if (f.x !== undefined) voir(f.x, f.z, 2.4, { t: "Examiner " + f.dit, f: () => { const l = f.e.filter(s => m.camp.el[s]).map(s => nomElement(PAR_SIGNE[s]) + " (" + s + ")"); dire(l.length ? "On y a reconnu " + l.join(", ") + (l.length < f.e.length ? ". Elle cache encore autre chose." : ".") : "Personne ne sait encore ce que c'est."); } });
@@ -4174,7 +4231,7 @@ function porterBete(a, dt) {
 
 /* --- ce qui est à portée de main --- */
 const dessus = (x, z) => piedA(x, z);
-function chosesPres() { const l = []; m.objets.forEach((o, i) => { if (!o.pris && Math.hypot(o.x - J.x, o.z - J.z) < 2.7) l.push({ g: o.g, p: [o.x, dessus(o.x, o.z) + .06, o.z], k: ["prendre", i], t: NOMS[o.g][1], f: () => { o.pris = m.jour + 1; prend(o.g); m.neuf = true; } }); }); for (const [k, o] of POSEES) if (Math.hypot(o.x - J.x, o.z - J.z) < 2.7) l.push({ g: o.g, p: [o.x, dessus(o.x, o.z) + .06, o.z], k: ["ramasser", k], t: NOMS[o.g][1], f: () => ramasserPosee(J, k) }); if (m.mures) BUISSONS.forEach((b, i) => { if (b.baies >= 1 && Math.hypot(b.x - J.x, b.z - J.z) < 2.6) l.push({ g: "baies", large: .55, p: [b.x, haut(b.x, b.z) + .7, b.z], k: ["baies", i], t: "une poignée de baies", f: () => { b.baies--; prend("baies"); m.neuf = true; } }); }); return l; }
+function chosesPres() { const l = []; m.objets.forEach((o, i) => { if (!o.pris && Math.hypot(o.x - J.x, o.z - J.z) < 2.7) l.push({ g: o.g, p: [o.x, dessus(o.x, o.z) + .06, o.z], k: ["prendre", i], t: NOMS[o.g][1], f: () => prendreTas(J, i) }); }); for (const [k, o] of POSEES) if (Math.hypot(o.x - J.x, o.z - J.z) < 2.7) l.push({ g: o.g, p: [o.x, dessus(o.x, o.z) + .06, o.z], k: ["ramasser", k], t: NOMS[o.g][1], f: () => ramasserPosee(J, k) }); if (m.mures) BUISSONS.forEach((b, i) => { if (b.baies >= 1 && Math.hypot(b.x - J.x, b.z - J.z) < 2.6) l.push({ g: "baies", large: .55, p: [b.x, haut(b.x, b.z) + .7, b.z], k: ["baies", i], t: "une poignée de baies", f: () => { b.baies--; prend("baies"); m.neuf = true; } }); }); return l; }
 /* l'animal sous la main */
 function beteSous(p, marge) { let r = null, s = marge; for (const a of TERRESTRES()) { if (Math.hypot(a.x - J.x, a.z - J.z) > 2.8) continue; const D = dosDe(a); if (!D) continue; const y = haut(a.x, a.z) + (a.pose == "couche" ? D[0] * .5 : D[0]), S = Math.sin(a.cap), C = Math.cos(a.cap), dx = p[0] - a.x, dz = p[2] - a.z, u = borne(dx * S + dz * C, -D[2], D[2] * 1.5), h = u > D[2] ? (u - D[2]) / D[2] * D[0] * .5 : 0, d = Math.hypot(dx - S * u, p[1] - y - h, dz - C * u) - D[1]; if (d < s) { s = d; r = a; } } return r; }
 function viserPrise(k, choses) {
@@ -4186,7 +4243,7 @@ const auSac = W => CORPSV && Math.hypot(W[12] - CORPSV.x, W[14] - CORPSV.z) < .3
 function serrer(k) {
   const W = MAINSV[k]; if (!W || TENUS[k] || JP || FLUTE.tenue || POSE) return; const c = CIBLEM[k];
   if (c?.a) { vibre(k, .3, 30); return prendreBete(c.a, k); }
-  if (c) { if (compte(c.g) >= 20) return dire("Ton sac est plein de ça."); TENUS[k] = { g: c.g, de: c.p, t: performance.now() }; dernierG = c.g; R.ok ? acte(...c.k) : (c.f(), garder()); vibre(k, .5, 40); affiche(true); return; }
+  if (c) { if (compte(c.g) >= SAC_MAX) return dire("Ton sac est plein de ça."); TENUS[k] = { g: c.g, de: c.p, t: performance.now() }; dernierG = c.g; R.ok ? acte(...c.k) : (c.f(), garder()); vibre(k, .5, 40); affiche(true); return; }
   const g = auSac(W) && duSac(); if (g) { TENUS[k] = { g, de: null, t: 0 }; vibre(k, .3, 30); dire("Tu sors " + NOMS[g][1] + " de ton sac."); }
 }
 function ouvrirMain(k) {
@@ -4250,7 +4307,7 @@ for (const q of [14, 15, 16, 17, 18]) VUE.add(q);
 /* --- les outils --- */
 function toc(i, force = 1) { if (!son || son.a.state != "running") return; const a = son.a, t = a.currentTime, g = a.createGain(), o = a.createOscillator(), [f, d] = [[210, .12], [1150, .16], [95, .10]][i]; o.type = i == 1 ? "sine" : "triangle"; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .6, t + d); g.gain.setValueAtTime([.5, .22, .5][i] * force, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + .02); sonTambour(1, .25 * force); }
 const finirTravail = i => { if (R.ok) acte("outil", i); else { dire(travailOutil(J, i, -Math.sin(J.cap), -Math.cos(J.cap))); garder(); affiche(true); } };
-function commencerTravail(i) { if (TRAVAIL) return; if (compte(["branche", "pierre", "argile"][i]) >= 20) return dire("Ton sac est plein de ça."); poser(14 + i, 5.6); TRAVAIL = { i, t: performance.now() + 5000 }; coupAv = -1; }
+function commencerTravail(i) { if (TRAVAIL) return; if (compte(["branche", "pierre", "argile"][i]) >= SAC_MAX) return dire("Ton sac est plein de ça."); poser(14 + i, 3); TRAVAIL = { i, t: performance.now() + 2400 }; coupAv = -1; }
 const actionOutil = i => ({ t: ["Couper du bois avec ta hache", "Fendre le rocher avec ton marteau", "Creuser la rive avec ton bâton"][i], f: () => commencerTravail(i) });
 actionsVisiteur = (f => function (voir) { f(voir); if (compte("hache")) { const a = arbrePres(J.x, J.z); if (a) voir(a[1], a[2], 3.6, actionOutil(0)); } if (compte("marteau")) { const r = rocherPres(J.x, J.z); if (r) voir(r[0], r[1], 5, actionOutil(1)); } })(actionsVisiteur);
 actionEau = (f => function (base) { const c = f(base), dx = -Math.sin(J.cap), dz = -Math.cos(J.cap); if (!compte("baton") || !rivePres(J.x, J.z, dx, dz)) return c; return choixIci("eau", [...(compte("harpon") && eauDevant(J.x, J.z, dx, dz) ? [{ t: "Pêcher avec ton harpon", f: commencerPeche }] : []), base, actionOutil(2)], "Autre choix"); })(actionEau);
@@ -4543,4 +4600,117 @@ carnetMusique = (f => function (met) { f(met); carnetTerres(met); })(carnetMusiq
   const c = document.querySelector(`input[name=corps][value=${s.corps == "homme" ? "homme" : "femme"}]`); if (c) c.checked = true; J.cap = +s.cap || 0; if (s.seul) { [J.x, J.z] = arriveeSure(...s.seul); J.sac = s.sac || {}; J.sait = s.sait || {}; if (s.tient) J.tient = s.tient; J.y = 0; }
   if (s.tient && MONTURES[s.tient][1]) { VOLU.h = VOLU.haut = MONTURES[s.tient][1]; VOLU.part = true; } $(s.solo ? "seul" : "entrer").click(); if (s.vr && navigator.xr) { navigator.xr.addEventListener?.("sessiongranted", () => { if (!xr) entrerVR(); }); $("accueil").hidden = false; const h = document.querySelector("#accueil h1"); if (h) h.textContent = "Te voici " + ICI.chez; }
 } }
+
+/* Bâtir et récolter à l'écran et au casque : une maison entière d'un coup, des brassées à la main, et la trousse de départ. Page seulement. */
+const TIENT_OUTIL = [["Couper du bois avec ta hache", "hache", 0], ["Fendre le rocher avec ton marteau", "marteau", 1]];
+const actionRecolte = (i, t, q) => ({ k: ["recolter", i], t, deux2: () => { if (!xr) poser(q, 1.1); note(-7 + i, 0); }, f: () => dire(recolter(J, i, -Math.sin(J.cap), -Math.cos(J.cap))) });
+actionsVisiteur = (f => function (voir) {
+  f((x, z, r, a) => { if (a && TIENT_OUTIL.some(q => q[0] == a.t)) return; voir(x, z, r, a); }); const a = arbrePres(J.x, J.z), b = !a && buissonPres(J.x, J.z), r = rocherPres(J.x, J.z);
+  if (a) voir(a[1], a[2], 3.6, choixIci("arbre", [actionRecolte(1, "Cueillir des feuilles (+6)", 9), ...(compte("hache") ? [{ ...actionOutil(0), t: "Couper du bois avec ta hache (+8)" }] : []), actionRecolte(0, "Ramasser du bois mort (+4)", 8)], "Autre récolte"));
+  if (b && !(m.mures && b.baies >= 1)) voir(b.x, b.z, 2.6, actionRecolte(1, "Cueillir des feuilles (+6)", 9));
+  if (r) voir(r[0], r[1], 5, choixIci("rocher", [...(compte("marteau") ? [{ ...actionOutil(1), t: "Fendre le rocher avec ton marteau (+8)" }] : []), actionRecolte(2, "Détacher des pierres (+4)", 8)], "Autre récolte"));
+})(actionsVisiteur);
+actionEau = (f => function (base) { const c = f(base); if (!rivePres(J.x, J.z, -Math.sin(J.cap), -Math.cos(J.cap)) || c.autre) return c; return choixIci("rive", [c, actionRecolte(3, "Ramasser du sable ou de l'argile (+4)", 8)], "Autre choix"); })(actionEau);
+/* au casque : serrer la main près d'un arbre, d'un buisson ou d'un rocher suffit */
+serrer = (f => function (k) {
+  const W = MAINSV[k]; if (W && !TENUS[k] && !CIBLEM[k] && !JP && !FLUTE.tenue && !POSE && !OUTILV && !(auSac(W) && duSac())) { const a = arbrePres(W[12], W[14], .9), b = buissonPres(W[12], W[14], 1.1), r = rocherPres(W[12], W[14], .4), i = a ? W[13] - J.y > 1.15 ? 1 : 0 : b ? 1 : r ? 2 : -1; if (i >= 0) { vibre(k, .6, 60); if (R.ok) acte("recolter", i); else { dire(recolter(J, i, 0, 0)); garder(); } affiche(true); return; } }
+  f(k);
+})(serrer);
+
+/* --- les maisons entières : le repère jaune montre tout le plan --- */
+let PLAN_ICI = null, planT = 0; const estPlan = k => typeof k == "string" && k.startsWith("plan:"), prixCourt = k => { const p = prixPlan(k), l = preparer(J.sac, p); return l.length ? "il manque " + l.join(", ") : "tu as tout"; };
+actionPose = (f => function () {
+  if (!estPlan(POSE)) { PLAN_ICI = null; return f(); } const k = POSE.slice(5), n = performance.now(), [dx, dz] = regard(); if (n - planT > 220 || !PLAN_ICI) { planT = n; PLAN_ICI = placePlan(k, J.x, J.z, dx, dz, R.ok ? R.qui : 1); } actionPose.vu = null; const p = PLAN_ICI; if (!p.l) return { t: p.m, f: () => dire(p.m) }; const l = preparer(J.sac, prixPlan(k));
+  return { k: l.length ? undefined : ["plan", codePlan(k, p)], t: l.length ? "Il te manque " + l.join(", ") : "Bâtir ici : " + PLANS_M[k].nom.toLowerCase(), deux2: () => { if (!l.length && !xr) poser(11, 3); }, f: () => { if (l.length) return dire("Il te manque " + l.join(", ") + ". Va près d'un arbre pour en récolter."); J.qui = 1; dire(batirPlan(J, codePlan(k, p))); note(-5, 0); garder(); }, plan: 1 };
+})(actionPose);
+agir = (f => function () { const p = cible?.plan && cible.k; f(); if (p) { PLAN_ICI = null; note(-5, 0); setTimeout(() => { if (estPlan(POSE)) panneauBatir(false); }, 0); } })(agir);
+repere = (f => function () {
+  if (!estPlan(POSE) || !PLAN_ICI?.l) return f(); const l = { "": [], 2: [], 3: [] }; for (const [c, v] of PLAN_ICI.l) { const t = c[0]; if (t == "t") continue; const [x, z] = t == "a" ? [v.x, v.z] : milieu(c); l[t == "a" ? 3 : t == "s" ? "" : 2].push(...rang8(x, v.y, z, t == "o" ? 1.5708 : t == "a" ? v.t : 0)); } for (const k in l) serie("b_repere" + k, l[k]); fantomeAv = true;
+})(repere);
+panneauBatir = (f => function (o) {
+  f(o); if ($("batir").hidden) return; const l = $("batirListe"), e = document.createDocumentFragment(), met = (g, t) => { const x = document.createElement(g); x.textContent = t; e.append(x); }; met("h2", "Bâtir d'un coup"); met("p", "Choisis une maison, regarde où la poser, puis agis. Ce qui manque se taille tout seul dans tes branches.");
+  for (const k of CLES_PLAN) e.append(boutonDe(PLANS_M[k].nom + " (" + prixCourt(k) + ")", () => choisirPose(POSE == "plan:" + k ? null : "plan:" + k), !J.sait.charpente, POSE == "plan:" + k ? "choisi" : "")); met("h2", "Bâtir pièce par pièce"); l.prepend(e);
+})(panneauBatir);
+/* X au casque : les maisons d'abord, puis les pièces */
+poseSuivante = function () { const l = [null, ...CLES_PLAN.map(k => "plan:" + k), ...LISTE_POSE.filter(k => J.sait[PIECES[k].sait]), "enlever"]; if (!J.sait.charpente) return dire("Demande d'abord à un habitant de te montrer la charpente."); choisirPose(l[(l.indexOf(POSE) + 1) % l.length]); };
+
+/* --- la trousse --- */
+const ditTrousse = () => { dire("Tu as reçu une trousse : une hache, un marteau, des planches et des clous. Ouvre « Bâtir » pour poser ta première cabane."); tMsg = 14; affiche(true); };
+const CLE_TROUSSE = "nowis-terre-trousse" + (CIV ? "-" + CIV : ""); for (const b of ["seul", "entrer"]) $(b).addEventListener("click", () => setTimeout(() => { try { if (R.ok || R.ws || localStorage.getItem(CLE_TROUSSE)) return; localStorage.setItem(CLE_TROUSSE, 1); } catch { } trousse(J); garder(); ditTrousse(); }, 1500));
+
+/* Des corps vivants : la marche balance les bras, les épaules et les hanches ; au repos, en marchant et en parlant, chacun a ses petits gestes. Page seulement.
+   Tout s'ajoute par-dessus les mouvements de base : [os, axe, angle] pour tourner, une cible près du corps pour amener une main. Axes : 0 vers la gauche du corps, 1 le haut, 2 l'avant. */
+const OSV = c => c.osv ||= Object.fromEntries(["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "clavicle_l", "clavicle_r", "upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "thigh_l", "thigh_r", "foot_l", "foot_r"].map(n => [n, c.m.noms.indexOf(n)])), osc = (t, f) => Math.sin(t * f * 6.2832);
+/* nom : [secondes, (t en secondes, q de 0 à 1) → { l, r : [repère, gauche, haut, avant] ; o : rotations }] */
+const PETITS = {
+  hanches: [5.5, t => ({ l: ["bassin", .20, .10, .0], r: ["bassin", -.20, .10, .0], o: [["upperarm_l", 2, .75], ["upperarm_r", 2, -.75], ["spine_02", 1, .10 * osc(t, .16)], ["head", 1, .3 * osc(t, .16)]] })],
+  croises: [6, t => ({ l: ["torse", -.11, -.13, .19], r: ["torse", .11, -.09, .22], o: [["upperarm_l", 2, .35], ["upperarm_r", 2, -.35], ["pelvis", 2, .03 * osc(t, .2)]] })],
+  etire: [4.2, t => ({ l: ["tete", .13, .44, -.04], r: ["tete", -.13, .44, -.04], o: [["upperarm_l", 0, -2.2], ["upperarm_r", 0, -2.2], ["spine_01", 0, -.09], ["spine_03", 0, -.12], ["head", 0, -.22], ["spine_02", 2, .10 * osc(t, .3)]] })],
+  tete: [3.2, t => ({ r: ["tete", -.10, .115 + .012 * osc(t, 3), .02 + .02 * osc(t, 3)], o: [["upperarm_r", 0, -1.6], ["upperarm_r", 2, -.5], ["head", 2, .14], ["head", 0, .10]] })],
+  front: [2.6, (t, q) => ({ r: ["tete", -.09 + .16 * q, .08, .13], o: [["upperarm_r", 0, -1.5], ["head", 0, -.08]] })],
+  visiere: [4.6, t => ({ r: ["tete", -.09, .085, .13], o: [["upperarm_r", 0, -1.5], ["upperarm_r", 2, -.5], ["head", 1, .55 * osc(t, .2)], ["spine_02", 1, .18 * osc(t, .2)]] })],
+  frotte: [3.6, t => ({ l: ["torse", .03, -.16 + .045 * osc(t, 1.7), .25], r: ["torse", -.03, -.16 - .045 * osc(t, 1.7), .25], o: [["head", 0, .16], ["spine_03", 0, .06]] })],
+  souffle: [3.4, t => ({ l: ["tete", .035, -.07, .14], r: ["tete", -.035, -.07, .14], o: [["upperarm_l", 0, -1.1], ["upperarm_r", 0, -1.1], ["head", 0, .12 + .05 * osc(t, .8)], ["clavicle_l", 2, .06], ["clavicle_r", 2, -.06]] })],
+  montre: [3.2, () => ({ r: ["epr", .02, .02, .62], o: [["upperarm_r", 0, -1.4], ["spine_02", 1, .12], ["head", 1, -.10]] })],
+  poids: [5, (t, q) => ({ o: [["pelvis", 2, .055 * Math.sin(q * 6.283)], ["spine_01", 2, -.06 * Math.sin(q * 6.283)], ["head", 1, .25 * Math.sin(q * 6.283)]] })],
+  nuque: [3.8, t => ({ r: ["cou", -.03, .06, -.09], o: [["upperarm_r", 0, -1.9], ["upperarm_r", 2, -.7], ["head", 2, .24 * osc(t, .4)], ["head", 0, .14]] })],
+  mouche: [1.9, t => ({ r: ["tete", -.04 + .17 * osc(t, 1.9), .02, .25], o: [["upperarm_r", 0, -1.4], ["head", 0, -.12], ["head", 1, -.2]] })],
+  rire: [2.8, t => ({ l: ["bassin", .02, .20, .16], o: [["spine_02", 0, .10 + .035 * osc(t, 4)], ["clavicle_l", 2, .05 * osc(t, 4)], ["clavicle_r", 2, -.05 * osc(t, 4)], ["head", 0, -.16 + .05 * osc(t, 4)]] })],
+  applaudir: [2.8, t => { const d = .035 + .07 * Math.abs(osc(t, 1.5)); return { l: ["torse", d, -.05, .30], r: ["torse", -d, -.05, .30], o: [["head", 0, -.05], ["spine_02", 0, .03 * osc(t, 1.5)]] }; }],
+  menton: [5.5, t => ({ r: ["tete", -.01, -.12, .10], l: ["torse", -.09, -.20, .17], o: [["upperarm_r", 0, -.6], ["head", 0, .10], ["head", 2, .08 * osc(t, .2)]] })],
+  epoussette: [3, t => ({ l: ["bassin", .10, -.24 + .06 * osc(t, 1.6), .20], r: ["bassin", -.10, -.24 - .06 * osc(t, 1.6), .20], o: [["spine_01", 0, .26], ["spine_02", 0, .24], ["head", 0, .10]] })],
+  dos: [6.5, t => ({ l: ["bassin", .04, .05, -.17], r: ["bassin", -.04, .08, -.18], o: [["upperarm_l", 0, .55], ["upperarm_r", 0, .55], ["spine_03", 0, -.05], ["head", 1, .3 * osc(t, .15)]] })],
+  autour: [4.4, (t, q) => ({ o: [["spine_01", 1, .22 * Math.sin(q * 6.283)], ["spine_03", 1, .24 * Math.sin(q * 6.283)], ["head", 1, .5 * Math.sin(q * 6.283)], ["head", 0, -.06]] })],
+  baille: [3, () => ({ r: ["tete", -.02, -.03, .14], o: [["upperarm_r", 0, -1.2], ["head", 0, -.24], ["spine_03", 0, -.10], ["clavicle_l", 2, .08]] })],
+  epaules: [2, t => ({ l: ["bassin", .30, .20, .14], r: ["bassin", -.30, .20, .14], o: [["clavicle_l", 2, .20], ["clavicle_r", 2, -.20], ["head", 2, .12]] })],
+  ouvre: [2.8, t => ({ l: ["torse", .30, -.16 + .04 * osc(t, .7), .26], r: ["torse", -.30, -.16 + .04 * osc(t, .7), .26], o: [["spine_03", 0, -.04], ["head", 0, .06 * osc(t, .9)]] })],
+  compte: [3.6, t => ({ l: ["torse", .05, -.10, .26], r: ["torse", -.02, -.08 + .03 * Math.abs(osc(t, .8)), .29], o: [["head", 0, .18]] })],
+  coeur: [3, () => ({ r: ["torse", .05, -.02, .13], o: [["head", 0, .08], ["spine_03", 0, .04]] })],
+  grand: [3, (t, q) => ({ l: ["epl", .10 + .30 * doux(0, .6, q), .10 + .22 * doux(0, .6, q), .25], r: ["epr", -.10 - .30 * doux(0, .6, q), .10 + .22 * doux(0, .6, q), .25], o: [["head", 0, -.12]] })],
+  cheville: [3.4, t => ({ o: [["pelvis", 2, .05], ["spine_01", 2, -.05], ["foot_l", 1, .35 * osc(t, .9)], ["head", 0, .22]] })]
+};
+const REPOS_P = ["hanches", "croises", "poids", "autour", "tete", "nuque", "menton", "dos", "epoussette", "poids", "autour", "cheville", "visiere", "mouche"], MARCHE_P = ["autour", "mouche", "front", "visiere", "tete", "dos", "montre", "autour", "nuque"], PAROLE_P = ["ouvre", "compte", "coeur", "grand", "montre", "epaules", "rire", "ouvre", "menton"], ASSIS_P = ["autour", "front", "tete", "baille", "etire", "nuque", "mouche"];
+function choisirPetit(g, nom) {
+  const p = g.pense || "", x = Math.random(); if (nom == "parler") return tirer(PAROLE_P); if (nom == "asseoir") return tirer(ASSIS_P); if (nom == "marcher") return x < .16 && m.temperature > 24 ? "front" : tirer(MARCHE_P);
+  if (m.temperature < 7 && x < .4) return x < .2 ? "frotte" : "souffle"; if ((g.fatigue > 55 || m.heure > 20 || m.heure < 7.5) && x < .4) return x < .2 ? "baille" : "etire"; if (m.temperature > 24 && x < .25) return "front"; if (/rit|joue|joyeu|fête|applaudi|content/.test(p) && x < .6) return x < .3 ? "rire" : "applaudir"; if (/réfléchi|cherche|demande|pense/.test(p) && x < .5) return "menton"; return tirer(REPOS_P);
+}
+const tirer = l => l[Math.random() * l.length | 0];
+/* chacun marche à sa façon */
+const demarcheDe = g => { const a = hasard2(g.rang || 0, 7, 501), b = hasard2(g.rang || 0, 8, 503), c = hasard2(g.rang || 0, 9, 507); return g.demarche ||= { bras: .07 + .15 * a, hanche: (g.pron == "elle" ? .10 : .06) + .05 * b, buste: -.02 + .09 * c, coude: .16 + .22 * b }; };
+/* ce qu'on porte en marchant : sur l'épaule, au bras, sur la tête ou dans le dos. Jamais les deux bras tendus. */
+const portDe = g => g.geste == "marcher" && ageDe(g) >= 5 && (g.allure || allure(g)) == "porter" ? 1 + (g.rang || 0) % 4 : 0;
+function bouger(g, dt, nom, u) {
+  g.plus = null; g.mainsP = null; const age = ageDe(g); if (g === (typeof CORPSV == "undefined" ? 0 : CORPSV) || g.doigts || g.tends || age < 2 || nom == "dormir" || !g.G?.length || Math.hypot(g.x - J.x, g.z - J.z) > 60) return;
+  const B = OSV(g.c), l = [], met = (o, a, t) => { if (B[o] >= 0 && t) l.push([B[o], a, t]); }, V = g.vv ||= { a: null, t: 0, w: 0, x: 1 + Math.random() * 4, s: 0, m: 0, pw: 0 }, T = m.temps + (g.rang || 0) * 3.7, k = 1 - Math.exp(-dt * 7), marche2 = nom == "marcher" || nom == "porter", D = demarcheDe(g), occupe = g.tendre && Math.abs(g.tendre[0]) + Math.abs(g.tendre[1]) > .02 || joueDe(g);
+  met("spine_03", 0, .014 * osc(T, .27)); met("clavicle_l", 2, .012 * osc(T, .27)); met("clavicle_r", 2, -.012 * osc(T, .27));
+  /* la marche : le pied qui avance entraîne la hanche, le bras opposé et les épaules */
+  { const a = g.G[B.foot_l], b = g.G[B.foot_r], h = g.G[B.pelvis], s = Math.sin(g.cap), c = Math.cos(g.cap), L = h ? Math.max(.2, h[13] - Math.min(a[13], b[13])) : 1, v = a && b ? borne(((a[12] - b[12]) * s + (a[14] - b[14]) * c) / L / .62, -1, 1) : 0; V.s += (v - V.s) * (1 - Math.exp(-dt * 16)); V.m += ((marche2 ? 1 : nom == "courir" ? .55 : 0) - V.m) * k; }
+  const P = portDe(g); V.pw += ((P ? 1 : 0) - V.pw) * k; if (P) V.p = P; const vieux = age > 65 ? .55 : 1, A = D.bras * vieux * V.m * (age < 12 ? 1.25 : 1), s = V.s;
+  if (V.m > .02) { met("pelvis", 1, -D.hanche * s * V.m); met("pelvis", 2, .035 * V.m * Math.cos(s * 1.57) * Math.sign(osc(T, .9)) * .4); met("spine_01", 0, (D.buste + (age > 70 ? .12 : 0)) * V.m); met("spine_02", 1, (D.hanche + .07) * s * V.m); met("spine_03", 1, .07 * s * V.m); met("head", 1, -.09 * s * V.m); met("head", 0, -D.buste * .7 * V.m);
+    const pris = c => V.pw > .05 && (V.p == 1 && c == "r" || V.p == 2 && c == "l" || V.p == 3 && c == "r"); if (!occupe) for (const [c, q] of [["l", 1], ["r", -1]]) if (!pris(c)) { met("upperarm_" + c, 0, A * s * q); met("lowerarm_" + c, 0, -(D.coude * .5 + D.coude * 1.3 * Math.max(0, -s * q)) * V.m); } }
+  /* au travail, tout le dos s'enroule avant le coup et se détend dedans */
+  if (nom == "marteler" || nom == "couper" || nom == "creuser" || nom == "construire") { const [w, , x] = coupDe(nom, u), e = x > 0 && x < 1 ? Math.sin(Math.PI * borne(w / .71, 0, 1)) : 0; met("spine_02", 1, (nom == "couper" ? -.26 : -.14) * e); met("spine_01", 0, -.09 * e); met("head", 1, (nom == "couper" ? .18 : .10) * e); }
+  /* on hoche la tête quand quelqu'un nous parle */
+  if (nom == "repos" || nom == "asseoir") { if ((V.e = (V.e || 0) - dt) < 0) { V.e = .7; V.ec = m.gens.some(p => p != g && p.geste == "parler" && Math.hypot(p.x - g.x, p.z - g.z) < 2.8); } if (V.ec) met("head", 0, .10 * Math.max(0, osc(T, .55)) * Math.max(0, osc(T, .13))); }
+  /* les petits gestes */
+  const libre = !occupe && age >= 3 && (nom == "repos" || nom == "marcher" && V.pw < .1 || nom == "parler" || nom == "asseoir"); if (!V.a) { V.x -= dt; if (V.x < 0 && libre) { V.a = choisirPetit(g, nom); V.t = 0; V.n = nom; } }
+  if (V.a) { const [d, f] = PETITS[V.a]; V.t += dt; const va = libre && V.n == nom && V.t < d - .5; V.w += ((va ? 1 : 0) - V.w) * (1 - Math.exp(-dt * 6)); if (!va && V.w < .02) { V.a = null; V.x = nom == "parler" ? .4 + Math.random() : nom == "marcher" ? 1.5 + Math.random() * 4 : .8 + Math.random() * 3.5; } else { const r = f(V.t, borne(V.t / d, 0, 1)); for (const [o, a, t] of r.o || []) met(o, a, t * V.w); if (r.l || r.r) g.mainsP = [r, V.w]; } }
+  g.plus = l.length ? l : null;
+}
+articuler = (f => function (g, dt, nom, u) { f(g, dt, nom, u); bouger(g, dt, nom, u); })(articuler);
+/* appelé par gens.js pour chaque os, une fois ses parents placés */
+function tournerPlus(g, i, M, av, cy) { for (const [o, a, t] of g.plus) if (o == i) tourneMonde(M, a == 0 ? av : a == 1 ? [0, 1, 0] : cy, t); }
+const REPERE_V = { tete: "head", cou: "neck_01", torse: "spine_03", bassin: "pelvis", epl: "upperarm_l", epr: "upperarm_r" };
+function pointDe(g, [r, x, y, z]) { const M = g.G[OSV(g.c)[REPERE_V[r]]], H = g.c.anat.mains.l, S = g.G[H.haut], E = g.G[H.avant], W = g.G[H.main], e = (Math.hypot(S[12] - E[12], S[13] - E[13], S[14] - E[14]) + Math.hypot(W[12] - E[12], W[13] - E[13], W[14] - E[14])) / .50, s = Math.sin(g.cap), c = Math.cos(g.cap), h = r == "tete" ? y + .02 : r == "torse" ? y + .10 : y; return [M[12] + (x * c + z * s) * e, M[13] + h * e, M[14] + (-x * s + z * c) * e]; }
+deuxMains = (f => function (g, nom, u) {
+  f(g, nom, u); if (g.mainsP) { const [r, w] = g.mainsP; for (const c of ["l", "r"]) if (r[c]) amener(g, c, pointDe(g, r[c]), w); }
+  const V = g.vv; if (V?.pw > .03 && g.plus && V.p) { if (V.p == 1) amener(g, "r", pointDe(g, ["epr", -.02, .10, .16]), V.pw); if (V.p == 2) amener(g, "l", pointDe(g, ["bassin", .22, .16, .20]), V.pw); if (V.p == 3) amener(g, "r", pointDe(g, ["tete", -.15, .24, .02]), V.pw); }
+})(deuxMains);
+/* le fagot, le panier, le pot et la hotte se voient */
+const PORTS = { vp_fagot: "o_fagot", vp_panier: "o_t_panier", vp_pot: "o_t_pot" }; let portsAv = false;
+outils = (f => function () {
+  f(); const l = { vp_fagot: [], vp_panier: [], vp_pot: [] }; let n = 0; for (const g of [...m.gens, ...proches]) { const V = g.vv; if (!(V?.pw > .5) || !g.G?.length || !g.plus || Math.hypot(g.x - J.x, g.z - J.z) > 60) continue; const e = g.ech, met = (k, p, t, q, s) => { l[k].push(p[0], p[1], p[2], s * e, t, .5, q || .001, 9); n++; };
+    if (V.p == 1) met("vp_fagot", pointDe(g, ["epr", .02, .13, .0]), g.cap + .12, .12, 1.35); else if (V.p == 2) { const p = poingDe(g, "l")[0]; met("vp_panier", [p[0], p[1] - .26 * e, p[2]], g.cap, 0, .62); } else if (V.p == 3) met("vp_pot", pointDe(g, ["tete", 0, .165, -.01]), g.cap, 0, .62); else met("vp_fagot", pointDe(g, ["torse", 0, -.08, -.17]), g.cap + 1.571, 0, 1.25); }
+  if (n || portsAv) for (const k in l) { if (!LOT[k]) { if (!l[k].length || !F[PORTS[k]]) continue; F[k] = F[PORTS[k]]; brancherForme(k); } serie(k, l[k]); } portsAv = !!n;
+})(outils);
 </script></html>
