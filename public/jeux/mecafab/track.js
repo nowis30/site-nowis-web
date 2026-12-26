@@ -29,9 +29,16 @@ export function course(air){
  return {trees,road,hills,buoys}
 }
 // Vue logicielle pour les appareils sans accélération WebGL.
-export function flatView(cv,ps,v){
+export function flatView(cv,ps,v,others=[]){
  let ctx=cv.getContext('2d'),obj=assemble(ps),sprite=document.createElement('canvas'),cx=sprite.getContext('2d'),last=''
  const world=course(v.air),cache=new Map()
+ const rivals=others.map(player=>{
+   const g=assemble(player.parts),img=document.createElement('canvas')
+   const c=camera(Math.PI/2,.28),b=frame(g,c)
+   img.width=192;img.height=108;c.x=96;c.y=54;c.target=b.c;c.scale=Math.min(184/b.w,101/b.h)
+   draw(img.getContext('2d'),g,c,192,108,1.2)
+   return {player,img}
+ })
  function paint(s){
  const w=cv.width,h=cv.height,F=Math.min(h*.93,w*1.13),ground=h*.395,dist=v.air?14:10
  let a=s.heading,dx=Math.cos(a),dz=Math.sin(a),alt=s.y+(v.air?4.28:3.92)+(w/h<.75?1.3:0)
@@ -92,6 +99,25 @@ export function flatView(cv,ps,v){
  }
  }])
  })
+ for(const {player,img} of rivals){
+  const q=player.s;if(!q||q.ended)continue
+  const pt=project(q.x,q.z,q.y);if(!pt)continue
+  const [X,Y,scale]=pt
+  if(scale>F/(dist*.66)||scale<F/220||X< -100||X>w+100)continue
+  let size=Math.max(23,scale*(v.air?7.3:5.4))
+  emit.push([scale,()=>{
+   ctx.save()
+   ctx.globalAlpha=Math.hypot(s.x-q.x,s.z-q.z,s.y-q.y)<2?.39:1
+   ctx.translate(X,Y);ctx.rotate(q.bank*.75)
+   ctx.drawImage(img,-size/2,-size*.49,size,size*.5625)
+   ctx.restore()
+   const label=player.name
+   ctx.font='900 '+Math.round(clamp(w/45,15,23))+'px Round, sans-serif'
+   const width=ctx.measureText(label).width+20
+   ctx.fillStyle=player.color;ctx.beginPath();ctx.roundRect(X-width/2,Y-size*.52-29,width,29,9);ctx.fill()
+   ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText(label,X,Y-size*.52-8)
+  }])
+ }
  emit.sort((a,b)=>a[0]-b[0]);for(let [,f] of emit)f()
  let k=F/dist,px=w*.5,py=ground+F*(alt-s.y)/dist
  ellipse(px,ground+F*alt/dist,2.42*k,.54*k,'#1d364c38')
@@ -137,8 +163,8 @@ export function lights(scene){
  scene.add(new T.HemisphereLight(0xffffff,0xbdd5ef,1.97))
  let sun=new T.DirectionalLight(0xfff7df,2.09);sun.position.set(-60,80,26);scene.add(sun)
 }
-export function clean(g){g.traverse(m=>{if(m.isMesh||m.isLine){m.geometry.dispose();m.material.map?.dispose();m.material.dispose()}});g.removeFromParent()}
-export function track3D(scene,ps,v,s){
+export function clean(g){g.traverse(m=>{if(m.isMesh||m.isLine||m.isSprite){m.geometry.dispose();m.material.map?.dispose();m.material.dispose()}});g.removeFromParent()}
+export function track3D(scene,ps,v,s,others=[]){
  const world=course(v.air),deco=new T.Group(),root=new T.Group()
  scene.fog=new T.FogExp2(0xbbe1ff,.0038)
  scene.add(root)
@@ -185,7 +211,29 @@ export function track3D(scene,ps,v,s){
  const axis=new T.Group();axis.add(body);axis.rotation.y=-Math.PI/2;axis.scale.setScalar(.55);craft.add(axis);root.add(craft)
  let shade=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x172b42,transparent:true,opacity:.28}))
  shade.rotation.x=-Math.PI/2;shade.scale.set(1.58,2.36,1);root.add(shade)
+ const rivals=others.map(player=>{
+  const obj=assemble(player.parts),b=bounds(obj),center=b.getCenter(new V())
+  const g=new T.Group(),model=batch(obj)
+  model.geometry.translate(-center.x,-b.min.y,-center.z)
+  model.rotation.y=-Math.PI/2;model.scale.setScalar(.55);g.add(model)
+  const cv=document.createElement('canvas');cv.width=384;cv.height=84
+  const c=cv.getContext('2d');c.fillStyle=player.color;c.beginPath();c.roundRect(0,0,384,84,32);c.fill()
+  c.textAlign='center';c.fillStyle='white';c.font='900 47px Round, sans-serif';c.fillText(player.name,192,59,352)
+  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace
+  const name=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false}))
+  name.position.y=b.getSize(new V()).y*.55+.69;g.add(name);root.add(g)
+  return {player,g,model,name}
+ })
  function update(s,rig,vr){
+ for(const {player,g,model,name} of rivals){
+  let q=player.s;g.visible=!!q&&!q.ended
+  if(!g.visible)continue
+  const distance=Math.hypot(q.x-s.x,q.y-s.y,q.z-s.z)
+  g.position.set(q.x,q.y+.15,-q.z);g.rotation.y=-q.heading
+  model.rotation.set(q.pitch,-Math.PI/2,-q.bank,'XYZ')
+  model.material.transparent=true;model.material.opacity=distance<2.3?.3:1
+  const f=clamp((distance+9)*.139,1.7,9);name.scale.set(f,f*.22,1)
+ }
  checkpoints.forEach((g,i)=>{g.visible=i>=s.gate&&i<s.gate+3;g.children[0].material.color.setHex(i===s.gate?0xffb11c:0xc5faff)})
  craft.position.set(s.x,s.y+.15,-s.z);craft.rotation.set(s.pitch,-s.heading,-s.bank,'YXZ')
  for(let [mesh,q] of spin){mesh.rotation.set(q.rx,q.ry,q.rz,'ZYX');mesh.rotateZ(q.t==='prop'?s.time*33:s.spin)}

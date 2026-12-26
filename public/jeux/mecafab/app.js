@@ -1,3 +1,4 @@
+import {friends} from './friends.js'
 import {measure} from './physics.js'
 import {drive,stats,explain} from './drive.js'
 import {enterXR} from './vr.js'
@@ -85,6 +86,7 @@ function testDrive(){
  action(el,'play',demo?'Lancer la démo':v.air?'Décoller':'Prendre le volant',()=>{
  modal.close();racing=true;drive(ps,()=>{racing=false;paint()})
  },'blue wide')
+ if(!demo)action(el,'play','Course entre amis',openFriends,'white wide')
  if(navigator.xr)action(el,'vr','Ouvrir l’atelier VR',vrStart,'white wide')
 }
 function slots(){
@@ -96,7 +98,7 @@ function slots(){
  if(slot().length)action(el,'trash','Vider cet atelier',()=>{modal.close();record();slot().length=0;selection=-1;refresh(true);toast('Atelier vidé. Tu peux annuler.')},'white wide')
 }
 function help(){
- sheet('Comment jouer ?','<h3>Plans guidés</h3><p>Choisis un modèle en touchant son nom. Lance le montage. Observe la forme bleue et cherche la bonne pièce dans le tiroir. Glisse-la sur le + ou touche la pièce puis le +. L’ampoule donne un indice et l’œil montre le modèle final.</p><h3>Bac à sable</h3><p>Choisis une pièce, puis touche le plateau ou une autre pièce pour les assembler. Tu peux aussi la glisser depuis le tiroir. Déplace-la au doigt ou utilise la croix de déplacement pour ajuster les trois axes. X déplace de côté, Y en hauteur et Z en profondeur. Touche le nom de ton atelier pour changer de création.</p><h3>Piloter</h3><p>Une fois le véhicule terminé, choisis Piloter. Dans le bac à sable, touche la coche après une modification, puis Essayer. Les pièces doivent se toucher ou presque. Le moteur et les roues font avancer l’auto. L’hélice intègre son moteur. La masse et la surface des ailes changent la vitesse de décollage. Dans la simulation, la carrosserie reste rigide.</p><h3>Casque VR</h3><p>Ouvre le jeu dans le navigateur du casque avec deux manettes, puis touche VR. Vise les boutons et presse la gâchette. A relance l’essai et B ramène à l’atelier.</p><h3>Vue 3D</h3><p>Glisse sur le fond pour tourner. Pince avec deux doigts pour zoomer. Le cube recentre la vue. La progression est enregistrée dans ce navigateur.</p>')
+ sheet('Comment jouer ?','<h3>Plans guidés</h3><p>Choisis un modèle en touchant son nom. Lance le montage. Observe la forme bleue et cherche la bonne pièce dans le tiroir. Glisse-la sur le + ou touche la pièce puis le +. L’ampoule donne un indice et l’œil montre le modèle final.</p><h3>Bac à sable</h3><p>Choisis une pièce, puis touche le plateau ou une autre pièce pour les assembler. Tu peux aussi la glisser depuis le tiroir. Déplace-la au doigt ou utilise la croix de déplacement pour ajuster les trois axes. X déplace de côté, Y en hauteur et Z en profondeur. Touche le nom de ton atelier pour changer de création.</p><h3>Piloter</h3><p>Une fois le véhicule terminé, choisis Piloter. Dans le bac à sable, touche la coche après une modification, puis Essayer. Les pièces doivent se toucher ou presque. Le moteur et les roues font avancer l’auto. L’hélice intègre son moteur. La masse et la surface des ailes changent la vitesse de décollage. Dans la simulation, la carrosserie reste rigide.</p><h3>Entre amis</h3><p>Dans le bac à sable, construis ton véhicule ou modifie un modèle terminé. Ouvre Entre amis, choisis ton atelier et crée un salon. Partage le code avec tes amis. Chaque pilote confirme son véhicule avant que l’hôte donne le départ. Tu peux aussi choisir un buggy ou un avion de départ.</p><h3>Casque VR</h3><p>Ouvre le jeu dans le navigateur du casque avec deux manettes, puis touche VR. Vise les boutons et presse la gâchette. A relance l’essai et B ramène à l’atelier.</p><h3>Vue 3D</h3><p>Glisse sur le fond pour tourner. Pince avec deux doigts pour zoomer. Le cube recentre la vue. La progression est enregistrée dans ce navigateur.</p>')
 }
 function sound(){let b=$('sound');b.innerHTML=ic(db.mute?'mute':'speaker');b.title=db.mute?'Activer le son':'Couper le son';b.setAttribute('aria-label',b.title)}
 $('vr').innerHTML=ic('vr',23)+'<span>VR</span>';$('vr').onclick=vrStart
@@ -226,6 +228,7 @@ function fit(){
  switchMode('preview')
  let el=sheet('Bravo !','<img class="particon" src="'+preview(plan)+'" alt=""><h3>'+design()[0]+' terminé !</h3><p>'+steps().length+' pièces assemblées. Tu as gagné une étoile !</p>')
  if(vehicle())action(el,'play',design()[2]==='vole'?'Faire voler mon avion':'Conduire mon véhicule',testDrive,'blue wide');else action(el,'play','Animer le modèle',()=>{modal.close();play()},'blue wide')
+ if(vehicle())action(el,'play','Course entre amis',openFriends,'white wide')
  action(el,'blocks','Personnaliser',clonePlan,'white wide')
  action(el,'book','Autres plans',planList,'white wide')
  }else{filter=0;$('tabs').scrollLeft=0;tray();refresh();if(!onBoard(guidePos)){resetCamera();paint()}}
@@ -414,3 +417,6 @@ window.onkeydown=e=>{if(modal.open||racing)return
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){yaw+=e.key==='ArrowLeft'?-.14:.14;paint()}
 }
 switchMode('preview');resize();new ResizeObserver(resize).observe(main)
+
+const openFriends=friends({db,current:()=>free()?slot():steps(),prepare(){if(modal.open)modal.close();if(playing)stop()},busy(value){racing=value}})
+$('friends').onclick=openFriends

@@ -168,3 +168,61 @@ small{color:var(--muted);font-size:.83rem}
 @media(max-height:500px) and (max-width:705px){#sign{top:62px}}
 
 a.brand{color:inherit;text-decoration:none}
+
+/* Course entre amis */
+#friends{color:#005b52;background:#d8f8e9;box-shadow:0 3px #a5e5cf}
+#friends:hover{background:#bff4df}
+#friendsDialog{max-width:496px;padding:24px}
+#friendsClose{float:right;width:40px;height:40px;background:#eff4fb;font-size:1.6rem;line-height:1}
+#friendsBody h2{font-size:1.64rem;margin:4px 0 18px}
+#friendsBody .plain{color:#51698c;margin-top:4px}
+#friendsBody .wide{height:48px;font-size:1rem}
+.net-switch,.driverFields,.net-share,.driverLine{display:flex;gap:10px;align-items:center}
+.net-switch{padding:5px;border-radius:16px;background:#eef3fa;margin:10px 0 17px}
+.net-switch button{flex:1;min-height:40px;font-size:1rem}
+.driverFields label{flex:1;min-width:0;font-size:.91rem}
+.driverFields input,#friendsBody select,#friendsBody input{margin:4px 0 0;font:900 1rem Round,sans-serif;color:var(--ink);border:1px solid #c6d7ea;background:white;border-radius:12px;padding:10px;width:100%;min-width:0;user-select:text;-webkit-user-select:text}
+#driverCode{letter-spacing:.07em;text-transform:uppercase}
+.driverCard{display:grid;grid-template-columns:30% 1fr;align-items:center;column-gap:10px;background:linear-gradient(125deg,#ecf6ff,#eff3fa);border:1px solid #d9e7f6;border-radius:18px;padding:10px;margin:13px 0 10px}
+.garagePhoto{grid-row:1/3}
+.garagePhoto img{width:100%;display:block;filter:drop-shadow(0 4px 4px #13397133)}
+.garageStats{font-size:.83rem;color:#405a7e;margin:5px 0 1px 3px}
+.net-help,.net-status{font-size:.93rem;line-height:1.38;color:#526781;margin:12px 0 6px}
+.net-status{text-align:center;font-weight:900;min-height:1em}
+.net-status.danger{color:#b63029}
+.net-share{justify-content:space-between;background:#eaf4ff;border-radius:16px;padding:12px;flex-wrap:wrap}
+.net-share strong{font-size:1.45rem;letter-spacing:.075em;color:#145acf}
+.net-share button{padding:9px 12px;font-size:.88rem}
+.driverLine{padding:6px 6px 6px 10px;background:#f4f7fb;border-radius:12px;border-left:5px solid var(--pilot);min-height:52px;margin:6px 0}
+.driverLine img{width:65px;height:43px;object-fit:contain}.driverLine b{flex:1;overflow-wrap:anywhere}
+.driverLine small{text-align:right;padding-right:3px}.driverLine .ready{color:#007448}
+.resultLine strong{font:1.4rem Pop;color:var(--pilot);width:28px;text-align:center}
+#race.online .topbar{justify-content:space-between}
+#race.online #points{margin:0}
+#position{background:#ffda51;color:#193456;padding:10px 15px;font:1.24rem Pop;border-radius:15px;box-shadow:0 3px #c69b39}
+#race.online #sign.count{font:2.2rem Pop;background:#ffdc53}
+#race.online #sign.note{white-space:normal;max-width:96%;width:max-content;text-align:center}
+#race.online #sign{pointer-events:none}
+@media(min-width:801px) and (max-width:1120px){
+ nav button{min-width:0;padding:0 9px;font-size:.9rem;gap:5px}
+ nav{left:47%}.options{gap:5px}#score{display:none}.brand{font-size:1.63rem}
+}
+@media(max-width:800px){
+ nav button{min-width:0;font-size:.83rem;gap:4px}
+ nav button svg{width:17px}
+ #friendsDialog{padding:17px}
+ #friendsBody h2{font-size:1.4rem}
+ #friendsBody select{font-size:.91rem}
+ .driverCard{padding:8px;grid-template-columns:25% 1fr;column-gap:6px}
+ .driverLine img{width:46px}.driverLine b{font-size:.91rem}
+ .net-share{padding:8px;gap:6px}.net-share button{padding:8px;font-size:.82rem}
+ .net-share strong{font-size:1.14rem}.garageStats{font-size:.78rem}
+ #position{font-size:1rem;padding:10px}
+}
+@media(max-width:440px){nav button svg{display:none}nav{gap:1px}nav button{font-size:.78rem;letter-spacing:-.2px}.net-switch button{font-size:.91rem}}
+@media(max-height:660px) and (max-width:720px){.brand{font-size:0}#sound,#score{display:none}nav{left:49px}nav button{font-size:.75rem;padding:0 6px}nav button svg{display:none}}
+@media(max-height:660px) and (max-width:450px){header{height:96px;align-items:flex-start;padding-top:5px}.brand{font-size:1.35rem}nav{bottom:6px;left:12px;right:12px;width:auto}#sound{display:flex}}
+@media(max-height:500px) and (min-width:706px){#race.online #points{margin-right:auto}#race.online #sign{font-size:.82rem;top:12px}#race.online #sign.count{font-size:1.48rem}}
+#position{cursor:pointer}#raceBoard{position:absolute;right:14px;top:76px;display:grid;gap:4px;pointer-events:none}
+#raceBoard div{border-left:5px solid white;background:#132e52d9;padding:7px 12px;color:white;font-size:.91rem;border-radius:9px}
+@media(max-width:800px),(max-height:580px){#raceBoard:not(.expanded){display:none}#raceBoard{z-index:2;top:64px}}

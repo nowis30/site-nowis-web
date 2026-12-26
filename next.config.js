@@ -249,6 +249,24 @@ const nextConfig = {
         source: '/(.*)',
         headers: securityHeaders,
       },
+      {
+        source: '/jeux/mecafab/:path*',
+        headers: [{
+          key: 'Content-Security-Policy',
+          value: [
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data: blob:",
+            "font-src 'self'",
+            "connect-src 'self' wss://mecafab-courses-nowis.onrender.com",
+            "object-src 'none'",
+            "frame-ancestors 'self'",
+            "base-uri 'self'",
+            "form-action 'self'",
+          ].join('; '),
+        }],
+      },
       // Responses may contain account data or document capabilities. Never let
       // browsers or shared proxies retain them, including authentication errors.
       ...[

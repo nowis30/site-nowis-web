@@ -22,19 +22,29 @@ export function readout(v,s){
  if(!s.time)info='Accélère pour partir'
  return {speed:Math.round(Math.abs(s.speed*3.6)),alt:Math.round(s.y),score:s.passed+' / '+s.course.length,info,dist:Math.round(d)}
 }
-export function drive(ps,exit){
+export function drive(ps,exit,net=null){
  let v=measure(ps),s=initial(v),active=true,hold=false,inputs=empty(),keys=new Set(),touch=new Map()
  let root=document.createElement('section');root.id='race'
  document.body.append(root)
  root.innerHTML='<canvas id="land"></canvas><div class="topbar"><button id="leave">Atelier</button><span id="points"></span><button id="pause">Pause</button><button id="restart" aria-label="Repartir">↻</button></div><div id="sign"></div><div id="meter"><b id="km"></b> km/h <span id="alt"></span></div><div class="pads" id="steer"><button data-key="left" aria-label="Gauche">◀</button><button data-key="right" aria-label="Droite">▶</button></div><div class="pads" id="pedals"><button data-key="brake">Frein</button><button data-key="gas">Gaz</button></div>'+(v.air?'<div class="pads" id="pitch"><button data-key="up">Monter</button><button data-key="down">Descendre</button></div>':'')+'<div id="paused" hidden><div id="finish"></div></div>'
  const el=id=>root.querySelector('#'+id),cv=el('land')
+ if(net){
+  root.classList.add('online')
+  el('pause').hidden=true;el('pause').style.display='none'
+  el('restart').style.display='none';el('leave').textContent='Quitter'
+  const position=document.createElement('span');position.id='position';position.setAttribute('aria-label','Position dans la course')
+  root.querySelector('.topbar').append(position)
+  const board=document.createElement('div');board.id='raceBoard';root.append(board)
+  position.onclick=()=>board.classList.toggle('expanded')
+  net.stop=()=>leave(true)
+ }
  let scene,rig,cam,renderer,view
  const context=cv.getContext('webgl2',{antialias:true,alpha:false})
  if(context){
  renderer=new T.WebGLRenderer({canvas:cv,context,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.65))
  scene=new T.Scene();lights(scene);rig=new T.Group();scene.add(rig)
- cam=new T.PerspectiveCamera(57,1,.08,950);rig.add(cam);view=track3D(scene,ps,v,s)
- }else view=flatView(cv,ps,v)
+ cam=new T.PerspectiveCamera(57,1,.08,950);rig.add(cam);view=track3D(scene,ps,v,s,net?.others)
+ }else view=flatView(cv,ps,v,net?.others)
  let portrait=false
  function resize(){
  const w=root.clientWidth,h=root.clientHeight
@@ -57,9 +67,11 @@ export function drive(ps,exit){
  b.oncontextmenu=e=>e.preventDefault()
  }
  function reset(){s=initial(v);clear();hold=false;el('paused').hidden=true}
- function leave(){active=false;clear();window.removeEventListener('resize',resize);window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',blur)
- view.dispose();renderer?.dispose();root.remove();exit()}
+ function leave(silent=false){if(!active)return
+ active=false;clear();window.removeEventListener('resize',resize);window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',blur)
+ view.dispose();renderer?.dispose();root.remove();if(silent!==true)exit()}
  function pause(){
+ if(net)return
  if(hold&&!s.ended){hold=false;el('paused').hidden=true;return}
  hold=true;clear()
  let d=el('finish');d.innerHTML='<h2>'+(s.ended||'Pause')+'</h2><p>'+s.passed+' / '+s.course.length+(v.air?' anneaux':' arches')+' · '+s.time.toFixed(1)+' s</p><p>'+explain(v)+'</p>'
@@ -68,7 +80,7 @@ export function drive(ps,exit){
  }
  el('paused').hidden=false
  }
- function blur(){if(!hold)pause()}
+ function blur(){clear();if(net)net.control(inputs);else if(!hold)pause()}
  window.addEventListener('blur',blur);window.addEventListener('keydown',key);window.addEventListener('keyup',key)
  el('leave').onclick=leave;el('pause').onclick=pause;el('restart').onclick=reset
  let last=performance.now()
@@ -79,14 +91,31 @@ export function drive(ps,exit){
  inputs.gas=down('gas','KeyW','KeyZ','Space',v.air?'ShiftLeft':'ArrowUp');inputs.brake=down('brake','KeyS',v.air?'ControlLeft':'ArrowDown')
  inputs.pull=down('up','ArrowUp','KeyE')-down('down','ArrowDown','KeyC')
  inputs.turn=down('right','ArrowRight','KeyD')-down('left','ArrowLeft','KeyA','KeyQ')
- advance(v,s,inputs,dt)
+ let rank
+ if(net){
+  net.control(inputs);rank=net.sync(s,dt)
+  el('position').textContent=rank.position+(rank.position===1?'er':'e')+' / '+rank.names.length
+  const board=el('raceBoard')
+  const boardKey=net.frame.rank.map(p=>p.id+'-'+p.passed+'-'+p.done).join()
+  if(board.dataset.order!==boardKey){
+   board.dataset.order=boardKey;board.replaceChildren()
+   net.frame.rank.forEach((item,i)=>{
+    const line=document.createElement('div'),pilot=net.players.find(x=>x.id===item.id)
+    line.style.borderLeftColor=pilot.color
+    line.textContent=(i+1)+'. '+pilot.name+(pilot.id===net.me?' • toi':'')+'  ·  '+(item.done?'✓':item.reason?'–':item.passed)
+    board.append(line)
+   })
+  }
+  el('position').title=rank.names.join('  ·  ')
+  el('sign').className=rank.count?'count':rank.note?'note':''
+ }else advance(v,s,inputs,dt)
  let r=readout(v,s)
  el('points').textContent=r.score+'  ·  '+s.time.toFixed(1)+' s'
  el('meter').classList.toggle('slow',s.stall)
  el('km').textContent=r.speed;el('alt').textContent=v.air?'  |  '+r.alt+' m':''
- el('sign').textContent=r.info+(s.time?' · '+r.dist+' m':'')
+ el('sign').textContent=rank?.note||r.info+(s.time?' · '+r.dist+' m':'')
  if(renderer){view.update(s,rig,false);if(portrait){rig.position.y+=1.25;rig.rotation.x=-.055}renderer.render(scene,cam)}else view.paint(s)
- if(s.ended)pause()
+ if(s.ended&&!net)pause()
  }
  requestAnimationFrame(tick)
  }

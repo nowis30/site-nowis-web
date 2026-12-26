@@ -53,9 +53,9 @@ const featuredGames: FeaturedGame[] = [
   },
   {
     name: 'MécaFab',
-    eyebrow: 'Construction 3D · VR',
+    eyebrow: 'Construction 3D · 1 à 4',
     description:
-      'Assemble un buggy ou un avion, puis prends le volant ou les commandes ! Suis l’un des 20 plans ou invente ton propre véhicule dans le bac à sable.',
+      'Construis ton auto ou ton avion et défie tes amis en ligne ! Choisis parmi 20 plans ou crée ton véhicule dans le bac à sable. Mode solo et atelier VR inclus.',
     href: '/jeux/mecafab',
     cta: 'Jouer à MécaFab',
     image: '/jeux/mecafab/buggy.png',
