@@ -1,6 +1,6 @@
 import * as T from './three.js'
 import {V,camera,draw} from './engine.js'
-import {palette,part,names,hex,radius,terrain} from './world.js'
+import {palette,part,names,hex,radius,ceiling,terrain} from './world.js'
 import {ic} from './icons.js'
 import {clamp} from './physics.js'
 
@@ -12,7 +12,7 @@ export function buildWorld(done,tone){
  const $=s=>root.querySelector('#wh'+s),cv=root.querySelector('canvas'),ctx=cv.getContext('2d')
  const frames=new Map(),cache=new Map(),contacts=new Map(),sel=[],paints=[]
  let W,H,yaw=-Math.PI/4,zoom=1,cam,over=null,drag,anim,frame=0,closed=false
- const center=new V(0,1.1,0)
+ const center=new V()
  function sprite(p){
   const key=[p.t,p.c,p.r,yaw].join()
   if(!cache.has(key)){
@@ -24,11 +24,16 @@ export function buildWorld(done,tone){
   }
   return cache.get(key)
  }
- const widths=()=>Math.min(W/12,H/9,68)*zoom
+ // Frame the crane and the foreground between the header and the toolbox.
+ const header=$('Back').parentNode,shelf=root.querySelector('.whShelf'),hint=$('Hint')
  function drawWorld(){
   frame=0;if(closed)return
-  const size=widths(),now=performance.now(),top=$('Back').parentNode.offsetHeight
-  cam=camera(yaw,.59,center,size,W/2,(top+H-root.querySelector('.whShelf').offsetHeight)/2+12)
+  const now=performance.now(),top=header.offsetHeight
+  const bottom=Math.min(shelf.offsetTop,hint.offsetHeight?hint.offsetTop:H)
+  const available=Math.max(1,bottom-top)
+  const size=zoom*(land.slot?Math.min(W/12,Math.max(27,available/8),68)
+   :Math.min(W/17.5,Math.max(16,available/14.6),68))
+  cam=camera(yaw,.59,center,size,W/2,(top+bottom)/2)
   let bg=ctx.createLinearGradient(0,0,W*.3,H)
   bg.addColorStop(0,'#96defb');bg.addColorStop(1,'#368fdc');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H)
   const point=new V()
@@ -97,8 +102,8 @@ export function buildWorld(done,tone){
   over=null;paint()
  }
  function change(op){if(!op)return;anim={...op,time:performance.now()};tone(!op.remove);sync()}
- function reset(){zoom=1;yaw=-Math.PI/4;center.set(0,1.1,0);anim=null;sync()}
- function scale(x){zoom=clamp(x,.38,3.8);over=null;paint()}
+ function reset(){zoom=1;yaw=-Math.PI/4;center.set(0,land.slot?1.1:3,0);anim=null;sync()}
+ function scale(x){zoom=clamp(x,.38,6);over=null;paint()}
  function action(id,fn){const b=$(id);b.onclick=fn;b.title=b.getAttribute('aria-label')||b.textContent}
  for(let [i,n] of names.entries()){
   const b=document.createElement('button');b.setAttribute('aria-label',n)
@@ -137,8 +142,10 @@ export function buildWorld(done,tone){
   if(!cam||Math.hypot(a,b)<6&&!drag.moved)return
   drag.moved=true;over=null
   center.copy(drag.center).addScaledVector(cam.u,-a/cam.scale)
-  center.x=clamp(center.x-b*Math.sin(yaw)/(cam.scale*Math.sin(.59)),-radius,radius)
-  center.z=clamp(center.z-b*Math.cos(yaw)/(cam.scale*Math.sin(.59)),-radius,radius)
+  // Use screen elevation so the highest layer remains reachable at every edge.
+  center.x=clamp(center.x,-radius,radius)
+  center.z=clamp(center.z,-radius,radius)
+  center.y=clamp(drag.center.y+b/(cam.scale*Math.cos(.59)),-radius,ceiling+radius)
   paint()
  }
  cv.onpointercancel=cv.onpointerup=e=>{
