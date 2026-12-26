@@ -10,13 +10,16 @@ const el=(tag,label,cls='')=>{let e=document.createElement(tag);e.className=cls;
 const button=(label,fn,cls='blue wide')=>{let e=el('button',label,cls);e.onclick=fn;return e}
 const normalize=s=>s.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,'').slice(0,6)
 const launchCode=()=>normalize(new URLSearchParams(location.hash.slice(1)).get('course')||'')
+// Compare the fields used by the server, irrespective of property order or editor metadata.
+const sameParts=(a,b)=>a.length===b.length&&a.every((part,i)=>
+ ['t','c','x','y','z','rx','ry','rz'].every(k=>part[k]===b[i][k]))
 const format=s=>s.toFixed(2).replace('.',',')+' s'
 
 export function friends(api){
  const panel=$('friendsDialog'),body=$('friendsBody'),db=api.db
  const images=new Map()
  let socket,session,room,choices=[],choice,round,finish,closed=false,retry=0,waitStart=0,joining=false
- let code=launchCode(),nick='',pending,copyTimer,previous
+ let code=launchCode(),nick='',pending,copyTimer
  try{nick=localStorage.getItem('mf-nick')||''}catch{}
  const status=(s,bad=false)=>{let line=$('netStatus');if(line){line.textContent=s;line.classList.toggle('danger',bad)}}
  function picture(parts){
@@ -60,6 +63,7 @@ export function friends(api){
   setup(!!code)
  }
  function picker(where,inRoom){
+  const confirmed=choice
   let card=el('div','','driverCard'),sel=el('select',''),img=el('div','','garagePhoto'),stats=el('div','','garageStats')
   sel.ariaLabel='Choisis ton véhicule'
   let options=inRoom?choices.filter(c=>c.parts.some(p=>['wing','body','prop'].includes(p.t))===room.air):choices
@@ -72,7 +76,7 @@ export function friends(api){
   sel.onchange=()=>{
    choice=options[Number(sel.value)];show()
    let v=measure(choice.parts)
-   if(v.problems.length){status(v.problems[0],true);if(inRoom){choice=previous;sel.value=String(options.indexOf(choice));show()}return}
+   if(v.problems.length){status(v.problems[0],true);if(inRoom){choice=confirmed;sel.value=String(options.indexOf(choice));show()}return}
    status('')
    if(inRoom){sel.disabled=true;send({type:'car',parts:choice.parts})}
   }
@@ -116,8 +120,7 @@ export function friends(api){
   room=msg;finish=null
   const me=room.players.find(p=>p.id===session.id),owner=room.host===session.id
   if(!me)return close()
-  choice=choices.find(c=>JSON.stringify(c.parts)===JSON.stringify(me.parts))||previous||choice
-  previous=choice
+  if(!sameParts(choice.parts,me.parts))choice=choices.find(c=>sameParts(c.parts,me.parts))||choice
   title(room.air?'Course aérienne':'Course sur circuit')
   let banner=el('div','','net-share')
   const link=invite()
