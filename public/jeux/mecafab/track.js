@@ -164,7 +164,7 @@ export function lights(scene){
  let sun=new T.DirectionalLight(0xfff7df,2.09);sun.position.set(-60,80,26);scene.add(sun)
 }
 export function clean(g){g.traverse(m=>{if(m.isMesh||m.isLine||m.isSprite){m.geometry.dispose();m.material.map?.dispose();m.material.dispose()}});g.removeFromParent()}
-export function track3D(scene,ps,v,s,others=[]){
+export function track3D(scene,ps,v,s,others=[],interior=null){
  const world=course(v.air),deco=new T.Group(),root=new T.Group()
  scene.fog=new T.FogExp2(0xbbe1ff,.0038)
  scene.add(root)
@@ -201,13 +201,19 @@ export function track3D(scene,ps,v,s,others=[]){
  root.add(g);return g
  })
  const craft=new T.Group(),body=new T.Group(),original=assemble(ps),box=bounds(original),center=box.getCenter(new V())
- let spin=[]
+ let spin=[],exterior
+ const shell=new T.Group()
  for(let [i,g] of original.children.slice().entries()){
- let q=ps[i];if(!rolling.includes(q.t)&&q.t!=='prop')continue
+ let q=ps[i];if(!rolling.includes(q.t)&&q.t!=='prop'){
+  if(interior?.obstructs(q,g))shell.add(g)
+  continue
+ }
  g.removeFromParent();g.position.set(0,0,0);g.rotation.set(0,0,0)
  let mesh=batch(g);mesh.position.set(q.x,q.y,q.z);body.add(mesh);spin.push([mesh,q])
  }
- body.add(batch(original));body.position.set(-center.x,-box.min.y,-center.z)
+ if(shell.children.length){exterior=batch(shell);body.add(exterior)}
+ if(original.children.length)body.add(batch(original))
+ body.position.set(-center.x,-box.min.y,-center.z)
  const axis=new T.Group();axis.add(body);axis.rotation.y=-Math.PI/2;axis.scale.setScalar(.55);craft.add(axis);root.add(craft)
  let shade=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x172b42,transparent:true,opacity:.28}))
  shade.rotation.x=-Math.PI/2;shade.scale.set(1.58,2.36,1);root.add(shade)
@@ -232,6 +238,11 @@ export function track3D(scene,ps,v,s,others=[]){
   g.position.set(q.x,q.y+.15,-q.z);g.rotation.y=-q.heading
   model.rotation.set(q.pitch,-Math.PI/2,-q.bank,'XYZ')
   model.material.transparent=true;model.material.opacity=distance<2.3?.3:1
+  if(interior?.inside&&distance<3.5){
+   model.material.opacity=clamp((distance-1.25)/2.25,0,1)
+   name.visible=distance>2.5
+  }else name.visible=true
+  model.material.depthWrite=model.material.opacity===1
   const f=clamp((distance+9)*.139,1.7,9);name.scale.set(f,f*.22,1)
  }
  checkpoints.forEach((g,i)=>{g.visible=i>=s.gate&&i<s.gate+3;g.children[0].material.color.setHex(i===s.gate?0xffb11c:0xc5faff)})
@@ -240,8 +251,8 @@ export function track3D(scene,ps,v,s,others=[]){
  shade.position.set(s.x,.114,-s.z);shade.rotation.z=-s.heading
  let dist=v.air?12.8:9.25
  rig.position.set(s.x-Math.sin(s.heading)*dist,s.y+(v.air?4.45:3.76),-s.z+Math.cos(s.heading)*dist)
- rig.rotation.y=-s.heading
- if(!vr)rig.rotation.x=-.116
+ rig.rotation.set(vr?0:-.116,-s.heading,0)
  }
+ interior?.install({craft,body,spin,exterior})
  return {update,dispose(){clean(root);scene.fog=null}}
 }

@@ -69,8 +69,9 @@ export function headsetRoom({text,button,rect,show,preview,home,race}){
    button('Précédent',56,386,298,()=>cycle(-1))
    button('Suivant',1246,386,298,()=>cycle(1))
   }
-  text('Gâchettes   •   Droite pour accélérer, gauche pour freiner',800,533,36)
-  text('Manche gauche pour tourner'+(room.air?'   •   Tire le droit pour monter':''),800,588,36)
+  text('Gâchettes   •   Droite pour accélérer, gauche pour freiner',800,509,35)
+  text('Manche gauche pour tourner'+(room.air?'   •   Tire le droit pour monter':''),800,564,35)
+  text('X pour changer de vue   •   Y pour recentrer   •   Maintiens B pour quitter',800,619,34,'#175cca')
   const hint=room.players.length<2?'Donne le code à tes amis pour qu’ils te rejoignent.':
    all?owner?'Tout le monde est prêt !':'L’hôte va donner le départ.':'Chaque pilote doit confirmer son véhicule.'
   text(message||hint,800,689,38,error?'#b43a26':'#045d58')

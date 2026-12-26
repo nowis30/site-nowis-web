@@ -1,3 +1,4 @@
+import {cockpit} from './cockpit.js'
 import {headsetRoom} from './vr-room.js'
 import * as T from './three.js'
 import {plans,defs,assemble,P} from './parts.js'
@@ -8,7 +9,7 @@ export async function enterXR(api){
  if(!navigator.xr)throw Error('Ouvre MécaFab dans le navigateur du casque pour utiliser la VR.')
  const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']})
  let renderer,scene,rig,cam,finished=false,world,menu,model,stage='home',inputs=[],last=0,page=0,partsPage=0,current=api.plan,sel=-1,vrstate,veh,building=false,delay=0,prevA=false,prevB=false
- let view,drawRoom,net=null,quitRace,rank,holdB=0
+ let cabin,prevX=false,prevY=false,firstPerson=true,view,drawRoom,net=null,quitRace,rank,holdB=0
  const db=api.db,slot=()=>db.slots[db.slot],parts=()=>current<0?slot():plans[current][3]
  if(current<0)sel=slot().length-1
  const dispose=()=>{
@@ -120,11 +121,13 @@ export async function enterXR(api){
  })
  button('Retour',55,785,474,home);button('Suite  ·  '+(partsPage+1)+' / 3',555,785,480,()=>{partsPage=(partsPage+1)%3;refresh()},true)
  }else if(stage==='ready'){
- text(veh.air?'Vol d’essai':'Essai sur circuit',800,106,62)
- text('Gâchette droite pour accélérer  •  gauche pour freiner',800,258)
- text('Manche gauche pour tourner'+(veh.air?'  •  Tire le droit pour monter':''),800,362)
- text('Bouton A pour repartir  •  B pour revenir à l’atelier',800,474)
- text(veh.air?'Vitesse de décollage   '+Math.ceil(veh.stall*3.6)+' km/h':'Ralentis avant les virages',800,590,39,'#1065e8')
+ text(veh.air?'Vol d’essai':'Essai sur circuit',800,83,58)
+ text('Gâchette droite pour accélérer  •  gauche pour freiner',800,206)
+ text('Manche gauche pour tourner'+(veh.air?'  •  Tire le droit pour monter':''),800,300)
+ text('Bouton A pour repartir  •  B pour revenir à l’atelier',800,394)
+ button(firstPerson?(veh.air?'Vue cockpit':'Vue au volant'):'Vue extérieure',68,490,478,()=>{firstPerson=!firstPerson;refresh()},true)
+ text('X pour changer de vue   •   Y pour recentrer',1040,535,37,'#14345c',920)
+ text(veh.air?'Vitesse de décollage   '+Math.ceil(veh.stall*3.6)+' km/h':'Ralentis avant les virages',800,651,38,'#1065e8')
  button('Retour',130,725,550,home);button('Départ',724,725,735,launch,true)
  }else{
  text(name,800,67,52)
@@ -171,14 +174,29 @@ export async function enterXR(api){
  }
  tex.needsUpdate=true
  }
+ function setCamera(value){
+  firstPerson=value;cabin.setView(value)
+  if(value){
+   cabin.seat.add(hudPanel)
+   hudPanel.position.set(0,-.184,-.631);hudPanel.scale.setScalar(.337)
+  }else{
+   rig.add(hudPanel);hudPanel.position.set(0,.63,-2.25);hudPanel.scale.setScalar(1)
+  }
+  hudPanel.material.depthTest=value
+  hudPanel.material.transparent=!value
+  hudPanel.material.needsUpdate=true
+ }
  function launch(ps=parts()){
   if(model)clean(model);model=null
   stage='test';boxes=[];vrstate=initial(veh);holdB=0
   rank=net?.sync(vrstate,0)
-  world=track3D(scene,ps,veh,vrstate,net?.others)
+  cabin=cockpit(ps,veh.air)
+  world=track3D(scene,ps,veh,vrstate,net?.others,cabin)
+  setCamera(firstPerson)
   delay=performance.now()+500;menu.visible=false;hudPanel.visible=true;hud()
  }
  function resetTrack(){
+  rig.add(hudPanel);cabin=null
   world?.dispose();world=null;net=null;rank=null;quitRace=null;holdB=0
   rig.position.set(0,0,0);rig.rotation.set(0,0,0)
   menu.visible=true;hudPanel.visible=false;delay=performance.now()+350
@@ -197,23 +215,27 @@ export async function enterXR(api){
   d.font='900 36px Round, sans-serif';d.fillStyle='#ffdd75'
   const info=r.info+(s.time?'   '+r.dist+' m':'')
   const hint=holdB?'Quitter dans '+Math.ceil((1-holdB)*10)/10+' s':rank?.note||s.ended||info
-  d.fillText(hint+(net?(rank?.note||holdB?'':'   •   Maintiens B pour quitter'):'   •   A  Repartir    B  Atelier'),576,112,1104)
+  if(firstPerson){
+   d.fillText(hint,576,112,1104)
+  }else d.fillText(hint+(net?(rank?.note||holdB?'':'   •   Maintiens B pour quitter'):'   •   A  Repartir    B  Atelier'),576,112,1104)
   map.needsUpdate=true
  }
  let lastHud=0
  if(api.fromLobby)enterFriends()
  else refresh()
- renderer.setAnimationLoop(t=>{
+ renderer.setAnimationLoop((t,xrFrame)=>{
  const dt=clamp((t-last)/1000,0,.09);last=t
  let l,r
  for(let src of session.inputSources)if(src.gamepad){if(src.handedness==='left')l=src.gamepad;else r=src.gamepad}
  const axis=(p,j)=>{let v=p?.axes[j]||0;return Math.abs(v)>.13?v:0}
- const A=r?.buttons[4]?.pressed||l?.buttons[4]?.pressed,B=r?.buttons[5]?.pressed||l?.buttons[5]?.pressed
+ const A=r?.buttons[4]?.pressed,B=r?.buttons[5]?.pressed
+ const X=l?.buttons[4]?.pressed,Y=l?.buttons[5]?.pressed
  if(stage==='test'){
  holdB=net&&B?holdB+dt:0
  if(net&&holdB>=1)quitRace()
  else if(!net&&B&&!prevB)back()
  else{
+ if(X&&!prevX)setCamera(!firstPerson)
  if(!net&&A&&!prevA)vrstate=initial(veh)
  let controls=empty()
  if(performance.now()>delay&&(!session.visibilityState||session.visibilityState==='visible')){
@@ -224,13 +246,17 @@ export async function enterXR(api){
   net.control(controls);rank=net.sync(vrstate,dt)
  }else advance(veh,vrstate,controls,dt)
  world.update(vrstate,rig,true)
+ const recenter=Y&&!prevY
+ const space=renderer.xr.getReferenceSpace?.()
+ const pose=firstPerson&&(recenter||cabin.needsOrigin)&&space&&xrFrame?.getViewerPose(space)?.transform
+ cabin.update(rig,controls,dt,pose,recenter,vrstate.speed)
  if(t-lastHud>90){lastHud=t;hud()}
  }
  }else if(model){
  yaw+=axis(l,2)*dt*2;pitch=clamp(pitch+axis(l,3)*dt*1.4,-1,1)
  model.rotation.set(pitch,-yaw,0,'XYZ')
  }
- prevA=A;prevB=B
+ prevA=A;prevB=B;prevX=X;prevY=Y
  rig.updateMatrixWorld(true)
  for(let {c,line,dot} of inputs){
  line.visible=stage!=='test';dot.visible=false
