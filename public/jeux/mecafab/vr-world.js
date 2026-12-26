@@ -5,8 +5,8 @@ import {clamp} from './physics.js'
 import {terrain,part,names,palette,hex,radius} from './world.js'
 
 // A shared plot, displayed as a movable scale model. All positions stay on the same grid.
-export function worldTable(scene,{button,text,rect,refresh,exit}){
- const land=terrain(),pivot=new T.Group(),map=new T.Group()
+export function worldTable(scene,{button,text,rect,refresh,exit,shared,invite}){
+ const land=shared?.land||terrain(),pivot=new T.Group(),map=new T.Group()
  scene.add(pivot);pivot.add(map)
  const board=group()
  for(let x=-radius;x<=radius;x++)for(let z=-radius;z<=radius;z++){
@@ -20,6 +20,8 @@ export function worldTable(scene,{button,text,rect,refresh,exit}){
   const marker=new T.Mesh(new T.BoxGeometry(1.025,1.025,1.025),new T.MeshBasicMaterial({transparent:true,opacity:.53,depthWrite:false}))
   marker.visible=false;map.add(marker);return marker
  })
+ const start=new T.ArrowHelper(new V(0,0,-1),new V(),1,0xffc700,.53,.55)
+ start.visible=false;map.add(start)
  const prototypes=new Map(),batches=new Map(),inverse=new T.Matrix4(),ray=new T.Ray()
  let scale=.098,focus=new V(),rotation=.43
  function place(){
@@ -28,6 +30,12 @@ export function worldTable(scene,{button,text,rect,refresh,exit}){
   pivot.updateMatrixWorld(true);inverse.copy(map.matrixWorld).invert()
  }
  function rebuild(){
+  start.visible=!!shared?.map.route.length
+  if(start.visible){
+   const {size,route}=shared.map,[x,z,a]=route[0]
+   start.position.set(x/size-Math.sin(a)*.45,1.08,-z/size+Math.cos(a)*.45)
+   start.setDirection(new V(Math.sin(a),0,-Math.cos(a)))
+  }
   const sets=new Map()
   for(let p of land.items.values()){
    let k=p.t*8+p.c
@@ -75,8 +83,9 @@ export function worldTable(scene,{button,text,rect,refresh,exit}){
   function b(label,x,y,w,fn,on=false,h=82){
    button(label,x,y,w,()=>{fn();refresh()},on,h)
   }
-  b('Atelier',19,16,203,exit)
-  b(land.label+'  ⇄',238,16,336,()=>{land.swap();reset();rebuild()})
+  b(shared?'Salon':'Atelier',19,16,203,exit)
+  if(shared)b('Piloter',238,16,336,shared.ride,true)
+  else b(land.label+'  ⇄',238,16,336,()=>{land.swap();reset();rebuild()})
   b('Annuler',591,16,222,()=>{if(land.undo())rebuild()})
   b('Rétablir',829,16,230,()=>{if(land.redo())rebuild()})
   b('Vue ↻',1075,16,225,()=>{rotation+=Math.PI/2;place()})
@@ -99,10 +108,14 @@ export function worldTable(scene,{button,text,rect,refresh,exit}){
   b('+',1104,221,120,()=>{scale=clamp(scale*1.32,.048,.23);place()})
   text(land.items.size+(land.items.size===1?' pièce':' pièces'),1410,260,37,'#1c4381',300)
   text(land.warning||(land.mode==='add'?'Vise le sol ou une face pour poser la pièce.':land.mode==='move'?'Choisis le nouveau centre de ta maquette.':'Vise la pièce à démonter.'),800,366,40)
-  text('Pince ou appuie sur la gâchette pour valider. Déplacer rapproche la zone choisie.',800,434,31,'#365b88')
+  if(shared)text(shared.code+'   •   '+shared.people+' en ligne   •   '+shared.map.label,800,435,32,'#1554ad')
+  else if(invite)b('Entre amis',565,403,470,invite,true,72)
+  else text('Pince ou appuie sur la gâchette pour valider. Déplacer rapproche la zone choisie.',800,434,31,'#365b88')
  }
  rebuild()
+ if(shared)shared.change=()=>{rebuild();refresh()}
  return {point,toolbar,dispose(){
+  if(shared)shared.change=null
   for(const m of batches.values()){m.removeFromParent();m.dispose()}
   for(const m of prototypes.values())clean(m)
   clean(pivot)

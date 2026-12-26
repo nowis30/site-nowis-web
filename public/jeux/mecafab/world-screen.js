@@ -4,8 +4,8 @@ import {palette,part,names,hex,radius,ceiling,terrain} from './world.js'
 import {ic} from './icons.js'
 import {clamp} from './physics.js'
 
-export function buildWorld(done,tone){
- const land=terrain(),root=document.createElement('section')
+export function buildWorld(done,tone,shared=null,invite=null){
+ const land=shared?.land||terrain(),root=document.createElement('section')
  root.id='universe';root.setAttribute('aria-label','Mon monde')
  root.innerHTML='<canvas aria-label="Terrain de construction"></canvas><div class="wh"><button id="whBack">'+ic('left')+'Atelier</button><button id="whLand"></button><span id="whCount"></span><button id="whUndo" aria-label="Annuler">'+ic('undo')+'</button><button id="whRedo" aria-label="Rétablir">'+ic('redo')+'</button></div><div class="whZoom"><button aria-label="Zoom avant" id="whIn">'+ic('plus')+'</button><button aria-label="Zoom arrière" id="whOut">'+ic('minus')+'</button><button id="whView" aria-label="Tourner la vue">'+ic('turn')+'</button><button id="whHome" aria-label="Recentrer">'+ic('cube')+'</button></div><div id="whHint" role="status"></div><div class="whShelf"><div class="whTools"><button id="whAdd">'+ic('plus',18)+'Poser</button><button id="whDel">'+ic('trash',18)+'Retirer</button><button id="whTurn">'+ic('redo',18)+'Pivoter</button><div id="whPaint"></div></div><div id="whParts"></div></div>'
  document.body.append(root)
@@ -13,6 +13,16 @@ export function buildWorld(done,tone){
  const frames=new Map(),cache=new Map(),contacts=new Map(),sel=[],paints=[]
  let W,H,yaw=-Math.PI/4,zoom=1,cam,over=null,drag,anim,frame=0,closed=false
  const center=new V()
+ if(shared){
+  $('Back').textContent='‹ Salon'
+  $('Land').textContent='Piloter'
+  $('Land').className='on'
+  shared.change=m=>{sync();if(m?.piece)tone(!m.remove)}
+ }else if(invite){
+  const b=document.createElement('button');b.id='whShare';b.className='on'
+  b.textContent='Entre amis';b.onclick=()=>{exit();invite()}
+  $('Back').after(b)
+ }
  function sprite(p){
   const key=[p.t,p.c,p.r,yaw].join()
   if(!cache.has(key)){
@@ -73,6 +83,16 @@ export function buildWorld(done,tone){
    ctx.drawImage(sprite(p),x-w/2,y-w/2-h,w,w)
    ctx.globalAlpha=1
   }
+  if(shared?.map.route.length){
+   const {size,route}=shared.map,[x,z,a]=route[0]
+   const [u,v]=xy(x/size,1.12,-z/size)
+   const dest=xy(x/size+Math.sin(a),1.12,-z/size-Math.cos(a))
+   ctx.save();ctx.translate(u,v);ctx.rotate(Math.atan2(dest[1]-v,dest[0]-u))
+   const r=clamp(cam.scale*.44,9,26)
+   ctx.lineWidth=2.5
+   path([[r,0],[-r,-r*.68],[-r*.52,0],[-r,r*.68]],'#ffda35','#102953')
+   ctx.restore()
+  }
   if(over){
    const col=land.mode==='remove'?'#ff3c2e':'#0b6eea'
    ctx.lineWidth=2.6
@@ -88,11 +108,16 @@ export function buildWorld(done,tone){
   cv.width=W*r;cv.height=H*r;ctx.setTransform(r,0,0,r,0,0);paint()
  }
  function sync(){
-  $('Land').textContent=land.label+'  ⇄';$('Count').textContent=land.items.size+' pièce'+(land.items.size===1?'':'s')
+  if(!shared)$('Land').textContent=land.label+'  ⇄'
+  $('Count').textContent=land.items.size+' pièce'+(land.items.size===1?'':'s')
   $('Undo').disabled=!land.canUndo;$('Redo').disabled=!land.canRedo
   $('Add').className=land.mode==='add'?'on':'';$('Del').className=land.mode==='remove'?'on red':''
   $('Turn').disabled=land.mode==='remove'
   $('Hint').textContent=land.warning||(land.mode==='remove'?'Touche une pièce pour la retirer.':'Touche le sol ou une face pour construire. Glisse pour explorer.')
+  if(shared){
+   $('Count').textContent=shared.code+' · '+shared.people+' en ligne'
+   $('Hint').textContent=land.warning||((land.mode==='remove'?'Retirer':'Poser')+' · '+shared.map.label)
+  }
   sel.forEach((b,i)=>{
    b.className=land.t===i&&land.mode==='add'?'on':''
    const s=sprite({t:i,c:land.c,r:land.r})
@@ -117,7 +142,7 @@ export function buildWorld(done,tone){
   b.onclick=()=>{land.c=i;land.mode='add';sync()}
   $('Paint').append(b);paints.push(b)
  })
- action('Land',()=>{land.swap();reset()});$('Land').title='Changer de terrain'
+ action('Land',()=>{if(shared)return shared.ride();land.swap();reset()});$('Land').title=shared?'Se promener':'Changer de terrain'
  action('In',()=>scale(zoom*1.25));action('Out',()=>scale(zoom*.8))
  action('View',()=>{yaw+=Math.PI/2;if(yaw>Math.PI)yaw-=2*Math.PI;sync()})
  action('Home',reset);action('Turn',()=>{land.turn();sync()})
@@ -161,10 +186,12 @@ export function buildWorld(done,tone){
   if(e.key==='Escape')exit()
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();change(e.shiftKey?land.redo():land.undo())}
  }
- function exit(){
+ function exit(silent=false){
+  if(closed)return
+  if(shared)shared.change=null
   closed=true;cancelAnimationFrame(frame);window.removeEventListener('keydown',key)
-  window.removeEventListener('resize',resize);root.remove();done()
+  window.removeEventListener('resize',resize);root.remove();if(silent!==true)done()
  }
  window.addEventListener('keydown',key);window.addEventListener('resize',resize)
- action('Back',exit);resize();reset()
+ action('Back',exit);resize();reset();return ()=>exit(true)
 }

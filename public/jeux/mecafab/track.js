@@ -1,3 +1,4 @@
+import {scenery,groundView} from './scenery.js'
 import * as T from './three.js'
 import {assemble} from './parts.js'
 import {camera,draw,bounds,frame,V} from './engine.js'
@@ -29,9 +30,9 @@ export function course(air){
  return {trees,road,hills,buoys}
 }
 // Vue logicielle pour les appareils sans accélération WebGL.
-export function flatView(cv,ps,v,others=[]){
+export function flatView(cv,ps,v,others=[],shared=null){
  let ctx=cv.getContext('2d'),obj=assemble(ps),sprite=document.createElement('canvas'),cx=sprite.getContext('2d'),last=''
- const world=course(v.air),cache=new Map()
+ const world=shared?{trees:[],road:[],hills:[],buoys:[]}:course(v.air),cache=new Map()
  const rivals=others.map(player=>{
    const g=assemble(player.parts),img=document.createElement('canvas')
    const c=camera(Math.PI/2,.28),b=frame(g,c)
@@ -62,6 +63,7 @@ export function flatView(cv,ps,v,others=[]){
  let [X,Y,k]=p;poly('#83b4c4',[[X-105*k,Y],[X,Y-ht*k],[X+105*k,Y]])
  poly('#b1d5db',[[X,Y-ht*k],[X+105*k,Y],[X+30*k,Y]])}
  const emit=[]
+ if(shared)groundView(ctx,project,poly,emit,shared.map,s)
  for(let i=1;i<world.road.length;i++){
  let a=world.road[i-1],b=world.road[i],w=a.w
  let p=project(a.x,a.z)
@@ -89,7 +91,7 @@ export function flatView(cv,ps,v,others=[]){
  let p=project(x,z,y);if(!p)return
  let [X,Y,k]=p,col=i===s.gate?'#ffb317':'#d4f5ff'
  emit.push([k,()=>{
- if(v.air){ctx.beginPath();ctx.arc(X,Y,11*k,0,tau);ctx.lineWidth=k*1.1;ctx.strokeStyle=col;ctx.stroke()}
+ if(v.air){ctx.beginPath();ctx.arc(X,Y,(shared?42:11)*k,0,tau);ctx.lineWidth=k*1.1;ctx.strokeStyle=col;ctx.stroke()}
  else{
  let l=project(x-9*Math.cos(a),z+9*Math.sin(a)),r=project(x+9*Math.cos(a),z-9*Math.sin(a))
  if(!l||!r)return
@@ -164,8 +166,8 @@ export function lights(scene){
  let sun=new T.DirectionalLight(0xfff7df,2.09);sun.position.set(-60,80,26);scene.add(sun)
 }
 export function clean(g){g.traverse(m=>{if(m.isMesh||m.isLine||m.isSprite){m.geometry.dispose();m.material.map?.dispose();m.material.dispose()}});g.removeFromParent()}
-export function track3D(scene,ps,v,s,others=[],interior=null){
- const world=course(v.air),deco=new T.Group(),root=new T.Group()
+export function track3D(scene,ps,v,s,others=[],interior=null,shared=null){
+ const world=shared?{trees:[],road:[],hills:[],buoys:[]}:course(v.air),deco=new T.Group(),root=new T.Group()
  scene.fog=new T.FogExp2(0xbbe1ff,.0038)
  scene.add(root)
  const geo=new Map(),mats=new Map()
@@ -177,7 +179,11 @@ export function track3D(scene,ps,v,s,others=[],interior=null){
  const block=(w,h,d,col,x,y,z,rot)=>item('b',()=>new T.BoxGeometry(),col,x,y,z,rot).scale.set(w,h,d)
  function cone(r,h,x,y,z,col){item('c',()=>new T.ConeGeometry(1,1,7),col,x,y,z).scale.set(r,h,r)}
  function ball(r,x,y,z,col){item('s',()=>new T.IcosahedronGeometry(1,1),col,x,y,z).scale.setScalar(r)}
- block(4400,1,4400,0x81c963,0,-.52,500)
+ const town=shared?scenery(root,shared,batch):null
+ if(shared){
+  scene.fog.density=v.air?.00165:.004
+  block(6000,1,6000,0x45acd5,0,-1.21,0)
+ }else block(4400,1,4400,0x81c963,0,-.52,500)
  for(let [x,z,h] of world.trees){block(.7,h*.48,.7,0x865435,x,h*.24,z);cone(.36*h,.74*h,x,h*.59,z,0x188350);cone(.265*h,.65*h,x,h*.91,z,0x32ae63)}
  for(let [x,z,h] of world.hills)cone(120,h,x,h/2-1,z,0x6995ab)
  for(let [x,z,y] of world.buoys){ball(4.6,x,y,z,0xff5520);block(2,2,2,0xa36633,x,y-5,z);item('band',()=>new T.CylinderGeometry(4.64,4.64,1.65,16),0xffdc47,x,y,z)}
@@ -194,7 +200,7 @@ export function track3D(scene,ps,v,s,others=[],interior=null){
  let checkpoints=s.course.map(([x,z,a,y])=>{
  let g=new T.Group();g.position.set(x,y,-z);g.rotation.y=-a
  const mat=new T.MeshBasicMaterial({color:0xffb117})
- if(v.air)g.add(new T.Mesh(new T.TorusGeometry(11,.59,8,48),mat))
+ if(v.air)g.add(new T.Mesh(new T.TorusGeometry(shared?42:11,shared?1.3:.59,8,48),mat))
  else for(let j of [-1,0,1]){
  let b=new T.Mesh(new T.BoxGeometry(j?.76:19,j?7:1.28,.76),mat)
  b.position.set(j*9,j?3.5:7.47,0);g.add(b)}
@@ -231,6 +237,7 @@ export function track3D(scene,ps,v,s,others=[],interior=null){
   return {player,g,model,name}
  })
  function update(s,rig,vr){
+ town?.draw()
  for(const {player,g,model,name} of rivals){
   let q=player.s;g.visible=!!q&&!q.ended
   if(!g.visible)continue
@@ -254,5 +261,5 @@ export function track3D(scene,ps,v,s,others=[],interior=null){
  rig.rotation.set(vr?0:-.116,-s.heading,0)
  }
  interior?.install({craft,body,spin,exterior})
- return {update,dispose(){clean(root);scene.fog=null}}
+ return {update,dispose(){town?.dispose();clean(root);scene.fog=null}}
 }

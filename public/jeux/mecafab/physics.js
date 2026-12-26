@@ -1,3 +1,4 @@
+import {constrain} from './circuit.js'
 import {V,bounds} from './engine.js'
 import {assemble} from './parts.js'
 export const clamp=(x,l,h)=>Math.max(l,Math.min(h,x))
@@ -65,7 +66,8 @@ export function gates(air){
 export function initial(v){
  return {x:0,z:0,y:0,heading:0,speed:0,vy:0,yaw:0,bank:0,pitch:0,slip:0,time:0,gate:0,passed:0,course:gates(v.air),off:false,ended:'',spin:0,roll:0,stall:false}
 }
-export function step(v,s,input,dt){
+export function step(v,s,input,dt,map=null){
+ const oldX=s.x,oldZ=s.z
  if(s.ended)return
  const {gas,brake,turn,pull}=input, g=9.81,air=v.air
  if(!s.time&&!gas&&!brake)return
@@ -95,9 +97,9 @@ export function step(v,s,input,dt){
  s.y=0;s.vy=0
  }
  if(s.y>190){s.y=190;s.vy=Math.min(0,s.vy)}
- if(Math.abs(s.x)>450||s.z< -150||s.z>1510)s.ended='Hors de la zone de vol'
+ if(!map&&(Math.abs(s.x)>450||s.z< -150||s.z>1510))s.ended='Hors de la zone de vol'
  }else{
- let dirt=routeDist(s.x,s.z)>8.5;s.off=dirt
+ let dirt=map?!map.street(Math.round(s.x/map.size),Math.round(-s.z/map.size)):routeDist(s.x,s.z)>8.5;s.off=dirt
  const friction=v.grip*(dirt?.58:1)*(1+v.spoiler*speed*speed*.00016)
  let drive=gas*Math.min(6700*v.drive/(.48+v.radius*.55),118000*v.drive/Math.max(speed,1))
  let stopping=brake?(s.speed>0?11:3.8):0
@@ -113,17 +115,18 @@ export function step(v,s,input,dt){
  s.yaw+=(clamp(desired,-limit/Math.max(speed,1),limit/Math.max(speed,1))-s.yaw)*dt*5
  s.slip+=(clamp((lat-limit)*.108,0,3.6)*Math.sign(desired)-s.slip)*dt*4
  s.bank+=(-s.yaw*s.speed*.012*v.height-s.bank)*dt*6
- if(routeDist(s.x,s.z)>90)s.ended='Hors du circuit'
+ if(!map&&routeDist(s.x,s.z)>90)s.ended='Hors du circuit'
  }
  s.heading+=s.yaw*dt
  s.x+=dt*(Math.sin(s.heading)*s.speed-Math.cos(s.heading)*s.slip)
  s.z+=dt*(Math.cos(s.heading)*s.speed+Math.sin(s.heading)*s.slip)
  s.spin+=s.speed*dt/(v.radius*.55||.4)
+ if(map)constrain(s,map,oldX,oldZ)
  let gate=s.course[s.gate]
  if(gate){
  let d=Math.hypot(s.x-gate[0],s.z-gate[1],s.y-gate[3])
- if(d<(air?11:10)){s.gate++;s.passed++}
- else if(air&&s.z>gate[1]+11)s.gate++
+ if(d<(map&&air?42:air?11:10)){s.gate++;s.passed++}
+ else if(!map&&air&&s.z>gate[1]+11)s.gate++
  if(s.gate===s.course.length)s.ended=air?'Vol terminé':'Tour terminé'
  }
 }

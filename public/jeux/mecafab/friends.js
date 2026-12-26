@@ -1,3 +1,5 @@
+import {sources,sharedPlot} from './shared-plot.js'
+import {buildWorld} from './world-screen.js'
 import {plans,assemble} from './parts.js'
 import {thumb} from './engine.js'
 import {measure,initial,clamp} from './physics.js'
@@ -18,7 +20,36 @@ const format=s=>s.toFixed(2).replace('.',',')+' s'
 export function friends(api){
  const panel=$('friendsDialog'),body=$('friendsBody'),db=api.db
  const images=new Map()
- let xr=null,entering=false
+ let xr=null,entering=false,shared=null,editor=null,variants=[],variant=0
+ function endEditor(){
+  const cleanup=editor;editor=null;cleanup?.()
+ }
+ function workshop(){
+  const done=()=>{editor=null;lobby(room)}
+  shared.ride=()=>send({type:'ride',on:true})
+  shared.note('')
+  editor=xr?xr.edit(shared,done):buildWorld(done,api.tone,shared)
+  if(panel.open)panel.close()
+ }
+ function record(m){
+  if(!shared)shared=sharedPlot(send,()=>{})
+  if(!shared.receive(m)){socket?.close();return}
+  if(m.type==='patch'&&!round&&!editor&&room?.type==='lobby'){
+   const me=room.players.find(p=>p.id===session.id)
+   if(!me?.ready){
+    if(xr)lobby(room)
+    else freshness()
+   }
+  }
+ }
+ function freshness(){
+  const label=$('sharedInfo')
+  if(!label||!shared)return
+  const map=shared.map
+  label.textContent=map.label+' · '+shared.land.items.size+' pièces'
+  label.classList.toggle('warn',!!map.error)
+  if($('sharedReady'))$('sharedReady').disabled=!!map.error
+ }
  let socket,session,room,choices=[],choice,round,finish,closed=false,retry=0,waitStart=0,joining=false
  let code=launchCode(),nick='',pending,copyTimer
  try{nick=localStorage.getItem('mf-nick')||''}catch{}
@@ -41,6 +72,7 @@ export function friends(api){
  }
  function send(m){if(socket?.readyState===1)socket.send(JSON.stringify(m))}
  function close(){
+  endEditor();shared=null;variant=0
   closed=true;clearTimeout(retry);clearTimeout(copyTimer)
   send({type:'leave'});socket?.close();socket=null;session=room=finish=null
   if(round){let r=round;round=null;r.stop?.()}
@@ -53,12 +85,13 @@ export function friends(api){
  }
  panel.oncancel=e=>{e.preventDefault();close()}
  $('friendsClose').onclick=close
- function open(){
+ function open(world=false){
+  variant=world===true?1:0
   if(round||panel.open||xr)return
   api.prepare();api.busy(true);loadChoices(api.current())
  }
  function loadChoices(current){
-  closed=false;images.clear()
+  closed=false;images.clear();variants=[{label:'Course classique'},...sources()]
   choices=db.slots.map((ps,i)=>({parts:ps,label:'Atelier '+(i+1)+' · ma création'})).filter(c=>c.parts.length)
   plans.forEach(([name,,kind,parts],i)=>{
    if(['roule','vole'].includes(kind)&&(i===0||i===1||db.won.includes(i)))choices.push({label:name+(db.won.includes(i)?' · terminé':i?' · prêt à voler':' · prêt à rouler'),parts})
@@ -90,13 +123,21 @@ export function friends(api){
  }
  function setup(join,error=''){
   joining=join
-  if(xr)return xr.setup({nick,code,choices,choice,error,close,submit:(item,name,key)=>{
+  if(xr)return xr.setup({nick,code,choices,choice,error,close,variants,variant,select:i=>{variant=i},submit:(item,name,key)=>{
    choice=item;nick=name;code=normalize(key);joining=!!code;submit(joining)
   }})
-  title('Course entre amis')
+  title('Entre amis')
   const seg=el('div','','net-switch')
   for(let [label,value] of [['Créer un salon',false],['Rejoindre',true]])seg.append(button(label,()=>setup(value),join===value?'blue':''))
   body.append(seg)
+  if(!join){
+   const select=el('select','','map-choice')
+   select.setAttribute('aria-label','Mode et terrain du salon')
+   variants.forEach((o,i)=>select.add(new Option(o.label,i,false,i===variant)))
+   select.onchange=()=>{variant=+select.value;setup(false)}
+   body.append(select)
+   if(variant)body.append(el('p','Construisez et pilotez ensemble. Une copie du monde est enregistrée sur cet appareil.','net-help'))
+  }
   const row=el('div','','driverFields')
   function field(label,value,key,limit,placeholder,fn){
    let wrap=el('label',label),input=el('input','');input.value=value;input.maxLength=limit;input.placeholder=placeholder;input.autocomplete='off';input.id=key;input.oninput=()=>fn(input);input.onkeydown=e=>{if(e.key==='Enter')$('goNet')?.click()}
@@ -107,7 +148,7 @@ export function friends(api){
   body.append(row)
   picker(body,false)
   body.append(el('p','2 à 4 pilotes sur casque VR, cellulaire ou ordinateur. Choisis ton atelier, un plan terminé ou un véhicule de départ. Autos et avions ont chacun leur parcours.','net-help'))
-  const go=button(join?'Rejoindre la course':'Créer mon salon',()=>submit(join))
+  const go=button(join?'Rejoindre le salon':variant?'Créer le monde partagé':'Créer mon salon',()=>submit(join))
   go.id='goNet';body.append(go,button('Retour à l’atelier',close,'plain wide'));footer();if(error)status(error,true)
  }
  function submit(join){
@@ -117,7 +158,8 @@ export function friends(api){
    const v=measure(choice.parts)
    if(v.problems.length)return status(v.problems.join(' '),true)
    try{localStorage.setItem('mf-nick',nick)}catch{}
-   pending={type:join?'join':'create',name:nick,parts:choice.parts,code}
+   if(!join&&variants[variant].rows?.length>1000)return status('Le monde partagé accepte 1 000 pièces. Choisis un autre terrain.',true)
+   pending={protocol:2,plot:join?undefined:variants[variant].rows,type:join?'join':'create',name:nick,parts:choice.parts,code}
    waitStart=Date.now()
    if(!xr)body.querySelectorAll('input,select,button').forEach(b=>b.disabled=true)
    connect()
@@ -126,7 +168,8 @@ export function friends(api){
   return choices.filter(c=>c.parts.some(p=>['wing','body','prop'].includes(p.t))===room.air)
  }
  // The headset uses the same socket, driver ID and authoritative race as the screen.
- open.attach=(view,current,fromLobby)=>{
+ open.attach=(view,current,fromLobby,world=false)=>{
+  if(!fromLobby)variant=world?1:0
   if(fromLobby&&(!room||room.type!=='lobby'||round||finish||closed))return false
   xr=view
   if(panel.open)panel.close()
@@ -162,22 +205,34 @@ export function friends(api){
   return url.href
  }
  function lobby(msg){
-  if(round){let r=round;round=null;r.stop?.()}
   room=msg;finish=null
   const me=room.players.find(p=>p.id===session.id),owner=room.host===session.id
   if(!me)return close()
+  if(shared){
+   shared.people=room.players.filter(p=>p.online).length;shared.code=room.code
+   if(me.riding){
+    endEditor()
+    const key=JSON.stringify(room.players.map(p=>[p.id,p.name,p.parts]))
+    if(round&&key!==round.signature){const old=round;round=null;old.stop()}
+    start({...msg,frame:msg.driveFrame,ride:true,signature:key})
+    return
+   }
+   if(editor){shared.change?.();return}
+  }
+  if(round){let r=round;round=null;r.stop?.()}
   if(!sameParts(choice.parts,me.parts))choice=choices.find(c=>sameParts(c.parts,me.parts))||choice
   const all=room.players.length>=2&&room.players.every(p=>p.ready&&p.online)
-  if(xr)return xr.lobby({room,me,owner,all,choice,options:compatible().filter(item=>
+  const ride=()=>send({type:'ride',on:true})
+  if(xr)return xr.lobby({room,me,owner,all,choice,shared,workshop,ride,options:compatible().filter(item=>
    item===choice||!measure(item.parts).problems.length),colors,close,
-   ready:()=>send({type:'ready',ready:!me.ready}),start:()=>send({type:'start'}),
+   ready:()=>send({type:'ready',ready:!me.ready,rev:shared?.rev}),start:()=>send({type:'start'}),
    change:item=>{
     const error=measure(item.parts).problems[0]
     if(error)return status(error,true)
     send({type:'car',parts:item.parts})
    }
   })
-  title(room.air?'Course aérienne':'Course sur circuit')
+  title(shared?'Monde partagé':room.air?'Course aérienne':'Course sur circuit')
   let banner=el('div','','net-share')
   const link=invite()
   const copy=button('Copier le lien',async()=>{
@@ -185,22 +240,32 @@ export function friends(api){
    catch{let input=el('input','');input.readOnly=true;input.value=link;banner.after(input);input.select()}
   },'white')
   banner.append(el('strong',room.code),copy)
-  if(navigator.share)banner.append(button('Inviter',()=>navigator.share({title:'MécaFab',text:'Rejoins ma course avec le code '+room.code,url:link}).catch(()=>{}),'blue'))
-  body.append(banner,el('p','Envoie le code ou le lien à tes amis.','net-help'))
+  if(navigator.share)banner.append(button('Inviter',()=>navigator.share({title:'MécaFab',text:'Rejoins MécaFab avec le code '+room.code,url:link}).catch(()=>{}),'blue'))
+  body.append(banner,el('p',shared?'Invite des amis avec le code ou le lien. '+(room.air?'Avions seulement.':'Autos seulement.'):'Envoie le code ou le lien à tes amis.','net-help'))
   let list=el('div','','drivers')
   for(let p of room.players){
    let line=el('div','','driverLine'),name=el('b',p.name+(p.id===session.id?' (toi)':''))
-   line.style.setProperty('--pilot',colors[p.id]);line.append(picture(p.parts),name,el('small',!p.online?'Hors ligne':p.ready?'Prêt ✓':'En attente',p.ready?'ready':''))
+   line.style.setProperty('--pilot',colors[p.id]);line.append(picture(p.parts),name,el('small',!p.online?'Hors ligne':p.riding?'En balade':p.ready?'Prêt ✓':'En attente',p.ready?'ready':''))
    list.append(line)
   }
   body.append(list)
+  if(shared){
+   const track=el('div','','shared-info');track.id='sharedInfo';body.append(track)
+   if(!me.ready){
+    const actions=el('div','','build-actions')
+    actions.append(button('Construire',workshop,'blue'),button('Se promener',ride,'white'))
+    body.append(actions,el('p','Posez les routes au sol en ligne ou en boucle, sans embranchement. Revenez au salon pour la course. Les modifications annulent les confirmations.','net-help'))
+   }
+  }
   if(!me.ready){picker(body,true);offerVR()}
-  body.append(button(me.ready?'Modifier mon choix':'Je suis prêt',()=>send({type:'ready',ready:!me.ready}),me.ready?'white wide':'blue wide'))
+  const confirm=button(me.ready?'Modifier mon choix':shared?'Prêt pour la course':'Je suis prêt',()=>send({type:'ready',ready:!me.ready,rev:shared?.rev}),me.ready?'white wide':'blue wide')
+  body.append(confirm)
+  if(shared){if(!me.ready)confirm.id='sharedReady';freshness()}
   if(owner){
    let start=button('Lancer la course',()=>send({type:'start'}));start.disabled=!all;body.append(start)
   }
   footer()
-  status(room.players.length<2?'Il manque au moins un adversaire.':!all?'Chaque pilote doit confirmer son véhicule.':!owner?'En attente du départ donné par l’hôte.':'La grille est complète. À toi de donner le départ !')
+  status(room.players.length<2?(shared?'Tu peux déjà construire et te promener.':'Il manque au moins un adversaire.'):!all?'Chaque pilote doit confirmer son véhicule.':!owner?'En attente du départ donné par l’hôte.':'La grille est complète. À toi de donner le départ !')
   body.append(button('Quitter le salon',close,'plain wide'))
   if(entering)body.querySelectorAll('input,select,button').forEach(b=>b.disabled=true)
  }
@@ -215,7 +280,7 @@ export function friends(api){
    const p=pilots.find(x=>x.id===r.id)
    let line=el('div','','driverLine resultLine')
    line.style.setProperty('--pilot',colors[p.id])
-   line.append(el('strong',String(i+1)),el('b',p.name+(p.id===session.id?' (toi)':'')),el('small',r.passed+'/'+(room.air?8:12)+' · '+(r.done?format(r.time):r.reason)))
+   line.append(el('strong',String(i+1)),el('b',p.name+(p.id===session.id?' (toi)':'')),el('small',r.passed+'/'+(room.total??(room.air?8:12))+' · '+(r.done?format(r.time):r.reason)))
    list.append(line)
   })
   body.append(list)
@@ -224,13 +289,13 @@ export function friends(api){
   body.append(button('Quitter la course',close,'white wide'));footer()
  }
  function start(msg){
-  room={...room,...msg};finish=null
+  room=msg.ride?room:{...room,...msg};finish=null
   if(panel.open)panel.close()
   if(round){round.connected=true;round.frame=msg.frame;round.arrived=performance.now();return}
   const me=msg.players.find(p=>p.id===session.id)
   const players=msg.players.map(p=>({...p,color:colors[p.id]}))
   let lastInput='',lastSent=0
-  round={me:me.id,players,others:players.filter(p=>p.id!==me.id),connected:true,frame:msg.frame,arrived:performance.now(),
+  round={shared,ride:!!msg.ride,signature:msg.signature,reset:()=>send({type:'reset'}),me:me.id,players,others:players.filter(p=>p.id!==me.id),connected:true,frame:msg.frame,arrived:performance.now(),
    control(inputs){
     const key=JSON.stringify(inputs),now=performance.now()
     if(now-lastSent<38||key===lastInput&&now-lastSent<165)return
@@ -241,8 +306,8 @@ export function friends(api){
     let rest=this.frame.remaining-age*1000
     for(const p of this.players){
      const raw=this.frame.states.find(m=>m.id===p.id)
-     if(!raw)continue
-     if(!p.s){p.s=p.id===this.me?s:initial({air:room.air});Object.assign(p.s,raw)}
+     if(!raw){p.s=null;continue}
+     if(!p.s){p.s=p.id===this.me?s:initial({air:room.air});Object.assign(p.s,raw);if(shared)p.s.course=this.ride?[]:shared.map.gates}
      const factor=1-Math.exp(-dt*24)
      const q=p.s,old={x:q.x,z:q.z,y:q.y,heading:q.heading}
      Object.assign(q,raw)
@@ -252,15 +317,18 @@ export function friends(api){
     }
     const rank=this.frame.rank
     let line=rank.map(r=>this.players.find(p=>p.id===r.id)?.name)
+    if(this.ride)return {position:0,names:line,note:!this.connected||age>2?'Reconnexion…':'',count:false}
     let count=rest>0?String(Math.ceil(rest/1000)):this.frame.time<.85?'GO !':''
     let note=!this.connected||age>2?'Reconnexion…':count|| (s.ended?s.ended+' · En attente · '+Math.max(0,Math.ceil(this.frame.limit-this.frame.time))+' s max':'')
     return {position:rank.findIndex(r=>r.id===this.me)+1,names:line,note,count:!!count}
    }
   }
-  if(xr)xr.race(me.parts,round,close)
-  else drive(me.parts,close,round)
+  const exit=msg.ride?()=>send({type:'ride',on:false}):close
+  if(xr)xr.race(me.parts,round,exit)
+  else drive(me.parts,exit,round)
  }
  function resetError(message){
+  endEditor();shared=null
   if(socket){socket.onclose=null;socket.close();socket=null}
   if(round){let r=round;round=null;r.stop?.()}
   if(session)joining=true
@@ -268,7 +336,8 @@ export function friends(api){
  }
  function connect(){
   if(closed)return
-  status(session?'Reconnexion au salon…':'Connexion au serveur… Le premier démarrage peut prendre une minute.')
+  if(shared&&(editor||round))shared.note('Reconnexion…')
+  else status(session?'Reconnexion au salon…':'Connexion au serveur… Le premier démarrage peut prendre une minute.')
   let ws=new WebSocket(endpoint)
   socket=ws
   const timeout=setTimeout(()=>{if(socket===ws&&ws.readyState===0)ws.close()},20000)
@@ -278,12 +347,14 @@ export function friends(api){
    const m=JSON.parse(e.data)
    switch(m.type){
    case 'welcome':session=m;code=m.code;waitStart=0;break
+   case 'plot':case 'patch':record(m);break
    case 'lobby':lobby(m);break
    case 'start':start(m);break
    case 'frame':if(round){round.frame=m;round.arrived=performance.now()}break
    case 'results':results(m);break
    case 'host':if(room)room.host=m.host;if(finish)results(finish);break
    case 'error':
+    if(shared&&session&&!waitStart&&!m.message.startsWith('Salon fermé')&&(editor||round)){shared.note(m.message);break}
     if(session&&room&&room.type==='lobby'&&!round&&waitStart===0&&!m.message.startsWith('Salon fermé')){lobby(room);status(m.message,true)}
     else resetError(m.message)
    }

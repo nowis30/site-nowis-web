@@ -86,26 +86,31 @@ export async function enterXR(api){
   button,rect,text,preview:ps=>modelView(ps),
   show(draw){if(finished)return;stage='online';drawRoom=draw;refresh()},
   home(){if(finished)return;stage='home';notice='';delay=performance.now()+350;refresh()},
+  edit(shared,done){return visit(shared,done)},
   race(ps,round,quit){
    net=round;quitRace=quit;net.stop=resetTrack
    veh=measure(ps);launch(ps)
   }
  })
- function enterFriends(){
+ function enterFriends(fromWorld=false){
   building=false
-  if(!api.friends.attach(view,parts(),!!api.fromLobby)){
+  if(!api.friends.attach(view,parts(),!!api.fromLobby,fromWorld)){
    notice='Le salon a fermé. Rejoins tes amis avec leur code.';refresh()
   }
   api.fromLobby=false
  }
- function visit(){
+ function visit(shared=null,done=null){
   stage='table'
   menu.position.set(0,.012,-1.4);menu.scale.setScalar(.583);menu.material.depthTest=false;menu.renderOrder=3
-  table=worldTable(scene,{button,text,rect,refresh,exit(){
-   table.dispose();table=null;stage='home'
+  function clearTable(){
+   table?.dispose();table=null;stage='home'
    menu.position.set(0,0,-2.23);menu.scale.setScalar(1);menu.material.depthTest=true;menu.renderOrder=0
-  }})
+  }
+  table=worldTable(scene,{button,text,rect,refresh,shared,exit(){clearTable();done?.()},
+   invite(){clearTable();enterFriends(true)}
+  })
   refresh()
+  return clearTable
  }
  function refresh(){
  if(model)clean(model);model=null;boxes=[]
@@ -212,7 +217,7 @@ export async function enterXR(api){
   handInfo={};stage='test';boxes=[];vrstate=initial(veh);holdB=0
   rank=net?.sync(vrstate,0)
   cabin=cockpit(ps,veh.air)
-  world=track3D(scene,ps,veh,vrstate,net?.others,cabin)
+  world=track3D(scene,ps,veh,vrstate,net?.others,cabin,net?.shared)
   setCamera(firstPerson)
   delay=performance.now()+500;menu.visible=false;hudPanel.visible=true;hud()
  }
@@ -231,10 +236,10 @@ export async function enterXR(api){
   d.beginPath();d.roundRect(0,0,1152,160,30);d.fill()
   d.textAlign='center';d.textBaseline='middle'
   d.font='900 46px Round, sans-serif';d.fillStyle='#ffffff'
-  const pos=rank?rank.position+(rank.position===1?'er':'e')+' / '+rank.names.length+'   •   ':''
+  const pos=net?.ride?'Balade  •  ':rank?rank.position+(rank.position===1?'er':'e')+' / '+rank.names.length+'   •   ':''
   d.fillText(pos+r.speed+' km/h   '+(veh.air?r.alt+' m   ':'')+r.score+'   •   '+s.time.toFixed(1)+' s',576,47,1100)
   d.font='900 36px Round, sans-serif';d.fillStyle='#ffdd75'
-  const info=r.info+(s.time?'   '+r.dist+' m':'')
+  const info=net?.ride?'B 1 s pour le salon   •   A pour repartir':r.info+(s.time?'   '+r.dist+' m':'')
   const hint=handInfo.hint|| (holdB?'Quitter dans '+Math.ceil((1-holdB)*10)/10+' s':rank?.note||s.ended||info)
   if(firstPerson){
    d.fillText(hint,576,112,1104)
@@ -264,7 +269,7 @@ export async function enterXR(api){
  else{
  if(X&&!prevX)setCamera(!firstPerson)
  if(!firstPerson&&sources.some(src=>src?.hand)&&!l&&!r)setCamera(true)
- if(!net&&A&&!prevA)vrstate=initial(veh)
+ if(A&&!prevA){if(net?.shared)net.reset();else if(!net)vrstate=initial(veh)}
  const recenter=Y&&!prevY
  const space=renderer.xr.getReferenceSpace?.()
  const pose=firstPerson&&(recenter||cabin.needsOrigin)&&space&&xrFrame?.getViewerPose(space)?.transform
@@ -276,7 +281,7 @@ export async function enterXR(api){
  controls.turn=axis(l,2);controls.pull=axis(r,3)
  if(firstPerson)handInfo=cabin.hands.read(sources,xrFrame,space,dt,controls,vrstate.speed)
  if(handInfo.fire==='quit'){if(net)quitRace();else back();return}
- if(!net&&handInfo.fire==='restart')vrstate=initial(veh)
+ if(handInfo.fire==='restart'){if(net?.shared)net.reset();else if(!net)vrstate=initial(veh)}
  }else cabin.hands.reset()
  if(net){
   net.control(controls);rank=net.sync(vrstate,dt)

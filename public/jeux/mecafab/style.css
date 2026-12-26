@@ -270,3 +270,21 @@ nav button{min-width:0;padding:0 12px}
  #universe button{min-height:30px;font-size:.73rem;padding:0 6px}#whParts img{height:34px;width:34px}
  #whHint{display:none}.whZoom{top:48px;gap:4px;right:6px}
 }
+
+#universe #whLand.on{background:#1059dc;color:white}
+#universe #whShare{background:#145de2}
+#friendsBody .build-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#friendsBody .build-actions button{flex:1;min-height:46px;padding:6px 11px}
+#friendsBody .shared-info{background:#e3f7f2;color:#095642;border-radius:15px;padding:10px 12px;font-weight:800;font-size:.95rem;margin:10px 0}
+#friendsBody .shared-info.warn{background:#fff2cc;color:#7c4004}
+#friendsBody .map-choice{width:100%;font:800 1rem Round,sans-serif;background:white;color:#17355b;padding:9px;border:2px solid #bed7ee;border-radius:14px}
+@media(max-width:520px){
+ .wh:has(#whShare) #whCount{display:none}
+ .wh:has(#whShare){justify-content:space-between;gap:3px}
+ #universe .wh:has(#whShare) button{padding:0 5px;font-size:.74rem}
+ #universe .wh:has(#whShare) #whLand{font-size:.91rem}
+}
+#miniMap{position:absolute;top:76px;left:15px;width:clamp(110px,15vw,182px);height:auto;pointer-events:none}
+@media(max-width:800px){#miniMap{left:auto;right:9px;top:118px;width:99px}}
+@media(max-height:510px){#miniMap{left:10px;top:62px;width:88px}}
+@media(max-width:420px){#race.online:has(#miniMap) .topbar>*{padding:6px;font-size:.8rem}}

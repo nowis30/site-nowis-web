@@ -1,3 +1,4 @@
+import {radar} from './scenery.js'
 import * as T from './three.js'
 import {measure,initial,step,clamp} from './physics.js'
 import {track3D,flatView,lights} from './track.js'
@@ -13,6 +14,7 @@ export function stats(v){
  return [['Masse',Math.round(v.mass)+' kg'],...(v.air?[['Surface des ailes',v.area.toFixed(1).replace('.',',')+' m²'],['Décollage',Number.isFinite(v.stall)?Math.ceil(v.stall*3.6)+' km/h':'—'],['Hélices actives',Math.round(v.power)]]:[['Roues au sol',v.wheels.length],['Moteurs',v.drive],['Largeur des voies',(v.track*.55).toFixed(2).replace('.',',')+' m']])]
 }
 export function readout(v,s){
+ if(!s.course.length)return {speed:Math.round(Math.abs(s.speed*3.6)),alt:Math.round(s.y),score:'Balade',info:'Balade libre',dist:0}
  let gate=s.course[s.gate],a=gate?Math.atan2(gate[0]-s.x,gate[1]-s.z)-s.heading:0
  let rel=Math.atan2(Math.sin(a),Math.cos(a)),d=gate?Math.hypot(gate[0]-s.x,gate[1]-s.z):0
  let info=rel>.19?'Droite':rel<-.19?'Gauche':'Tout droit'
@@ -38,13 +40,21 @@ export function drive(ps,exit,net=null){
   position.onclick=()=>board.classList.toggle('expanded')
   net.stop=()=>leave(true)
  }
+ let mini,stamp=0
+ if(net?.shared){
+  net.sync(s,0)
+  const map=document.createElement('canvas');map.width=map.height=206;map.id='miniMap'
+  root.append(map);mini=map.getContext('2d')
+  el('restart').style.display='flex'
+  if(net.ride)el('leave').textContent='Salon'
+ }
  let scene,rig,cam,renderer,view
  const context=cv.getContext('webgl2',{antialias:true,alpha:false})
  if(context){
  renderer=new T.WebGLRenderer({canvas:cv,context,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.65))
  scene=new T.Scene();lights(scene);rig=new T.Group();scene.add(rig)
- cam=new T.PerspectiveCamera(57,1,.08,950);rig.add(cam);view=track3D(scene,ps,v,s,net?.others)
- }else view=flatView(cv,ps,v,net?.others)
+ cam=new T.PerspectiveCamera(57,1,.08,950);rig.add(cam);view=track3D(scene,ps,v,s,net?.others,null,net?.shared)
+ }else view=flatView(cv,ps,v,net?.others,net?.shared)
  let portrait=false
  function resize(){
  const w=root.clientWidth,h=root.clientHeight
@@ -66,7 +76,7 @@ export function drive(ps,exit,net=null){
  b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{touch.delete(e.pointerId);b.classList.remove('pressed')}
  b.oncontextmenu=e=>e.preventDefault()
  }
- function reset(){s=initial(v);clear();hold=false;el('paused').hidden=true}
+ function reset(){if(net?.shared)return net.reset();s=initial(v);clear();hold=false;el('paused').hidden=true}
  function leave(silent=false){if(!active)return
  active=false;clear();window.removeEventListener('resize',resize);window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',blur)
  view.dispose();renderer?.dispose();root.remove();if(silent!==true)exit()}
@@ -94,7 +104,7 @@ export function drive(ps,exit,net=null){
  let rank
  if(net){
   net.control(inputs);rank=net.sync(s,dt)
-  el('position').textContent=rank.position+(rank.position===1?'er':'e')+' / '+rank.names.length
+  el('position').textContent=net.ride?rank.names.length+' en balade':rank.position+(rank.position===1?'er':'e')+' / '+rank.names.length
   const board=el('raceBoard')
   const boardKey=net.frame.rank.map(p=>p.id+'-'+p.passed+'-'+p.done).join()
   if(board.dataset.order!==boardKey){
@@ -102,18 +112,19 @@ export function drive(ps,exit,net=null){
    net.frame.rank.forEach((item,i)=>{
     const line=document.createElement('div'),pilot=net.players.find(x=>x.id===item.id)
     line.style.borderLeftColor=pilot.color
-    line.textContent=(i+1)+'. '+pilot.name+(pilot.id===net.me?' • toi':'')+'  ·  '+(item.done?'✓':item.reason?'–':item.passed)
+    line.textContent=net.ride?pilot.name:(i+1)+'. '+pilot.name+(pilot.id===net.me?' • toi':'')+'  ·  '+(item.done?'✓':item.reason?'–':item.passed)
     board.append(line)
    })
   }
   el('position').title=rank.names.join('  ·  ')
   el('sign').className=rank.count?'count':rank.note?'note':''
  }else advance(v,s,inputs,dt)
+ if(mini&&t-stamp>80){radar(mini,net.shared,s,net);stamp=t}
  let r=readout(v,s)
- el('points').textContent=r.score+'  ·  '+s.time.toFixed(1)+' s'
+ el('points').textContent=net?.ride?net.shared.code:r.score+'  ·  '+s.time.toFixed(1)+' s'
  el('meter').classList.toggle('slow',s.stall)
  el('km').textContent=r.speed;el('alt').textContent=v.air?'  |  '+r.alt+' m':''
- el('sign').textContent=rank?.note||r.info+(s.time?' · '+r.dist+' m':'')
+ el('sign').textContent=rank?.note||(net?.ride?'Balade libre':r.info+(s.time?' · '+r.dist+' m':''))
  if(renderer){view.update(s,rig,false);if(portrait){rig.position.y+=1.25;rig.rotation.x=-.055}renderer.render(scene,cam)}else view.paint(s)
  if(s.ended&&!net)pause()
  }
