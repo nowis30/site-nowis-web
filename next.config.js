@@ -46,12 +46,15 @@ const parchesiContentSecurityPolicy = [
 const parchesiPermissionsPolicy = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=(), fullscreen=(self)';
 
 // La Terre commune : la page n'a besoin que d'elle-même, de ses corps (/terre/corps) et du serveur de l'île.
+// La tablette de l'île ouvre seulement les pages et les chansons de ce site ('self').
 const terreContentSecurityPolicy = [
   "default-src 'none'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'unsafe-inline'",
   "img-src 'self' data: blob:",
-  "connect-src wss://nowis-pc.tail5386c8.ts.net:10000",
+  "connect-src wss://nowis-pc.tail5386c8.ts.net:10000 'self'",
+  "media-src 'self'",
+  "frame-src 'self'",
   "manifest-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",

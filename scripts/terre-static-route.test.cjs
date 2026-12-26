@@ -7,7 +7,8 @@ test('La Terre is a self-contained page served at /terre', async () => {
   const html = fs.readFileSync('public/terre/index.html', 'utf8');
   assert.match(html, /<title>La Terre/);
   assert.doesNotMatch(html, /<(?:script|link|img|iframe)[^>]+(?:src|href)=/);
-  assert.doesNotMatch(html, /https?:\/\//);
+  // Seule adresse permise : celle de ce site, pour la tablette de l'île.
+  assert.doesNotMatch(html.replaceAll('"https://nowis.store"', ''), /https?:\/\//);
 
   const rewrites = await config.rewrites();
   assert.ok(rewrites.some((rule) => rule.source === '/terre' && rule.destination === '/terre/index.html'));
@@ -17,6 +18,8 @@ test('La Terre is a self-contained page served at /terre', async () => {
   const server = html.match(/SERVEUR="(wss:[^"]+)"/)[1];
   assert.ok(policy('/terre').includes(`connect-src wss://${new URL(server).host}`));
   assert.doesNotMatch(policy('/(.*)'), /ts\.net/);
+  assert.match(policy('/terre'), /media-src 'self';/);
+  assert.match(policy('/terre'), /frame-src 'self';/);
 
   // Les corps des habitants et des animaux sont chargés au besoin.
   assert.match(policy('/terre'), /script-src 'self' 'unsafe-inline'/);
