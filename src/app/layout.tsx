@@ -22,10 +22,10 @@ const googleAdsId = process.env.NEXT_PUBLIC_GOOGLE_ADS_ID?.trim() || '';
 
 export const metadata: Metadata = {
   ...buildMetadata({
-    title: 'Création Nowis | Ateliers de création musicale avec IA et chansons personnalisées au Québec',
-    description: 'Création Nowis, avec Nowis Morin à Drummondville, propose des ateliers de création musicale avec l IA, des chansons personnalisées et des vidéos créatives partout au Québec.',
+    title: 'Création Nowis | Jeux, chansons IA, sites web et CRM au Québec',
+    description: 'À Drummondville, Nowis Morin crée des jeux web, mobiles et VR, des chansons avec Suno et ChatGPT, des sites et des CRM sur mesure.',
     path: '/',
-    keywords: ['Création Nowis', 'création musicale avec IA', 'atelier IA Québec', 'chanson personnalisée Drummondville', 'Nowis Morin'],
+    keywords: ['Création Nowis', 'création musicale avec IA', 'atelier IA Québec', 'jeux VR', 'sites web', 'CRM sur mesure', 'Drummondville', 'Nowis Morin'],
   }),
   manifest: '/manifest.json',
   icons: { icon: '/icons/android/launchericon-192x192.png', apple: '/icons/ios/1024.png' },

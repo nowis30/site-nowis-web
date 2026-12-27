@@ -11,7 +11,7 @@ function text(value: string | null | undefined, fallback: string) { return value
 function external(value: string | null | undefined, fallback: string) {
   try { const url = new URL(value || ''); return ['https:', 'http:'].includes(url.protocol) ? url.href : fallback; } catch { return fallback; }
 }
-export const metadata = buildMetadata({ title: 'Contact Création Nowis | Première demande sans compte', description: 'Demandez un atelier, une chanson personnalisée ou un projet créatif sans compte. Contact direct avec Création Nowis à Drummondville.', path: '/contact' });
+export const metadata = buildMetadata({ title: 'Contact Création Nowis | Première demande sans compte', description: 'Présentez votre projet de site web, de CRM, de jeu ou de création avec l’IA sans compte. Contact direct avec Création Nowis à Drummondville.', path: '/contact' });
 
 export default async function ContactPage(
   props: { searchParams?: Promise<{ [key: string]: string | string[] | undefined }> }
@@ -40,7 +40,7 @@ export default async function ContactPage(
       <header className="max-w-3xl">
         <p className="brand-chip inline-flex">Contact direct</p>
         <h1 className="mt-4 text-4xl font-bold tracking-tight md:text-5xl">Parlons de votre projet, simplement</h1>
-        <p className="mt-4 text-base leading-7 text-[color:var(--site-muted)]">Une chanson, un atelier ou une question? Envoyez un premier message sans compte. Le portail pourra servir au suivi après le premier échange.</p>
+        <p className="mt-4 text-base leading-7 text-[color:var(--site-muted)]">Un site web, un CRM, un jeu, une chanson ou un atelier ? Envoyez un premier message sans compte. Le portail pourra servir au suivi après le premier échange.</p>
         <div className="mt-5 flex flex-col gap-3 md:flex-row">
           <a href={`mailto:${email}`} className="cta-secondary inline-flex min-h-12 items-center justify-center break-all px-5 py-3">{email}</a>
           <TrackedPhoneLink href={phoneHref} className="cta-secondary inline-flex min-h-12 items-center justify-center px-5 py-3">{phone}</TrackedPhoneLink>
@@ -50,9 +50,9 @@ export default async function ContactPage(
         <PublicInquiryForm serviceType={serviceType} initialMessage={message} />
         <aside className="brand-card p-6 sm:p-8">
           <h2 className="text-2xl font-bold">Quel est votre projet?</h2>
-          <p className="mt-3 leading-7 text-[color:var(--site-muted)]">Quelques phrases suffisent pour commencer. Vous pourrez préciser les détails avec Nowis avant toute commande payante.</p>
+          <p className="mt-3 leading-7 text-[color:var(--site-muted)]">Pour un site web, un CRM ou un jeu, choisissez « Autre projet / question ». Décrivez votre idée, les personnes qui l’utiliseront et ce que vous voulez leur permettre de faire.</p>
           <div className="mt-5 grid gap-3">
-            <Link href="/commander-une-chanson" className="cta-secondary inline-flex min-h-12 items-center justify-center px-4 py-3">Commander une chanson</Link>
+            <Link href="/#web-crm" className="cta-secondary inline-flex min-h-12 items-center justify-center px-4 py-3">Découvrir les sites et CRM</Link>
             <Link href="/ateliers/demande" className="cta-secondary inline-flex min-h-12 items-center justify-center px-4 py-3">Organiser un atelier</Link>
             <Link href="/tarifs" className="inline-flex min-h-11 items-center underline">Consulter les tarifs</Link>
             <Link href="/connexion" className="inline-flex min-h-11 items-center underline">J’ai déjà un compte client</Link>

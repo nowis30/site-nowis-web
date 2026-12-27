@@ -1,42 +1,129 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { FeaturedAlbum } from '@/components/marketing/FeaturedAlbum';
-import { HeroVideoPlaceholder } from '@/components/marketing/HeroVideoPlaceholder';
-import { HomeMusicSelections } from '@/components/marketing/HomeMusicSelections';
-import { SongExamples, SongFaq, SongOccasions, SongOffers, SongProcess } from '@/components/marketing/SongMarketingSections';
-import { formatPrice, REGULAR_PRICES } from '@/data/pricing';
-import { featuredAlbum } from '@/lib/music-store';
+import {
+  ArrowRight, ArrowUpRight, Building2, CodeXml, Database, Drum,
+  Gamepad2, Globe, Headphones, MoonStar, Radio, Users, Wrench,
+} from 'lucide-react';
+import styles from './HomeScreen.module.css';
+
+const destinations = [
+  { title: 'Jeux', href: '/jeux', icon: Gamepad2, tone: styles.teal,
+    copy: 'Jouez en solo ou entre amis sur le Web, sur cellulaire ou en réalité virtuelle.' },
+  { title: 'Chansons IA', href: '/musique', icon: Headphones, tone: styles.orange,
+    copy: 'Écoutez les chansons que j’écris avec ChatGPT et que je mets en musique avec Suno.' },
+  { title: 'Communauté IA', href: '/communaute-ia', icon: Users, tone: styles.gold,
+    copy: 'Partagez vos créations, découvrez des artistes et échangez avec eux.' },
+  { title: 'Tarot', href: '/tarot', icon: MoonStar, tone: styles.indigo,
+    copy: 'Tirez les cartes, explorez votre carte du ciel ou essayez la numérologie.' },
+];
+
+const games = [
+  { title: 'MécaFab', href: '/jeux/mecafab', icon: Wrench,
+    copy: 'Assemblez votre véhicule pièce par pièce, puis défiez vos amis sur la piste.' },
+  { title: 'Riposte', href: 'https://riposte-nowis.nowismorin.chatgpt.site/', icon: Drum,
+    copy: 'Inventez un rythme de batterie et demandez à vos amis de le reproduire sur leur cellulaire.' },
+  { title: 'La Terre', href: '/terre', icon: Globe,
+    copy: 'Explorez une île partagée en 3D, ramassez du bois et allumez votre premier feu. Aussi en VR.' },
+];
+
+const services = [
+  { title: 'Sites et pages web', icon: CodeXml,
+    copy: 'Je crée votre vitrine sur le Web, de la page qui présente vos services au site où vos clients prennent rendez-vous.',
+    action: 'Discuter de mon site', message: 'Bonjour Nowis, je voudrais créer un site web pour ' },
+  { title: 'CRM sur mesure', icon: Database,
+    copy: 'Je réunis vos contacts, vos soumissions et vos factures dans un outil qui vous indique qui relancer et quand.',
+    action: 'Discuter de mon CRM', message: 'Bonjour Nowis, j’aimerais un CRM pour gérer ' },
+  { title: 'NOWIS Immobilier', icon: Building2,
+    copy: 'Un exemple de mon travail en gestion immobilière. Retrouvez les baux, les loyers et les demandes de travaux de chaque logement.',
+    action: 'Découvrir le logiciel', href: '/immobilier' },
+];
+
+const resources = [
+  ['Radio Nowis', '/radio'], ['Vidéoclips', '/videos'], ['Guide ChatGPT et Suno', '/outils-creation-musicale'],
+  ['Ateliers de création', '/ateliers'], ['Assistant projet', '/assistant-projet'], ['Tout le site', '/explorer'],
+];
 
 export function HomeScreen() {
-  return <div className="nm-page">
-    <section className="nm-hero" aria-labelledby="home-title">
-      <div><p className="nm-eyebrow">Chansons personnalisées · Création Nowis</p>
-        <h1 id="home-title">Il y a des histoires<br />qui méritent<br /><em>leur chanson.</em></h1>
-        <Link className="nm-home-album-cover" href="/album" aria-label="Découvrir le nouvel album L’amour de Nowis">
-          <Image src={featuredAlbum.cover} alt="Pochette du nouvel album L’amour de Nowis de Nowis Morin" width={800} height={800} sizes="(max-width: 767px) 78vw, 260px" priority />
-          <span>Nouvel album · L’amour de Nowis</span>
-        </Link>
-        <p className="nm-hero-text">Un amour, un merci, un souvenir. Transformez ce qui vous touche en une chanson à offrir, avec l’accompagnement de Nowis Morin et la création musicale assistée par IA.</p>
-        <div className="nm-actions"><Link className="cta-primary" href="/commander-une-chanson">{`Créer ma chanson — dès ${REGULAR_PRICES.songs.memorySong} $`}</Link><a className="cta-secondary" href="#exemples">Écouter des exemples</a></div>
-        <p className="nm-fine">Première demande sans compte ni paiement.</p>
+  return (
+    <div className={styles.home}>
+      <div className={styles.wrap}>
+        <section className={styles.hero} aria-labelledby="home-title">
+          <div className={styles.intro}>
+            <p className={styles.label}>Nowis Morin · Drummondville, Québec</p>
+            <h1 id="home-title">Jeux, musique<br /><em>et applis IA.</em></h1>
+            <p className={styles.lead}>
+              Je crée des jeux pour le Web, le cellulaire et la réalité virtuelle. Je compose avec ChatGPT et Suno, et je développe des sites web et des CRM sur mesure.
+            </p>
+            <div className={styles.actions}>
+              <Link href="/jeux"><Gamepad2 aria-hidden="true" size={21} />Voir les jeux</Link>
+              <Link href="#web-crm">Sites web et CRM <ArrowRight aria-hidden="true" size={18} /></Link>
+            </div>
+          </div>
+          <Image src="/atelier-nowis.webp" alt="" width={1320} height={880} preload
+            sizes="(max-width: 760px) 90vw, (max-width: 1300px) 52vw, 660px" className={styles.art} />
+        </section>
+
+        <nav className={styles.destinations} aria-label="Explorer les créations de Nowis">
+          {destinations.map(({ title, href, icon: Icon, tone, copy }) => (
+            <Link key={href} href={href} className={tone}>
+              <span className={styles.icons}><Icon size={32} aria-hidden="true" /><ArrowUpRight size={23} aria-hidden="true" /></span>
+              <strong>{title}</strong>
+              <span className={styles.detail}>{copy}</span>
+            </Link>
+          ))}
+        </nav>
+
+        <section className={styles.section} aria-labelledby="games-title">
+          <div className={styles.heading}>
+            <h2 id="games-title">À vous de jouer</h2>
+            <Link href="/jeux">Tous les jeux <ArrowRight size={18} aria-hidden="true" /></Link>
+          </div>
+          <div className={styles.columns}>
+            {games.map(({ title, href, icon: Icon, copy }) => (
+              <a key={href} href={href} className={styles.game}>
+                <Icon aria-hidden="true" size={25} />
+                <h3>{title} <ArrowUpRight size={19} aria-hidden="true" /></h3>
+                <p>{copy}</p>
+              </a>
+            ))}
+          </div>
+        </section>
+
+        <section id="web-crm" className={styles.business} aria-labelledby="web-title">
+          <p className={styles.label}>Pour votre entreprise</p>
+          <h2 id="web-title">Sites web, CRM et applications</h2>
+          <div className={styles.columns}>
+            {services.map(({ title, icon: Icon, copy, action, href, message }) => (
+              <article key={title}>
+                <Icon size={27} aria-hidden="true" />
+                <h3>{title}</h3>
+                <p>{copy}</p>
+                <Link href={href ?? { pathname: '/contact', query: { projectType: 'autre', message }, hash: 'demande' }}>
+                  {action} <ArrowRight size={18} aria-hidden="true" />
+                </Link>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="more-title">
+          <div className={styles.heading}>
+            <h2 id="more-title">Musique et création</h2>
+            <Link href="/musique">Écouter mes chansons <Headphones size={19} aria-hidden="true" /></Link>
+          </div>
+          <p className={styles.story}>
+            Je pars d’une histoire vécue ou d’une phrase qui me reste en tête. Avec ChatGPT, je retravaille les paroles. Dans Suno, j’essaie plusieurs voix et arrangements jusqu’à ce que la chanson sonne juste.
+          </p>
+          <nav className={styles.resources} aria-label="Autres créations et outils">
+            {resources.map(([label, href]) => (
+              <Link key={href} href={href}>
+                {href === '/radio' && <Radio size={19} aria-hidden="true" />}{label}
+                <ArrowUpRight size={17} aria-hidden="true" />
+              </Link>
+            ))}
+          </nav>
+        </section>
       </div>
-      <div className="nm-gift" aria-label="Une chanson créée à partir de votre histoire">
-        <p className="nm-eyebrow">Le cadeau, c’est votre histoire.</p>
-        <div className="nm-record" aria-hidden="true"><span>NOWIS<br /><small>VOTRE HISTOIRE<br />EN MUSIQUE</small></span></div>
-        <p className="nm-gift-title">Pour une personne.<br />Pour un vrai moment.</p>
-        <div className="nm-gift-bottom"><span>Création numérique</span><span>À offrir, à réécouter</span></div>
-      </div>
-    </section>
-    <div className="nm-reassurance"><span>Un échange avec Nowis</span><span>Chanson souvenir simple : {formatPrice(REGULAR_PRICES.songs.memorySong)}</span><span>Prix confirmé avant création</span></div>
-    <SongOccasions />
-    <SongExamples />
-    <SongProcess />
-    <SongOffers />
-    <section className="nm-section nm-about" aria-labelledby="about-nowis"><div><p className="nm-eyebrow">La personne derrière la création</p><h2 id="about-nowis">Moi, c’est Nowis.</h2><p className="nm-intro">Je vous accompagne pour donner une direction musicale à vos souvenirs et à vos idées. Vous apportez votre histoire; nous précisons ensemble ce que la chanson doit raconter.</p><Link className="nm-text-link" href="/a-propos">Découvrir mon parcours ↗</Link><br /><Link className="nm-text-link" href="/comment-je-cree">Comment je crée mes chansons ↗</Link></div><div className="nowis-home-video"><HeroVideoPlaceholder videoUrl="/videos/nowis-presentation-web.mp4" /></div></section>
-    <FeaturedAlbum />
-    <HomeMusicSelections /><div className="nm-actions nr-invite"><Link href="/radio" className="cta-secondary">Radio Nowis · 139 chansons en aléatoire ↗</Link></div>
-    <SongFaq />
-    <section className="nm-final"><p className="nm-eyebrow">Quelques mots pour commencer</p><h2>À qui pensez-vous<br />en lisant cette page ?</h2><p>Racontez-moi cette personne et le moment que vous aimeriez souligner.</p><Link className="cta-primary" href="/commander-une-chanson#demande">Raconter mon idée ↗</Link></section>
-    <section className="nm-section nm-discover" aria-labelledby="discover-title"><div><p className="nm-eyebrow">Et si vous créiez ensemble ?</p><h2 id="discover-title">L’univers Nowis continue.</h2><p>Ateliers de groupe, vidéos, jeux et autres projets : retrouvez toutes les portes d’entrée.</p></div><div><Link className="cta-secondary" href="/ateliers">Découvrir les ateliers</Link><Link className="nm-text-link" href="/explorer">Explorer tout le site ↗</Link></div></section>
-  </div>;
+    </div>
+  );
 }

@@ -56,17 +56,17 @@ export const Footer: React.FC = () => {
         <div className="warm-cta-panel flex flex-col gap-8 rounded-[2rem] p-7 md:p-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[color:var(--site-accent-strong)]">
-              Création Nowis · Projet vivant
+              Création Nowis · Drummondville
             </p>
-            <h3 className="brand-metal-text mt-3 font-display text-4xl leading-none md:text-5xl">Musique, émotion et IA rendue simple</h3>
+            <h3 className="brand-metal-text mt-3 font-display text-4xl leading-none md:text-5xl">Une idée en tête ?</h3>
             <p className="mt-3 text-base leading-8 text-[color:var(--site-muted)]">
-              Ateliers de création musicale, chansons personnalisées et projets créatifs pensés pour créer un vrai lien humain. Nowis Morin accompagne chaque demande avec une présence réelle et une approche douce, actuelle et accessible.
+              Un jeu à inventer, un site à lancer ou des suivis de clients à simplifier ? Dites-moi ce que vous aimeriez faire et à qui votre projet s’adresse.
             </p>
           </div>
 
           <div className="flex max-w-xl flex-col gap-4 lg:items-end">
             <p className="text-sm font-semibold uppercase tracking-[0.24em] text-[color:var(--site-heading)]">
-              Un projet, une idée, un groupe à faire vibrer ?
+              Échangeons sur votre projet
             </p>
             <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
               <ContactPrefillLink href={legalLinks.contact} className="cta-primary px-6 py-3">
@@ -101,6 +101,7 @@ export const Footer: React.FC = () => {
           <div className="glass-panel-soft rounded-[1.75rem] p-6">
             <h4 className="mb-4 font-semibold text-[color:var(--site-heading)]">Navigation</h4>
             <ul className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:max-w-md">
+              <li><Link href="/#web-crm" className="font-semibold underline">Sites web et CRM</Link></li>
               <li><Link href="/comment-je-cree" className="font-semibold underline">Comment je crée mes chansons</Link></li>
               <li><Link href="/outils-creation-musicale" className="font-semibold underline">Guide des applications musicales</Link></li>
               <li><Link href="/explorer" className="font-semibold underline">Explorer tout le site</Link></li>
@@ -129,8 +130,8 @@ export const Footer: React.FC = () => {
                 </Link>
               </li>
               <li>
-                <Link href="/commander-une-chanson" className="text-[color:var(--site-muted)] transition-colors hover:text-[color:var(--site-accent-strong)]">
-                  Chansons personnalisées
+                <Link href="/communaute-ia" className="text-[color:var(--site-muted)] transition-colors hover:text-[color:var(--site-accent-strong)]">
+                  Communauté IA
                 </Link>
               </li>
               <li>
@@ -246,4 +247,3 @@ export const Footer: React.FC = () => {
     </footer>
   );
 };
-

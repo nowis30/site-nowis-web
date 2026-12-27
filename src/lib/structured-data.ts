@@ -10,7 +10,7 @@ export function buildOrganizationSchema() {
     alternateName: 'Nowis Morin',
     url: siteUrl,
     logo: `${siteUrl}/nowis.png`,
-    image: `${siteUrl}/hero.jpg`,
+    image: `${siteUrl}/atelier-nowis.webp`,
     email: legalConfig.contactEmail,
     telephone: legalConfig.contactPhone,
     founder: {
@@ -34,7 +34,10 @@ export function buildOrganizationSchema() {
       'ateliers IA',
       'ateliers pour écoles',
       'ateliers pour aînés',
-      'chansons personnalisées',
+      'jeux web, mobiles et en réalité virtuelle',
+      'création de sites web',
+      'CRM sur mesure',
+      'communauté de créateurs IA',
       'vidéos IA',
     ],
   };
