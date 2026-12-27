@@ -25,7 +25,7 @@ const destinations = [
 
 const games = [
   { title: 'MécaFab', href: '/jeux/mecafab', icon: Wrench,
-    copy: 'Assemblez votre véhicule pièce par pièce, puis défiez vos amis sur la piste.' },
+    copy: 'Vissez des plaquettes, assemblez des engrenages et pilotez vos créations entre amis.' },
   { title: 'Riposte', href: 'https://riposte-nowis.nowismorin.chatgpt.site/', icon: Drum,
     copy: 'Inventez un rythme de batterie et demandez à vos amis de le reproduire sur leur cellulaire.' },
   { title: 'La Terre', href: '/terre', icon: Globe,

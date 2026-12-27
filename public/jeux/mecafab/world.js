@@ -1,8 +1,8 @@
 import * as T from './three.js'
-import {V,group,box,cyl,ring,half} from './engine.js'
+import {V,group,box,cyl,ring,plate,half} from './engine.js'
 
 export const palette=[0x216aeb,0xff5341,0xffb900,0x13b990,0xf2f7ff,0x394e70,0xa15bea,0xff7625]
-export const names=['Bloc','Poutrelle','Pilier','Fenêtre','Toiture','Roue','Phare','Route','Hélice','Porte','Sapin','Panneau']
+export const names=['Tôle pliée','Treillis','Montant','Cadre vitré','Tôle de toit','Roue','Phare','Route','Hélice','Porte','Sapin','Panneau']
 export const radius=14,ceiling=20
 const navy=0x1c3050,chrome=0xd0e0ed,white=0xfaffff
 export const hex=c=>'#'+c.toString(16).padStart(6,'0')
@@ -13,36 +13,39 @@ export function part({t,c,r}){
  const bolt=(x,y,z)=>cyl(g,.048,.028,chrome,x,y,z,6)
  switch(t){
  case 0:
-  b(0,0,0,.984,.98,.984,color,.043)
-  for(let j of [-1,1]){
-   b(0,0,j*.489,.69,.64,.013,navy);b(0,0,j*.497,.637,.58,.012,color)
-   for(let k of [-1,1])bolt(.387*k,.35,j*.49)
-  }
+  // Thin bent sheet. Keep the same plot coordinates and rotation codes.
+  plate(g,.99,.98,.085,color,[[-.32,.33,.048],[.32,.33,.048],[-.32,-.33,.048],[.32,-.33,.048]],.07)
+  b(0,.45,0,.99,.075,.98,color)
+  for(const j of [-1,1])bolt(j*.32,0,.05)
   break
  case 1:
-  for(let j of [-1,1]){
-   b(0,.422*j,0,.99,.141,.95,color)
-   for(let k of [-1,1])b(0,0,.38*k,.11,1.15,.105,color).rotation.z=j*.827
-   b(.45*j,0,0,.087,.77,.79,navy)
-   bolt(0,0,j*.442)
+  for(const j of [-1,1]){
+   b(0,.438*j,0,.99,.108,.19,color)
+   b(0,0,.055*j,.086,1.18,.084,color).rotation.z=j*.82
+   bolt(j*.38,.438,.11)
   }
+  bolt(0,0,.109)
   break
  case 2:
-  b(0,0,0,.55,.96,.55,color)
-  for(let j of [-1,1]){b(0,.416*j,0,.83,.151,.83,navy);b(0,.30*j,0,.662,.076,.662,chrome)}
+  for(const j of [-1,1]){
+   b(.165*j,0,0,.082,.98,.37,color)
+   b(0,.452*j,0,.56,.075,.56,navy)
+  }
+  b(0,0,0,.32,.91,.075,color)
+  bolt(0,.32,.052);bolt(0,-.32,.052)
   break
  case 3:
-  b(0,0,0,.96,.96,.96,color,.035)
-  for(let j of [-1,1]){
-   b(0,0,.478*j,.82,.69,.025,navy)
-   b(0,.018,.492*j,.709,.556,.02,0x49b6e9)
-   b(-.175,.02,.505*j,.08,.5,.01,0xbafaff).rotation.z=-.36
-   b(.065,0,.51*j,.05,.65,.02,navy)
+  for(const j of [-1,1]){
+   b(.445*j,0,0,.105,.98,.15,color)
+   b(0,.445*j,0,.81,.098,.15,color)
+   bolt(.445*j,.392,.085);bolt(.445*j,-.392,.085)
   }
+  b(0,0,0,.8,.79,.045,0x83cce5)
+  b(0,0,0,.058,.8,.096,navy)
   break
  case 4:
-  for(let i=0;i<5;i++)b(0,-.395+.191*i,-.4+.2*i,.977,.187,1-.2*i,color)
-  b(0,0,0,.993,.109,1.31,color,.026).rotation.x=-.785
+  b(0,0,0,.993,.084,1.33,color).rotation.x=-.785
+  for(const j of [-1,1])b(.396*j,.052,0,.052,.05,1.33,color).rotation.x=-.785
   break
  case 5:
   cyl(g,.49,.49,navy,0,0,0,24)
@@ -52,13 +55,14 @@ export function part({t,c,r}){
   }
   break
  case 6:
-  b(0,-.35,0,.78,.29,.78,navy)
-  b(0,.081,0,.601,.657,.601,0xffef93,.072)
-  for(let j of [-1,1])for(let k of [-1,1])b(j*.299,.08,k*.299,.066,.635,.066,color)
-  b(0,.418,0,.806,.143,.806,color)
+  cyl(group(g,0,0,0,0,0,half),.313,.72,0xffef93,0,0,0,16)
+  for(const j of [-1,1]){
+   cyl(group(g,0,.4*j,0,0,0,half),.408,.1,color,0,0,0,12)
+   b(.32*j,0,0,.062,.78,.08,navy)
+  }
   break
  case 7:
-  b(0,-.04,0,.999,.884,.999,0x414e61)
+  b(0,.35,0,.999,.10,.999,0x414e61)
   b(0,.41,0,.064,.02,.59,white)
   for(let j of [-1,1])b(j*.402,.41,0,.081,.02,.999,color)
   break
@@ -71,15 +75,17 @@ export function part({t,c,r}){
   cyl(g,.142,.41,navy);cyl(g,.091,.44,chrome,0,0,0,8)
   break
  case 9:
-  b(0,0,0,.97,.99,.94,navy)
-  for(let j of [-1,1]){
-   b(0,-.033,.471*j,.746,.9,.024,color);b(.24,0,j*.489,.095,.097,.04,0xffde45)
-   b(0,.225,j*.489,.41,.21,.022,navy)
+  b(0,0,0,.91,.98,.082,color)
+  for(const j of [-1,1]){
+   b(j*.434,0,0,.102,.988,.16,navy)
+   b(.235,0,j*.072,.1,.114,.085,0xffde45)
+   b(0,.225,j*.053,.48,.21,.028,navy)
   }
   break
  case 10:
-  b(0,-.328,0,.205,.333,.205,0x925535)
-  for(let i=0;i<3;i++)b(0,-.11+.215*i,0,.902-i*.222,.32,.902-i*.222,i===1?0x088856:color,.064)
+  b(0,-.32,0,.092,.363,.096,0x925535)
+  for(let i=0;i<3;i++)for(const j of [-1,1])
+   b(j*(.19-i*.044),-.023+.176*i,0,.092,.54-i*.103,.12,color).rotation.z=j*.886
   break
  case 11:
   b(0,0,0,.989,.987,.244,color,.044)

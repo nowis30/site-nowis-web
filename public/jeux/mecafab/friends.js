@@ -14,7 +14,7 @@ const normalize=s=>s.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,'').slice(0,6)
 const launchCode=()=>normalize(new URLSearchParams(location.hash.slice(1)).get('course')||'')
 // Compare the fields used by the server, irrespective of property order or editor metadata.
 const sameParts=(a,b)=>a.length===b.length&&a.every((part,i)=>
- ['t','c','x','y','z','rx','ry','rz'].every(k=>part[k]===b[i][k]))
+ ['t','c','x','y','z','rx','ry','rz','len','js','jx','jy'].every(k=>part[k]===b[i][k]))
 const format=s=>s.toFixed(2).replace('.',',')+' s'
 
 export function friends(api){

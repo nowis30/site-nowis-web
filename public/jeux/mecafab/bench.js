@@ -1,6 +1,7 @@
+import {aligned,speeds,motion} from './mechanics.js'
 import * as T from './three.js'
 import {V,group,half} from './engine.js'
-import {plans,defs,P,make,tiles} from './parts.js'
+import {plans,defs,P,make,tiles,panelSize,screwAt} from './parts.js'
 import {batch,clean} from './track.js'
 import {clamp} from './physics.js'
 import {furniture,workshopRoom,screwdriver,handModel,axis,up,upright,cradle,wells,sample} from './bench-tools.js'
@@ -34,14 +35,16 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
  const inv=new T.Matrix4(),invQ=Q()
  let index,mode,ps,n,active,setup=false,scale=1,height=-.422,depth=0,page=0,color=-1,slotId
  let ghost,goal,waiting,driver,held,spinning,tip='',history=[],showMotion=false
- let attach,freeGhost,clock=0
+ let attach,freeGhost,clock=0,rates=new Map()
  const free=()=>mode==='free'
  const store=()=>db.slots[db.slot]
  const visible=()=>free()?store():ps.slice(0,n)
  function source(p){
-  const key=p.t+'-'+p.c
+  const key=p.t+'-'+p.c+'-'+(p.len||0)
   if(!cache.has(key)){
-   const mesh=batch(make(p.t,p.c))
+   const form=make(p.t,p.c)
+   if(p.t==='rope'&&p.len)form.scale.x=p.len/2.07
+   const mesh=batch(form)
    mesh.geometry.computeBoundingBox()
    const box=mesh.geometry.boundingBox
    cache.set(key,{mesh,box,center:box.getCenter(new V()),size:box.getSize(new V())})
@@ -61,7 +64,7 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   return v.applyMatrix4(m.matrixWorld).applyMatrix4(inv)
  }
  function qLocal(m){return m.getWorldQuaternion(Q()).premultiply(invQ)}
- function place(m,p){m.position.copy(point(p));m.quaternion.copy(rotation(p))}
+ function place(m,p){if(p.t==="rope")m.scale.x=1;m.position.copy(point(p));m.quaternion.copy(rotation(p))}
  function say(s){if(tip!==s){tip=s;redraw()}}
  function pulse(hand,power=.32){
   try{hand?.src?.gamepad?.hapticActuators?.[0]?.pulse(power,42)?.catch(()=>{})}catch{}
@@ -134,10 +137,12 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   for(const h of hands){h.blocked=true;h.closed=false;h.g.visible=false}
  }
  function fixing(p){
+  if(p.js)return screwAt(p)
   const b=bounds(p),c=b.getCenter(new V())
   return P('screw',c.x,b.max.y,c.z,undefined,0,0,-half)
  }
  function needsClamp(i){
+  if(ps[i].js)return true
   // Lock each structural section before starting the next one.
   if(plans[index][2]==='decor')return i===ps.length-1||plans[index][4].some(([start])=>start===i+1)
   return i===ps.length-1&&!ps.some(screw)
@@ -145,12 +150,13 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
  function rebuild(){
   cancelGrip();waiting=null;outline.visible=false;attach=null;tip='';showMotion=false
   ps=free()?store():plans[index][3]
+  rates=speeds(ps)
   n=mode==='guide'?db.counts[index]:ps.length
   assembly.clear();mounted.length=0;fit()
   visible().forEach((p,i)=>{
    const m=meshOf(p,assembly)
    mounted.push(m)
-   if(free()?needsTool(p):needsClamp(i)){
+   if(free()?(p.js||needsTool(p)):needsClamp(i)){
     // The auxiliary fastening follows the moving mechanism, without adding mass twice.
     const q=fixing(p),fastener=meshOf(q,m)
     const inverse=rotation(p).invert()
@@ -209,7 +215,7 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
  function insert(p,replace=-1){
   if(screw(p)){fasten(p,replace);return}
   const last=mode==='guide'&&needsClamp(n)
-  if(last||free()&&needsTool(p)){
+  if(last||free()&&(p.js||needsTool(p))){
    // The clamp is a temporary fixture. The part is committed only once secured.
    attach={p,replace}
    meshOf(p,assembly)
@@ -318,6 +324,25 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
    if(a.t==='base'&&p.t==='motor'&&Math.abs(dy)<1.5&&Math.abs(dz)<1.1)
     Object.assign(result,{y:a.y+.62,z:a.z,rx:0,ry:0,rz:0})
   }
+  if(panelSize(p.t)&&list.some(a=>panelSize(a.t))){
+   let best=.68,seat=null
+   for(const a of list){
+    if(!panelSize(a.t))continue
+    const candidate=aligned(p,a,loc,loc.clone().sub(point(a)))
+    if(candidate&&point(candidate).distanceTo(loc)<best){seat=candidate;best=point(candidate).distanceTo(loc)}
+   }
+   if(!seat)return null
+   Object.assign(result,seat)
+  }
+  if(['screw','pin','shaft','gear12','gear24','washer','nut','pulley','crank'].includes(p.t)){
+   let best=.54
+   for(const a of list){
+    const seat=aligned(p,a,loc,loc.clone().sub(point(a)))
+    if(!seat)continue
+    const gap=point(seat).distanceTo(loc)
+    if(gap<best){best=gap;Object.assign(result,seat)}
+   }
+  }
   if(list.some(a=>a.t===p.t&&point(a).distanceTo(point(result))<.18))return null
   const b=bounds(result).expandByScalar(.21)
   return list.some(a=>bounds(a).intersectsBox(b))?result:null
@@ -380,12 +405,13 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   for(const [i,m] of mounted.entries()){
    const p=ps[i]
    place(m,p)
+   motion(m,p,i,kind,rates,t)
    if(['wheel','small','tire','prop'].includes(p.t))m.rotateZ(t*(p.t==='prop'?9:4))
    if(kind==='tourne'&&p.t==='fin'){
     const a=p.rz+t*2;m.rotation.z=a;m.position.set(-Math.sin(a)*1.35,4.603+Math.cos(a)*1.35,p.z)
    }
    if(kind==='roue'&&p.t==='bar9')m.rotation.z=p.rz+t*.74
-   if(kind==='roue'&&p.t==='cube'){
+   if(kind==='roue'&&p.t==='sling'){
     const a=(i-7)*Math.PI/4+t*.74;m.position.x=Math.cos(a)*2.756;m.position.y=3.742+Math.sin(a)*2.756
    }
    if(kind==='danse'&&p.t==='bar3')m.rotation.z=p.rz+.44*Math.sin(t*4)

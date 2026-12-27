@@ -17,9 +17,19 @@ function validate(data){
  if(!Array.isArray(data)||!data.length||data.length>80)throw Error('Choisis un véhicule de 1 à 80 pièces.')
  let costly=0
  const parts=data.map(p=>{
+  if(p?.t==='cube')p={...p,t:'sling'}
   if(!p||typeof p.t!=='string'||!Object.hasOwn(defs,p.t)||!Number.isInteger(p.c)||p.c<0||p.c>16777215)throw Error('Pièce inconnue.')
   if(['wheel','tire','small'].includes(p.t)&&++costly>10)throw Error('Limite de 10 roues en course.')
   const part={t:p.t,c:p.c}
+  if(p.js!=null){
+   if(!/^(bar[2-9]|p22|p32|rail)$/.test(p.t)||![1,-1].includes(p.js)||
+      ![p.jx,p.jy].every(n=>Number.isFinite(n)&&Math.abs(n)<=3))throw Error('Fixation invalide.')
+   Object.assign(part,{js:p.js,jx:p.jx,jy:p.jy})
+  }
+  if(p.t==='rope'&&p.len!=null){
+   if(!Number.isFinite(p.len)||p.len<.12||p.len>100)throw Error('Longueur de corde invalide.')
+   part.len=p.len
+  }
   for(const key of ['x','y','z','rx','ry','rz']){
    if(!Number.isFinite(p[key])||Math.abs(p[key])>(key.length===1?50:1000))throw Error('Recentre les pièces dans ton atelier.')
    part[key]=p[key]

@@ -4,7 +4,7 @@ import {names,palette} from './world.js'
 // One grid cell per actual world piece. Keep the grid coordinates for placement.
 export const tiles=[0,1,2,3,4,6,9,10,11].map(i=>'tile'+i)
 export function tileDefinitions(defs){
- for(const t of tiles)defs[t]=[names[+t.slice(4)],6,palette[({tile4:1,tile6:2,tile10:3})[t]??0]]
+ for(const t of tiles)defs[t]=[names[+t.slice(4)],7,palette[({tile4:1,tile6:2,tile10:3})[t]??0]]
 }
 export function projects({P,road,grille,engine,cabSet,sides,light,air,rotor,pair,red,navy,yellow,steel,white,blue,orange,green}){
  const result=[]
@@ -48,7 +48,7 @@ export function projects({P,road,grille,engine,cabSet,sides,light,air,rotor,pair
 
  begin('Secours alpin','roule')
  truck(red)
- stage('Coffres de secours',P('cube',.54,2,0,red),P('cube',1.96,2,0,red),
+ stage('Supports de secours',P('sling',.54,2,0,red),P('sling',1.96,2,0,red),
   ...both(s=>[P('bar5',1.43,1.65,s*1.27,red),P('bar5',1.43,2.34,s*1.27,white),P('bar3',1.43,2.34,s*1.46,red,half)]),
   ...bolts([.05,2.81],2.34,1.37))
  stage('Échelle',...pair(s=>P('bar5',1.44,3.01,s*.86,steel)),
@@ -79,7 +79,7 @@ export function projects({P,road,grille,engine,cabSet,sides,light,air,rotor,pair
  stage('Fuselage et train',...air(yellow,red),P('axle',1.55,.661),...pair(s=>P('small',1.55,.66,s*1.795,yellow)))
  stage('Roues et volets',...both(s=>[-1.22,1.55].flatMap(x=>[P('washer',x,.66,s*2.24),fixing(x,.66,2.34,s)])),
   P('wing',1.29,1.197,0,yellow))
- stage('Nacelles',...both(s=>[P('cube',-.86,2.02,s*2.62,yellow),P('cube',.55,2.02,s*2.62,red),
+ stage('Nacelles',...both(s=>[P('bearing',-.86,2.02,s*2.62,yellow),P('bearing',.55,2.02,s*2.62,red),
   P('bar5',-.15,2.03,s*3.41,yellow),fixing(-.84,2.03,3.51,s),fixing(.54,2.03,3.51,s)]))
  stage('Groupe propulseur',...both(s=>[rotor(navy,-1.88,2.02,s*2.62),P('washer',-2.24,2.02,s*2.62,steel,0,-half),P('screw',-2.34,2.02,s*2.62,steel,0,-half)]))
  stage('Empennage',P('bar7',2.75,1.84,0,red,0,half,-half),
