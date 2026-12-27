@@ -50,10 +50,12 @@
   line-height: 1.35;
   margin: 0 0 20px;
   border-radius: 8px;
-  cursor: zoom-in;
+  width: fit-content;
+  max-width: 100%;
 }
 .album img {
   width: clamp(110px, 11vw, 152px);
+  flex: none;
   height: auto;
   border-radius: 6px;
   box-shadow: 0 6px 15px #241d1730;
@@ -64,7 +66,7 @@
   letter-spacing: -.04em;
   margin: 4px 0 2px;
 }
-.zoom {
+.listen {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -73,35 +75,7 @@
   color: #104c49;
   margin-top: 9px;
 }
-.album:hover .zoom { text-decoration: underline; text-underline-offset: 3px; }
-.album:focus-visible { outline: 3px solid #176166; outline-offset: 5px; }
-.enlarged {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  width: min(92vw, 90dvh, 1000px);
-  height: fit-content;
-  border: 0;
-  padding: 0;
-  background: #101d2c;
-  border-radius: 9px;
-}
-.enlarged::backdrop { background: rgb(6 12 22 / 85%); }
-.enlarged img { display: block; width: 100%; height: auto; }
-.enlarged button {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--paper);
-  color: var(--ink);
-  cursor: pointer;
-}
-.enlarged button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+.album:hover .listen { text-decoration: underline; text-underline-offset: 3px; }
 
 .lead { font-size: clamp(1rem, 1.42vw, 1.18rem); line-height: 1.58; max-width: 46ch; color: #4f4134; }
 .art {
