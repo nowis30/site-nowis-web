@@ -62,7 +62,7 @@ function gear(g,n,c){
   cyl(face,.142,.015,dark,0,0,.099,12)
  }
 }
-function panel(g,n,m,c){plate(g,n*.69-.04,m*.69-.04,.18,c,holes(n,m),.16)}
+function panel(g,n,m,c){plate(g,n*.69-.094,m*.69-.094,.18,c,holes(n,m),.16)}
 function seven(p){
  cyl(p,.42,.052,white,0,0,.125,48)
  box(p,.34,.08,.02,navy,0,.185,.165,.008)
