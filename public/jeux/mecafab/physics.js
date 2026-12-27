@@ -2,7 +2,7 @@ import {constrain} from './circuit.js'
 import {V,bounds} from './engine.js'
 import {assemble} from './parts.js'
 export const clamp=(x,l,h)=>Math.max(l,Math.min(h,x))
-const weights={base:155,motor:119,wheel:27,tire:18,small:9,cab:47,window:28,nose:25,roof:19,side:15,hood:37,axle:18,spoiler:12,lamp:8,body:195,wing:69,prop:33,tail:15,cube:52,bar9:19,bar7:14,bar5:10,screw:1,pin:1,nut:2,washer:1}
+const weights={base:155,motor:119,wheel:27,tire:18,small:9,cab:47,window:28,nose:25,roof:19,side:15,hood:37,axle:18,spoiler:12,lamp:8,body:195,wing:69,prop:33,tail:15,bearing:35,spool:40,sling:18,gear12:12,gear24:29,pulley:13,shaft:8,rope:1,ropeBend:1,bar6:12,crank:14,bar9:19,bar7:14,bar5:10,screw:1,pin:1,nut:2,washer:1}
 export const rolling=['wheel','small','tire']
 const range=a=>a.length?Math.max(...a)-Math.min(...a):0
 export function measure(ps,model=assemble(ps)){
