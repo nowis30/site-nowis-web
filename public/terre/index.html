@@ -2854,7 +2854,10 @@ droit = (f => (x, z, X, Z) => { if (!f(x, z, X, Z)) return false; const n = Math
 /* un garde-corps : en se croisant, personne ne tombe entre le pont et le radeau. Et qui est à l'eau remonte. */
 /* le couloir ne guide qu'au-dessus de l'eau : sur la terre ferme, on va où l'on veut */
 function solSec(x, z) { const u = Math.round((x + DEMI) / PAS), v = Math.round((z + DEMI) / PAS); return H[v * NB + u] > .12; }
-function garderAxe(g, dt) { const k = traverseeEn(g.x, g.z); if (!k || solSec(g.x, g.z)) return; const t = TRAVERSEES[k - 1], u = avantP(t, g.x, g.z), v = cotePt(t, g.x, g.z); if (u < .2 || u > t.L - .2) return; const w0 = g.but?.ch?.[0], vise = w0 && traverseeEn(w0[0], w0[1]) == k ? cotePt(t, w0[0], w0[1]) : v, pont = u <= avanceePont(t) * t.L / t.N && Math.abs(vise - PONT_X) < Math.abs(vise), c = pont ? PONT_X : 0, e = v - c; if (Math.abs(e) <= .95) return; const w = c + Math.sign(e) * Math.max(.95, Math.abs(e) - 2.5 * dt); if (t.ax) g.x = t.x + w; else g.z = t.z + w; }
+function garderAxe(g, dt) { const k = traverseeEn(g.x, g.z); if (!k || solSec(g.x, g.z)) return; const t = TRAVERSEES[k - 1], u = avantP(t, g.x, g.z), v = cotePt(t, g.x, g.z); if (u < .2 || u > t.L - .2) return; const w0 = g.but?.ch?.[0], vise = w0 && traverseeEn(w0[0], w0[1]) == k ? cotePt(t, w0[0], w0[1]) : v, pont = u <= avanceePont(t) * t.L / t.N && Math.abs(vise - PONT_X) < Math.abs(vise), c = pont ? PONT_X : 0, e = v - c; if (Math.abs(e) <= .95) return;
+  /* le chemin continue hors du passage : sortir d'abord par le bout, sinon on pousse sans fin contre le garde-corps */
+  if (w0 && !w0[2] && traverseeEn(w0[0], w0[1]) != k) { const [A, B] = [-1.4, t.L + 1.4].map(q => pointP(t, q, c)), d = p => Math.hypot(p[0] - w0[0], p[1] - w0[1]) + .3 * Math.hypot(p[0] - g.x, p[1] - g.z), s = d(A) <= d(B) ? A : B; g.but.ch.unshift([s[0], s[1], 1]); }
+  const w = c + Math.sign(e) * Math.max(.95, Math.abs(e) - 2.5 * dt); if (t.ax) g.x = t.x + w; else g.z = t.z + w; }
 passerTemps = (f => function (dt) { f(dt); for (const g of m.gens) garderAxe(g, dt); })(passerTemps);
 /* on boit de son côté de la rivière : chaque rive appartient à une terre d'un seul tenant */
 const REGION_E = new Int16Array(NC * NC); { const eau = new Set; for (const t of TRAVERSEES) for (const v of [0, PONT_X]) for (let u = 4; u < t.L; u += 4) { const [x, z] = pointP(t, u, v); eau.add(cel(z) * NC + cel(x)); } let n = 0; for (let s = 0; s < NC * NC; s++) { if (!PRIX0[s] || REGION_E[s] || eau.has(s)) continue; REGION_E[s] = ++n; const file = [s]; while (file.length) { const k = file.pop(), i = k % NC; for (const [q, ok] of [[k - 1, i > 0], [k + 1, i < NC - 1], [k - NC, k >= NC], [k + NC, k < NC * (NC - 1)]]) if (ok && PRIX0[q] && !REGION_E[q] && !eau.has(q)) { REGION_E[q] = n; file.push(q); } } } }
@@ -3201,6 +3204,87 @@ Object.assign(EFFET_U, {
 MONTURES.voile = [8, 0];
 /* ce que dit le bouton : le vrai geste, et ce qu'il coûte */
 const VERBE_U = { planche: "Raboter 3 planches (1 branche)", clou: "Tailler 8 clous (1 branche)", colle: "Coller 8 flèches", papier: "Faire 2 feuilles de papier (3 feuilles)", ecriture: "Écrire un mot", charpente: "Lever un mur ou un toit (1 planche)", geometrie: "Tracer un plancher (1 planche)", levier: "Basculer un rocher", poulie: "Hisser un belvédère", engrenage: "Installer l'engrenage au moulin", moulinvent: "Moudre ton blé", vis: "Rendre solide", soudure: "Souder", laiton: "Couler une lanterne", nombres: "Compter la réserve", gamme: "Jouer la gamme", huile: "Faire frire", teinture: "Teindre", greffe: "Greffer l'arbre", selection: "Choisir les graines", pont: "Apprendre à bâtir un pont", cycleeau: "Prévoir la pluie", fossiles: "Chercher un fossile", caoutchouc: "Lancer la balle", evolution: "Observer un animal", rosee: "Recueillir la rosée", ebullition: "Faire bouillir l'eau", gel: "Geler l'eau devant toi", arcenciel: "Faire un arc-en-ciel", echo: "Écouter l'écho", flottaison: "Ramener du bois flotté", statique: "Attirer les choses légères", air: "Ranimer le feu", capillarite: "Poser des mèches au potager", cristaux: "Tirer le sel de l'eau" };
+
+/* Les discussions de groupe : venir quand on appelle, former un cercle, écouter celui qui parle, et aider à faire la paix. Partagé par la page et le serveur.
+   Rien n'est gardé sur le disque : un cercle vit le temps de la rencontre. */
+const CERCLES = [], CERCLE = { rayon: 2, ecart: 4.6, voix: 14, appel: 32, duree: 32, max: 3 };
+/* assez libre pour venir : ni pressé, ni couché, ni déjà pris */
+const libreC = (g, age = 3) => ageDe(g) >= age && dispo(g) && !g.cercle && !g.tab && !g.mene && !g.concert && !g.blesse && !g.velo && !(g.usage >= 0) && !g.visite && g.geste != "dormir" && Math.max(g.soif, g.faim) < 62 && g.fatigue < 78 && g.froid < 40 && !surRadeau(g);
+/* celui à qui on parle laisse une petite tâche pour venir ; pas s'il dort, s'il a trop faim ou soif, ou s'il s'occupe de quelqu'un */
+const peutVenir = g => ageDe(g) >= 1 && !g.cercle && g.geste != "dormir" && !(auSol(g) && (m.heure < 6.5 || m.heure > 21)) && !g.partie && !g.tenu && !g.mene && !g.contre && !g.retrait && !g.concert && !g.blesse && !g.velo && !/nourrit|prend soin|naissance/.test(g.pense || "") && Math.max(g.soif, g.faim) < 74 && g.fatigue < 88 && g.froid < 50 && !surRadeau(g);
+/* les plus réservés écoutent d'un peu plus loin */
+const reserve2 = g => gout(g, "parler") < .85, cercleDe = j => CERCLES.find(c => c.j == j) || null;
+const placeOk = (x, z) => haut(x, z) > .6 && fond(x, z) < -.1 && !solideEn(x, z, .3);
+/* une place autour du centre, du côté d'où il arrive, sans coller les autres */
+function placeCercle(C, g) {
+  const a0 = Math.atan2(g.x - C.x, g.z - C.z), r = reserve2(g) ? CERCLE.ecart : C.r, pris = C.gens.filter(o => o != g && o.angleC !== undefined).map(o => o.angleC); if (C.d) for (const p of C.d) pris.push(Math.atan2(p.x - C.x, p.z - C.z));
+  for (const serre of [.8, .45, 0]) for (let q = 0; q < 13; q++) { const a = a0 + (q % 2 ? 1 : -1) * Math.ceil(q / 2) * .5, x = C.x + Math.sin(a) * r, z = C.z + Math.cos(a) * r; if (pris.every(p => Math.abs(ecartAngle(p, a)) >= serre) && placeOk(x, z)) { g.angleC = a; return [x, z]; } }
+  return null;
+}
+function entrerCercle(C, g, dit) {
+  const p = placeCercle(C, g); if (!p) return false; g.but = null; if (g.geste != "repos" && g.geste != "marcher") g.faire("repos"); if (g.usage >= 0) g.usage = -1; if (g.tab) g.tab = null; g.projet = null; g.suite = null; g.salut = Math.max(g.salut, 30); g.raison = C.d ? "comprendre ce qui se passe" : "écouter et donner son avis"; g.cercle = C; if (!C.gens.includes(g)) C.gens.push(g);
+  if (ecartXZ(g, ...p) < .9) { g.attend = 2; return true; } g.aller(p[0], p[1], .5, dit, () => { g.attend = 2; }); if (!g.but) { sortirCercle(g); return false; } g.but.cercle = C; return true;
+}
+function sortirCercle(g, dit) { const C = g.cercle; if (C) C.gens = C.gens.filter(o => o != g); g.cercle = null; g.angleC = undefined; if (g.but?.cercle) { g.but = null; if (g.geste == "marcher") g.faire("repos"); } g.vers = null; g.attend = Math.min(g.attend, 1); if (dit) g.pense = dit; else if (/écoute|avis|approche/.test(g.pense || "")) g.pense = "regarde autour"; }
+/* un visiteur parle ou appelle : le premier vient lui répondre, les autres se rassemblent */
+function formerCercle(j, premier, rayon = CERCLE.voix, max = CERCLE.max) {
+  let C = cercleDe(j); if (!C) CERCLES.push(C = { j, x: j.x, z: j.z, r: CERCLE.rayon, gens: [], t: 0, parle: null, bouge: 0 }); C.t = CERCLE.duree;
+  if (premier?.visite) premier.visite = null; /* il venait déjà nous voir */
+  if (premier && premier.cercle != C && ecartXZ(premier, j.x, j.z) > 3.4 && peutVenir(premier)) entrerCercle(C, premier, "vient te répondre"); else if (premier && !premier.cercle && peutVenir(premier)) { premier.cercle = C; premier.but = null; premier.suite = null; if (premier.usage >= 0) premier.usage = -1; premier.tab = null; if (premier.geste != "repos") premier.faire("repos"); premier.projet = null; premier.angleC = Math.atan2(premier.x - C.x, premier.z - C.z); C.gens.push(premier); } /* déjà tout près : il reste avec nous */
+  for (const g of m.gens.filter(g => g != premier && libreC(g) && ecartXZ(g, j.x, j.z) < rayon).sort((a, b) => ecartXZ(a, j.x, j.z) - ecartXZ(b, j.x, j.z))) { if (C.gens.filter(g => g != premier).length >= max) break; entrerCercle(C, g, "s'approche pour écouter"); }
+  return C;
+}
+/* le bouton « Appeler » : ceux qui sont libres viennent vers nous */
+function appelerGens(j) {
+  const n = Date.now(); if (n - (j.appelT || 0) < 6000) return "Laisse-leur le temps d'arriver."; j.appelT = n; const C = formerCercle(j, null, CERCLE.appel), v = C.gens.filter(g => g.but); C.t = 45;
+  if (!C.gens.length) { CERCLES.splice(CERCLES.indexOf(C), 1); return m.gens.some(g => ecartXZ(g, j.x, j.z) < CERCLE.appel) ? "On t'a entendu, mais tout le monde est occupé pour l'instant." : "Personne n'est assez près pour t'entendre."; }
+  if (!v.length) return "Ils sont déjà là et t'écoutent."; const l = v.map(g => g.titre); return majusC(l.length > 1 ? l.slice(0, -1).join(", ") + " et " + l.at(-1) + " viennent vers toi." : l[0] + " vient vers toi.");
+}
+const majusC = t => t[0].toUpperCase() + t.slice(1);
+
+/* --- une dispute : des témoins s'approchent, écoutent les deux côtés, et l'un d'eux aide à faire la paix --- */
+const deC = f => (/^[aeéiouh]/i.test(f) ? "d'" : "de ") + f;
+function ouvrirDispute(g, o) {
+  if (g.cercle || o.cercle || !o.blesse) return; const x = (g.x + o.x) / 2, z = (g.z + o.z) / 2, l = m.gens.filter(q => q != g && q != o && libreC(q, 8) && ecartXZ(q, x, z) < 17).sort((a, b) => ecartXZ(a, x, z) - ecartXZ(b, x, z)).slice(0, 3); if (!l.length) return;
+  const C = { d: [g, o], k: o.blesse.k, x, z, r: Math.max(2, ecartXZ(g, o.x, o.z) / 2 + 1), gens: [], t: 48, e: 0, te: 0, parle: g, bouge: 0 }; for (const q of l) entrerCercle(C, q, "s'approche pour comprendre ce qui se passe"); if (!C.gens.length) return; g.cercle = o.cercle = C; CERCLES.push(C);
+}
+function suivreDispute(C, dt) {
+  const [g, o] = C.d, F = FAUTES[C.k]; for (const [a, b] of [[g, o], [o, g]]) { if (a.but) a.but = null; if (a.geste == "marcher") a.faire("repos"); a.attend = Math.max(a.attend, 1.5); if (a.geste == "repos" && C.e < 2) a.vers2(b); }
+  C.te += dt; const la = C.gens.filter(q => !q.but);
+  if (!C.e) { if (C.te > 3) { C.parle = o; o.pense = "dit à " + g.titre + " ce qui lui fait mal"; } if (la.length && C.te > 5 || C.te > 14) { if (!la.length) return finirCercle(C); C.e = 1; C.te = 0; C.parle = o; for (const q of C.gens) q.temoin = { a: g.titre, b: o.titre, f: F[3], t: maintenant() }; } return; }
+  if (C.e == 1) { if (C.te > 3) { C.parle = g; g.pense = "explique son côté à " + o.titre; } if (C.te < 6) return; const M2 = la.filter(q => ageDe(q) >= 10).sort((a, b) => gout(b, "soigner") + .5 * gout(b, "parler") - gout(a, "soigner") - .5 * gout(a, "parler"))[0]; if (!M2) return finirCercle(C); C.aide = M2; C.parle = M2; C.e = 2; C.te = 0; M2.pense = "aide " + g.titre + " et " + o.titre + " à se comprendre"; if (DUREES[M2.cle].gestes.parler) M2.faire("parler");
+    seParler(M2, o, "faire la paix", [[0, hasardP(["Attendez. Je veux vous comprendre tous les deux.", "Doucement. On va s'écouter, chacun son tour."])], [1, "Je lui en veux " + deC(F[3]) + ". Ça m'a fait mal."], [0, hasardP(["Merci de le dire calmement.", "Je comprends. À ta place, j'aurais eu de la peine aussi."])]]); return; }
+  if (C.e == 2) { if (C.te > 1) for (const p of C.d) p.vers2(C.aide); if (C.te < 8) return; const M2 = C.aide; C.e = 3; C.te = 0; const R = relDe(o, g), ok = Math.random() < .82 - .5 * R.r + .15 * (gout(M2, "soigner") - 1) - .12 * (humeurDe(o) == "boude"); C.paix = ok;
+    seParler(M2, g, "faire la paix", [[0, "Et toi, comment tu as vécu ça ?"], [1, gout(g, "soigner") > 1 ? "Je ne voulais pas lui faire de peine." : "Je n'avais pas vu que ça faisait si mal."], [0, ok ? "Alors dis-le-lui. C'est comme ça qu'on se retrouve." : "Laisse-lui un peu de temps. Tu iras lui parler après."]]);
+    g.lecons[C.k] = (g.lecons[C.k] || 0) + .4; for (const q of C.gens) (q.lecons ||= {})[C.k] = (q.lecons[C.k] || 0) + .1; const c = m.camp;
+    if (ok) { change(o, g, .015, .05, -.55 * R.r); o.blesse = null; o.pense = "se sent compris" + e2(o); g.pense = "reconnaît son tort"; if (g.tort) g.tort.t = Math.min(g.tort.t, maintenant() + .01); if (c.paixJ != m.jour) { c.paixJ = m.jour; noter(M2.Titre + " aide " + g.titre + " et " + o.titre + " à faire la paix."); } } else { o.pense = "a besoin d'un peu de temps"; g.pense = "réfléchit à ce qui s'est passé"; } return; }
+  C.parle = C.aide; if (C.te > 5) finirCercle(C);
+}
+function finirCercle(C) { const k = CERCLES.indexOf(C); if (k >= 0) CERCLES.splice(k, 1); for (const g of [...C.gens]) sortirCercle(g); if (C.d) for (const p of C.d) if (p.cercle == C) { p.cercle = null; p.attend = Math.min(p.attend, .8); } }
+blesser = (f => function (g, o) { f(g, o); ouvrirDispute(g, o); })(blesser);
+
+/* --- à chaque instant : on se tourne vers celui qui parle, on suit un visiteur qui bouge un peu, et un vrai besoin passe toujours avant --- */
+function suivreCercles(dt) {
+  for (const C of [...CERCLES]) {
+    if (C.j) C.j.recitT = Math.max(C.j.recitT || 0, Date.now() - RECIT.pause + 15e3); /* pas de récit au milieu d'une discussion */
+    if ((C.t -= dt) <= 0 || C.j && C.j.parti || C.d && C.d.some(p => !m.gens.includes(p))) { finirCercle(C); continue; } C.bouge -= dt;
+    if (C.j) { const d = Math.hypot(C.j.x - C.x, C.j.z - C.z); if (d > 20) { finirCercle(C); continue; } if (d > 2.6 && C.bouge <= 0) { C.bouge = 3; C.x = C.j.x; C.z = C.j.z; for (const g of [...C.gens]) if (ecartXZ(g, C.x, C.z) > (reserve2(g) ? 6 : 3.6) || ecartXZ(g, C.x, C.z) < .8) entrerCercle(C, g, "te suit pour continuer la discussion"); } }
+    for (const g of [...C.gens]) {
+      if (!m.gens.includes(g)) { C.gens = C.gens.filter(o => o != g); continue; } if (g.soif > 82 || g.faim > 82 || g.fatigue > 92 || g.froid > 55) { sortirCercle(g, "doit s'en aller un moment"); continue; }
+      if (g.but?.cercle) continue; /* pendant qu'on se parle, une envie d'aller essayer une découverte ou la tablette attend */
+      if (g.but || g.suite || g.geste == "marcher") { g.but = null; g.suite = null; g.projet = null; if (g.usage >= 0) g.usage = -1; if (g.tab) g.tab = null; if (g.geste == "marcher") g.faire("repos"); } if (auSol(g) || travaille(g) && g.geste != "parler" && g.geste != "saluer") { sortirCercle(g); continue; }
+      g.attend = Math.max(g.attend, 1.2); const p = C.parle && C.parle != g && m.gens.includes(C.parle) ? C.parle : C.j || C.d[0]; if (C.parle == g) { g.vers2(C.j || C.d[1]); g.vers = C.j || null; continue; } g.vers2(p); g.vers = p == C.j ? C.j : null; const dit = "écoute " + (p == C.j ? "la discussion" : p.titre) + (reserve2(g) ? ", un peu à l'écart" : ""); if (g.geste == "repos" && g.pense != dit) g.pense = dit;
+    }
+    if (C.d) suivreDispute(C, dt); else if (!C.gens.length && C.t < CERCLE.duree - 6) finirCercle(C);
+  }
+}
+passerTemps = (f => function (dt) { f(dt); suivreCercles(dt); })(passerTemps);
+/* pour la discussion : ce qu'il vient de voir */
+const motTemoin = g => g.temoin && maintenant() - g.temoin.t < 1 ? `Aujourd'hui, tu as vu une dispute : ${g.temoin.b} reprochait à ${g.temoin.a} ${deC(g.temoin.f)}. Tu as écouté les deux.` : "";
+/* quand on nomme quelqu'un du cercle, c'est lui qui répond : « Maya, qu'en penses-tu ? », « Et toi, Noé ? » */
+function nommeDans(texte, j, defaut) {
+  const net = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), t = net(texte); for (const g of m.gens) { if (g == defaut || ageDe(g) < 1 || ecartXZ(g, j.x, j.z) > 7) continue; const n = net(g.titre).replace(/^(l'|le |la )/, "").replace(/[^a-z0-9' -]/g, ""); if (n.length > 1 && (new RegExp("^(hey |he |salut |bonjour |allo |dis |et toi,? |et )?(l'|le |la )?" + n + " ?[,!?:]").test(t) || new RegExp("(, ?|et toi,? )(l'|le |la )?" + n + " ?[.!?]*$").test(t))) return g; } return defaut;
+}
 
 /* Les membres : par-dessus chaque mouvement, le corps commande ses doigts, ses poignets, sa tête et son équilibre, articulation par articulation. */
 const DOIGTS = ["index", "middle", "ring", "pinky", "thumb"], v3n = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); }, v3x = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -3968,7 +4052,7 @@ function ouvrirParler(g = voisin()) { if (!g) return dire("Approche-toi d'un hab
 /* sur le site, la question passe par la connexion de l'île */
 let numParole = 0, finParole = null; let recuParole = d => { if (finParole && d.n == numParole) { const f = finParole; finParole = null; f(d); } }, discuter = (i, x) => new Promise((f, non) => { const n = ++numParole, t = setTimeout(() => recuParole({ n, e: "La réponse n'est pas venue. Réessaie dans un instant." }), 90000); finParole = d => { clearTimeout(t); d.e ? non(Error(d.e)) : f(d); }; envoyer({ t: "d", n, i, x }); });
 const poster = (u, corps, type) => fetch(u, { method: "POST", headers: { "content-type": type || "application/json" }, body: type ? corps : JSON.stringify(corps) });
-async function envoyerParole(t) { t = t.trim().slice(0, parole ? 500 : 240); const g = AVEC, i = m.gens.indexOf(g); if (!t || i < 0 || envoyerParole.pris) return; envoyerParole.pris = true; ligne("Toi", t); $("texte").value = ""; $("attente").hidden = false; try { let d; if (parole) { const r = await poster("/parole", { tok: jeton(), i, texte: t }); d = await r.json(); if (!r.ok) throw Error(d.erreur); } else d = await discuter(i, t); ligne(g.Titre, d.dit); if (d.aide) ligne("Aide", "Si tu es en danger ou si tu vas très mal, parle à un adulte de confiance et appelle le numéro d'urgence de ton pays. Au Canada : 911, ou 988 pour des idées suicidaires, jour et nuit."); if (d.appris) ligne("Carnet", d.appris); prononcer(d.dit, d.langue, i); } catch (e) { ligne("Info", e.message && !/fetch|JSON/i.test(e.message) ? e.message : "La réponse n'est pas venue. Réessaie dans un instant."); } envoyerParole.pris = false; $("attente").hidden = true; }
+async function envoyerParole(t) { t = t.trim().slice(0, parole ? 500 : 240); const g = AVEC, i = m.gens.indexOf(g); if (!t || i < 0 || envoyerParole.pris) return; envoyerParole.pris = true; ligne("Toi", t); $("texte").value = ""; $("attente").hidden = false; try { let d; if (parole) { const r = await poster("/parole", { tok: jeton(), i, texte: t }); d = await r.json(); if (!r.ok) throw Error(d.erreur); } else d = await discuter(i, t); ligne((m.gens[d.i] || g).Titre, d.dit); if (d.aide) ligne("Aide", "Si tu es en danger ou si tu vas très mal, parle à un adulte de confiance et appelle le numéro d'urgence de ton pays. Au Canada : 911, ou 988 pour des idées suicidaires, jour et nuit."); if (d.appris) ligne("Carnet", d.appris); prononcer(d.dit, d.langue, i); } catch (e) { ligne("Info", e.message && !/fetch|JSON/i.test(e.message) ? e.message : "La réponse n'est pas venue. Réessaie dans un instant."); } envoyerParole.pris = false; $("attente").hidden = true; }
 let voixAudio = null; const sansVoix = new Set; async function prononcer(t, langue, i) { try { voixAudio?.pause(); speechSynthesis?.cancel(); } catch { } if (parole && /^fr/.test(langue)) try { const r = await poster("/voix", { tok: jeton(), i, texte: t }); if (r.ok) { voixAudio = new Audio(URL.createObjectURL(await r.blob())); voixAudio.onended = () => URL.revokeObjectURL(voixAudio.src); await voixAudio.play(); return; } } catch { } if (!window.speechSynthesis) return; for (let k = 0; k < 8 && !speechSynthesis.getVoices().length; k++) await new Promise(f => setTimeout(f, 150)); const u = new SpeechSynthesisUtterance(t), v = speechSynthesis.getVoices().filter(v => v.localService && v.lang.slice(0, 2) == langue.slice(0, 2)); if (!v.length) { if (!sansVoix.has(u.lang = langue.slice(0, 2))) ligne("Info", "Ton appareil n'a pas de voix pour cette langue. La réponse est écrite."); return sansVoix.add(langue.slice(0, 2)); } u.lang = langue; u.voice = v[0]; speechSynthesis.speak(u); }
 /* le micro : on appuie pour parler, on appuie encore pour envoyer. Le son va seulement au Whisper de ce PC */
 async function parlerMicro() {
@@ -4410,7 +4494,7 @@ const parleEncore = () => !!SORTIE && son && son.a.currentTime < SORTIE.quand + 
 async function ouvrirMicro(o = !VOIX_P.ouvert) {
   if (!o) { VOIX_P.flux?.getTracks().forEach(t => t.stop()); VOIX_P.n?.disconnect(); if (VOIX_P.envoie) envoyer({ t: "V", k: "z", n: 0 }); Object.assign(VOIX_P, { ouvert: false, flux: null, n: null, envoie: false, avant: [], parle: 0 }); boutonMicro(); return; }
   if (!R.ok) return dire("Entre d'abord sur la Terre commune pour parler avec ta voix."); if (!R.voix) return dire("La parole n'est pas ouverte ici. Tu peux écrire avec « Parler »."); await allumerSon();
-  try { const flux = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }), a = son.a, n = a.createScriptProcessor(2048, 1, 1), muet = a.createGain(); muet.gain.value = 0; n.onaudioprocess = e => entendreMoi(e.inputBuffer.getChannelData(0), a.sampleRate); a.createMediaStreamSource(flux).connect(n); n.connect(muet).connect(a.destination); Object.assign(VOIX_P, { ouvert: true, flux, n, avant: [], parle: 0, vide: 0, envoie: false }); envoyer({ t: "V", k: "on" }); dire("Le micro est ouvert. Approche-toi d'un habitant et parle. Ta voix est transcrite par l'ordinateur de l'île, puis effacée."); }
+  try { const flux = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }), a = son.a, n = a.createScriptProcessor(2048, 1, 1), muet = a.createGain(); muet.gain.value = 0; n.onaudioprocess = e => entendreMoi(e.inputBuffer.getChannelData(0), a.sampleRate); a.createMediaStreamSource(flux).connect(n); n.connect(muet).connect(a.destination); Object.assign(VOIX_P, { ouvert: true, flux, n, avant: [], parle: 0, vide: 0, envoie: false }); envoyer({ t: "V", k: "on" }); dire("Le micro est ouvert. Regarde un habitant, de près ou jusqu'à 12 mètres, et parle. Ta voix est transcrite par l'ordinateur de l'île, puis effacée."); }
   catch { dire("Le micro n'est pas permis. Accepte-le dans le navigateur, puis réessaie."); } boutonMicro();
 }
 const boutonMicro = () => { $("ouvrirMicro").textContent = VOIX_P.ouvert ? "Fermer le micro" : "Parler au micro"; $("ouvrirMicro").setAttribute("aria-pressed", VOIX_P.ouvert); $("ouvrirMicro").hidden = !R.voix; };
@@ -5681,4 +5765,15 @@ volerU = (f => function (dt) { if (J.tient != "voile") return f(dt); const n = n
 avancer = (f => function (dt, cap, vrai) { const x0 = J.x, z0 = J.z; f(dt, cap, vrai); if (VOLU.h > 3) return; for (const v of belvederes()) { const w = dansBelv(v, J.x, J.z), w0 = dansBelv(v, x0, z0); if (w > .3 && w0 === null || w === null && w0 > 1) { J.x = x0; J.z = z0; } } })(avancer);
 gesteImage = (f => function (dt) { suivreRochers(); f(dt); const M2 = motPres(J.x, J.z, 2.3), c = M2 ? M2[0] + "|" + M2[1].m : ""; if (c && c != dernierMot && tMsg <= 0) { dernierMot = c; dire("Un mot est écrit ici : « " + MOTS_U[M2[1].m || 0] + " »."); } else if (!c) dernierMot = ""; })(gesteImage);
 actionsVisiteur = (f => function (voir) { f(voir); const M2 = motPres(J.x, J.z, 2.3); if (M2) voir(M2[1].x, M2[1].z, 2.2, { t: "Lire le mot", f: () => dire("« " + MOTS_U[M2[1].m || 0] + " »") }); for (const [k, v] of BATI) if (v.k == "fossile" && Math.hypot(v.x - J.x, v.z - J.z) < 2) voir(v.x, v.z, 2, { t: "Regarder le fossile", f: () => dire("C'est " + (OS_U[v.i] || "un fossile") + ".") }); })(actionsVisiteur);
+
+/* Les discussions de groupe à l'écran : le bouton « Appeler », la voix qui porte plus loin, et chacun qui répond à son tour. Page seulement. */
+const appeler = () => { if (R.ok) acte("appeler", 0); else dire(appelerGens(J)); };
+{ const b = Object.assign(document.createElement("button"), { id: "appeler", textContent: "Appeler (H)" }); $("ouvrirParler").after(b); b.onclick = () => { b.blur(); appeler(); }; }
+addEventListener("keydown", e => { if (e.code == "KeyH" && !e.repeat && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && actif && !xr && !e.ctrlKey && !e.metaKey && !e.altKey) appeler(); });
+racineV = (f => function () { const l = f(), i = Math.max(1, l.findIndex(x => x.t == "Leurs pensées")); l.splice(i, 0, { n: "BUTTON", t: "Appeler les habitants", f: () => { appeler(); menuV = null; } }); return l; })(racineV);
+/* personne tout près : si on regarde bien quelqu'un, il nous entend jusqu'à douze mètres, et il vient */
+quiEcoute = (f => function () { const p = f(); if (p) return p; let b = null, s = 1e9; const fx = -Math.sin(J.cap), fz = -Math.cos(J.cap); for (const g of m.gens) { if (ageDe(g) < 1) continue; const dx = g.x - J.x, dz = g.z - J.z, d = Math.hypot(dx, dz), c = (dx * fx + dz * fz) / (d || 1); if (d > 12 || c < .93) continue; if (d + (1 - c) * 40 < s) { s = d + (1 - c) * 40; b = g; } } return b; })(quiEcoute);
+/* un autre du cercle prend la parole ; et si on a nommé quelqu'un, c'est bien lui qui répond */
+function recuTour(d) { const g = m.gens[d.i]; if (!g || !d.dit) return; BULLE = { g, t: d.dit, fin: performance.now() + 2500 + d.dit.length * 75 }; direHumeur(g, d.h, d.dit); dire(g.Titre + " : " + d.dit); if (!$("parler").hidden) ligne(g.Titre, d.dit); }
+recu = (f => function (d) { if (d.t == "G") return recuTour(d); if (d.t == "d" && d.dit && m.gens[d.i]) { const g = m.gens[d.i]; if (attenteV?.n == d.n) attenteV.g = g; else if (AVEC && AVEC != g && !$("parler").hidden) { AVEC = g; $("avecQui").textContent = "Parler avec " + g.titre; } } f(d); })(recu);
 </script></html>
