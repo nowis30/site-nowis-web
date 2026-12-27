@@ -24,6 +24,11 @@ function validate(data){
   if(!p||typeof p.t!=='string'||!Object.hasOwn(defs,p.t)||!Number.isInteger(p.c)||p.c<0||p.c>16777215)throw Error('Pièce inconnue.')
   if(['wheel','tire','small'].includes(p.t)&&++costly>10)throw Error('Limite de 10 roues en course.')
   const part={t:p.t,c:p.c}
+  if(p.js!=null){
+   if(!/^(bar[2-9]|p22|p32|rail)$/.test(p.t)||![1,-1].includes(p.js)||
+      ![p.jx,p.jy].every(n=>Number.isFinite(n)&&Math.abs(n)<=3))throw Error('Fixation invalide.')
+   Object.assign(part,{js:p.js,jx:p.jx,jy:p.jy})
+  }
   if(p.t==='rope'&&p.len!=null){
    if(!Number.isFinite(p.len)||p.len<.12||p.len>100)throw Error('Longueur de corde invalide.')
    part.len=p.len

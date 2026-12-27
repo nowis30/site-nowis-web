@@ -1,9 +1,10 @@
+import {Euler} from './three.js'
 import {V,pi,half,group,box,cyl,ring,plate,bounds} from './engine.js'
 export const blue=0x1862e4,red=0xf23927,yellow=0xffb617,green=0x12b981,orange=0xff6717,steel=0xbac8dc,navy=0x20324b,white=0xf2f6ff,black=0x222936
 const dark=0x111928,chrome=0xdbe3ea
 export const cats=['Toutes','Barres','Roues','Plaquettes','Visserie','Mécanismes','Équipement']
 export const defs={
- bar5:['Barre 5 trous',1,blue],bar6:['Barre 6 trous',1,steel],p32:['Tôle 3 × 2',3,red],screw:['Vis cruciforme',4,steel],wheel:['Roue 4×4',2,yellow],
+ rail:['Traverse pliée',1,blue],locknut:['Écrou M',4,steel],bar5:['Barre 5 trous',1,blue],bar6:['Barre 6 trous',1,steel],p32:['Tôle 3 × 2',3,red],screw:['Vis cruciforme',4,steel],wheel:['Roue 4×4',2,yellow],
  gear12:['Pignon 12 dents',5,orange],gear24:['Roue 24 dents',5,blue],axle:['Essieu long',2,steel],shaft:['Axe court',2,steel],pulley:['Poulie',5,yellow],rope:['Corde',5,0xc9762c],ropeBend:['Corde sur poulie',5,0xb15e21],crank:['Manivelle',5,red],
  bar3:['Barre 3 trous',1,yellow],angle:['Équerre',1,green],nut:['Écrou',4,steel],prop:['Hélice',5,red],p22:['Tôle 2 × 2',3,blue],small:['Roulette',2,red],bar9:['Barre 9 trous',1,red],base:['Longerons',3,navy],lamp:['Rampe de feux',6,yellow],roof:['Toit perforé',3,yellow],cab:['Arceau',1,blue],spoiler:['Aileron',6,blue],motor:['Moteur',5,orange],body:['Fuselage ajouré',3,blue],wing:['Aile',3,yellow],tail:['Dérive',3,red],window:['Pare-brise',6,0x5fc5f9],foot:['Platine',3,green],face:['Masque',6,blue],bar7:['Barre 7 trous',1,green],nose:['Calandre',3,yellow],hood:['Capot ajouré',3,yellow],side:['Portière',3,yellow],pin:['Boulon',4,chrome],tire:['Pneu fin',2,blue],bar2:['Barre 2 trous',1,orange],washer:['Rondelle',4,chrome],fin:['Pale',5,green],bearing:['Palier',5,steel],spool:['Tambour',5,red],sling:['Porte-charge',1,blue]
 }
@@ -69,6 +70,16 @@ export function make(type,col){
  case 'wheel':case 'small':case 'tire':wheel(g,c,type==='small'?.61:1,type==='tire');break
  case 'bar2':case 'bar3':case 'bar5':case 'bar6':case 'bar7':case 'bar9':panel(g,+type[3],1,c);break
  case 'p32':case 'p22':panel(g,+type[1],+type[2],c);break
+ case 'rail':
+  panel(g,5,1,c)
+  panel(group(g,0,.411,-.345,0,0,half),5,1,c)
+  box(g,3.31,.104,.10,c,0,.351,.029,.028)
+  break
+ case 'locknut':{
+  const h=group(g);h.scale.setScalar(.55)
+  for(let j=0;j<6;j++)box(group(h,0,0,0,pi*j/3),.537,.25,.42,c,0,.393,0,.026)
+  ring(h,.303,.054,c,0,0,.145)
+  break}
  case 'angle':panel(group(g,0,-.68,0),3,1,c);panel(group(g,-.69,.35,0,half),2,1,c);break
  case 'screw':
    cyl(g,.115,.85,c,0,0,-.35)
@@ -205,10 +216,58 @@ export function make(type,col){
  return g
 }
 export const P=(t,x=0,y=0,z=0,c=defs[t][2],rz=0,ry=0,rx=0)=>({t,x,y,z,c,rz,ry,rx})
-export function assemble(parts){
+// Auxiliary fasteners stay with their part. They don't renumber saved plans.
+export function panelSize(t){
+ if(/^bar\d$/.test(t))return [+t[3],1]
+ if(t==='p22'||t==='p32')return [+t[1],2]
+ if(t==='rail')return [5,1]
+}
+export function screwAt(p){
+ const v=new V(p.jx,p.jy,p.js*.105).applyEuler(new Euler(p.rx,p.ry,p.rz,'ZYX'))
+ return P('screw',p.x+v.x,p.y+v.y,p.z+v.z,steel,p.rz,p.ry,p.rx+(p.js<0?pi:0))
+}
+export function joints(list){
+ for(const [name,,kind,parts] of list){
+  // Explicit hardware in the kiosk and the spinning hub takes priority.
+  if(name==='Kiosque du parc'||kind==='roue')continue
+  const holes=[]
+  for(let i=0;i<parts.length;i++){
+   const p=parts[i],size=panelSize(p.t)
+   if(!size)continue
+   const [w,h]=size,rot=new Euler(p.rx,p.ry,p.rz,'ZYX'),z=new V(0,0,1).applyEuler(rot)
+   const points=[]
+   for(let a=0;a<w;a++)for(let b=0;b<h;b++){
+    const x=(a-(w-1)/2)*.69,y=(b-(h-1)/2)*.69
+    points.push({x,y,v:new V(x,y,0).applyEuler(rot).add(p)})
+   }
+   if(i&&!['screw','pin'].includes(parts[i+1]?.t)){
+    let best=Infinity
+    for(const h of points){
+     const support=holes.length?holes:[new V().copy(parts[i-1])]
+     for(const p0 of support){
+      const d=h.v.distanceTo(p0)
+      if(d<best){best=d;p.jx=h.x;p.jy=h.y;p.js=z.dot(h.v.clone().sub(p0))<0?-1:1}
+     }
+    }
+   }
+   for(const h of points)holes.push(h.v)
+  }
+ }
+}
+
+export function assemble(parts,fasteners=true){
+
  let all=group()
  parts.forEach(({t,x,y,z,c,rz,ry,rx},i)=>{
-  let g=make(t,c);if(t==="rope" && parts[i].len)g.scale.x=parts[i].len/2.07;g.position.set(x,y,z);g.rotation.set(rx,ry,rz,'ZYX');g.traverse(m=>m.pid=i);all.add(g)
+  let g=make(t,c)
+  const p=parts[i]
+  if(fasteners&&p.js){
+   const head=make('screw'),nut=make('locknut')
+   head.position.set(p.jx,p.jy,.105*p.js);nut.position.set(p.jx,p.jy,-.398*p.js)
+   if(p.js<0)head.rotation.x=pi;else nut.rotation.x=pi
+   g.add(head,nut)
+  }
+  if(t==="rope" && parts[i].len)g.scale.x=parts[i].len/2.07;g.position.set(x,y,z);g.rotation.set(rx,ry,rz,'ZYX');g.traverse(m=>m.pid=i);all.add(g)
  });return all
 }
 const pair=(fn)=>[-1,1].map(fn)
