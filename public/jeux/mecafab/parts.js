@@ -4,6 +4,10 @@ export const blue=0x1862e4,red=0xf23927,yellow=0xffb617,green=0x12b981,orange=0x
 const dark=0x111928,chrome=0xdbe3ea
 export const cats=['Toutes','Barres','Roues','Plaquettes','Visserie','Mécanismes','Équipement']
 export const defs={
+ p52:['Plaque 5 × 2',3,green],p36:['Plaque 3 × 6',3,blue],p26:['Plaque 2 × 6',3,red],p23:['Plaque 2 × 3',3,yellow],
+ p33:['Plaque 3 × 3',3,green],p55:['Plaque 5 × 5',3,steel],
+ rail6:['Traverse 6 trous',1,red],rail9:['Traverse 9 trous',1,navy],rail11:['Traverse 11 trous',1,blue],
+ bar4:['Barre 4 trous',1,red],bar11:['Barre 11 trous',1,steel],
  rail:['Traverse pliée',1,blue],locknut:['Écrou M',4,steel],bar5:['Barre 5 trous',1,blue],bar6:['Barre 6 trous',1,steel],p32:['Tôle 3 × 2',3,red],screw:['Vis cruciforme',4,steel],wheel:['Roue 4×4',2,yellow],
  gear12:['Pignon 12 dents',5,orange],gear24:['Roue 24 dents',5,blue],axle:['Essieu long',2,steel],shaft:['Axe court',2,steel],pulley:['Poulie',5,yellow],rope:['Corde',5,0xc9762c],ropeBend:['Corde sur poulie',5,0xb15e21],crank:['Manivelle',5,red],
  bar3:['Barre 3 trous',1,yellow],angle:['Équerre',1,green],nut:['Écrou',4,steel],prop:['Hélice',5,red],p22:['Tôle 2 × 2',3,blue],small:['Roulette',2,red],bar9:['Barre 9 trous',1,red],base:['Longerons',3,navy],lamp:['Rampe de feux',6,yellow],roof:['Toit perforé',3,yellow],cab:['Arceau',1,blue],spoiler:['Aileron',6,blue],motor:['Moteur',5,orange],body:['Fuselage ajouré',3,blue],wing:['Aile',3,yellow],tail:['Dérive',3,red],window:['Pare-brise',6,0x5fc5f9],foot:['Platine',3,green],face:['Masque',6,blue],bar7:['Barre 7 trous',1,green],nose:['Calandre',3,yellow],hood:['Capot ajouré',3,yellow],side:['Portière',3,yellow],pin:['Boulon',4,chrome],tire:['Pneu fin',2,blue],bar2:['Barre 2 trous',1,orange],washer:['Rondelle',4,chrome],fin:['Pale',5,green],bearing:['Palier',5,steel],spool:['Tambour',5,red],sling:['Porte-charge',1,blue]
@@ -68,13 +72,14 @@ export function make(type,col){
  let g=group(),c=col??defs[type][2]
  switch(type){
  case 'wheel':case 'small':case 'tire':wheel(g,c,type==='small'?.61:1,type==='tire');break
- case 'bar2':case 'bar3':case 'bar5':case 'bar6':case 'bar7':case 'bar9':panel(g,+type[3],1,c);break
- case 'p32':case 'p22':panel(g,+type[1],+type[2],c);break
- case 'rail':
-  panel(g,5,1,c)
-  panel(group(g,0,.411,-.345,0,0,half),5,1,c)
-  box(g,3.31,.104,.10,c,0,.351,.029,.028)
-  break
+ case 'bar4':case 'bar11':case 'bar2':case 'bar3':case 'bar5':case 'bar6':case 'bar7':case 'bar9':panel(g,+type.slice(3),1,c);break
+ case 'p52':case 'p36':case 'p26':case 'p23':case 'p33':case 'p55':case 'p32':case 'p22':panel(g,+type[1],+type[2],c);break
+ case 'rail6':case 'rail9':case 'rail11':case 'rail':{
+  const w=+type.slice(4)||5
+  panel(g,w,1,c)
+  panel(group(g,0,.411,-.345,0,0,half),w,1,c)
+  box(g,w*.69-.14,.104,.10,c,0,.351,.029,.028)
+  break}
  case 'locknut':{
   const h=group(g);h.scale.setScalar(.55)
   for(let j=0;j<6;j++)box(group(h,0,0,0,pi*j/3),.537,.25,.42,c,0,.393,0,.026)
@@ -218,9 +223,9 @@ export function make(type,col){
 export const P=(t,x=0,y=0,z=0,c=defs[t][2],rz=0,ry=0,rx=0)=>({t,x,y,z,c,rz,ry,rx})
 // Auxiliary fasteners stay with their part. They don't renumber saved plans.
 export function panelSize(t){
- if(/^bar\d$/.test(t))return [+t[3],1]
- if(t==='p22'||t==='p32')return [+t[1],2]
- if(t==='rail')return [5,1]
+ if(/^bar\d+$/.test(t))return [+t.slice(3),1]
+ if(/^p\d\d$/.test(t))return [+t[1],+t[2]]
+ if(t.startsWith('rail'))return [+t.slice(4)||5,1]
 }
 export function screwAt(p){
  const v=new V(p.jx,p.jy,p.js*.105).applyEuler(new Euler(p.rx,p.ry,p.rz,'ZYX'))
@@ -263,7 +268,7 @@ export function assemble(parts,fasteners=true){
   const p=parts[i]
   if(fasteners&&p.js){
    const head=make('screw'),nut=make('locknut')
-   head.position.set(p.jx,p.jy,.105*p.js);nut.position.set(p.jx,p.jy,-.398*p.js)
+   head.position.set(p.jx,p.jy,.105*p.js);nut.position.set(p.jx,p.jy,-.407*p.js)
    if(p.js<0)head.rotation.x=pi;else nut.rotation.x=pi
    g.add(head,nut)
   }
