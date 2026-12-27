@@ -38,11 +38,6 @@ const services = [
     action: 'Découvrir le logiciel', href: '/immobilier' },
 ];
 
-const resources = [
-  ['Radio Nowis', '/radio'], ['Vidéoclips', '/videos'], ['Guide ChatGPT et Suno', '/outils-creation-musicale'],
-  ['Ateliers de création', '/ateliers'], ['Assistant projet', '/assistant-projet'], ['Tout le site', '/explorer'],
-];
-
 export function HomeScreen() {
   return (
     <div className={styles.home}>
@@ -115,12 +110,15 @@ export function HomeScreen() {
             Je pars d’une histoire vécue ou d’une phrase qui me reste en tête. Avec ChatGPT, je retravaille les paroles. Dans Suno, j’essaie plusieurs voix et arrangements jusqu’à ce que la chanson sonne juste.
           </p>
           <nav className={styles.resources} aria-label="Autres créations et outils">
-            {resources.map(([label, href]) => (
-              <Link key={href} href={href}>
-                {href === '/radio' && <Radio size={19} aria-hidden="true" />}{label}
-                <ArrowUpRight size={17} aria-hidden="true" />
-              </Link>
-            ))}
+            <Link href="/album">L’amour de Nowis · 32 chansons <ArrowUpRight size={17} aria-hidden="true" /></Link>
+            <Link href="/radio"><Radio size={19} aria-hidden="true" />Radio Nowis <ArrowUpRight size={17} aria-hidden="true" /></Link>
+            <Link href="/videos">Vidéoclips <ArrowUpRight size={17} aria-hidden="true" /></Link>
+            <Link href="/outils-creation-musicale">Guide ChatGPT et Suno <ArrowUpRight size={17} aria-hidden="true" /></Link>
+            <Link href="/ateliers">Ateliers de création <ArrowUpRight size={17} aria-hidden="true" /></Link>
+            <Link href="/assistant-projet">Assistant projet <ArrowUpRight size={17} aria-hidden="true" /></Link>
+            <Link href="/artistes">Artistes <ArrowUpRight size={17} aria-hidden="true" /></Link>
+            <Link href="/communaute-ia">Communauté IA <ArrowUpRight size={17} aria-hidden="true" /></Link>
+            <Link href="/explorer">Tout le site <ArrowUpRight size={17} aria-hidden="true" /></Link>
           </nav>
         </section>
       </div>
