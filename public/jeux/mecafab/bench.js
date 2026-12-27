@@ -1,4 +1,4 @@
-import {aligned,speeds,motion} from './mechanics.js'
+import {aligned,speeds,motion,positions,obstructed,line,hardware} from './mechanics.js'
 import * as T from './three.js'
 import {V,group,half} from './engine.js'
 import {plans,defs,P,make,tiles,panelSize,screwAt} from './parts.js'
@@ -12,6 +12,7 @@ const angle=p=>Math.atan2(p.x,p.z+.486)
 const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
 const order=['base','axle','wheel','motor','screw','hood','body','wing','prop',...Object.keys(defs).filter(t=>!tiles.includes(t))]
 const stock=Array.from(new Set(order))
+const plates=[...stock.filter(t=>panelSize(t)), 'screw','locknut']
 const colors=[0xf23927,0x1862e4,0xffb617,0x12b981,0xf2f6ff,0x20324b,0xff6717]
 const needsTool=p=>['motor','prop'].includes(p.t)
 const screw=p=>p.t==='screw'
@@ -35,6 +36,7 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
  const inv=new T.Matrix4(),invQ=Q()
  let index,mode,ps,n,active,setup=false,scale=1,height=-.422,depth=0,page=0,color=-1,slotId
  let ghost,goal,waiting,driver,held,spinning,tip='',history=[],showMotion=false
+ let bolts,handles=[],tray=stock,turn=0,hole=0,zoom=1,future=[],ropeStart=null
  let attach,freeGhost,clock=0,rates=new Map()
  const free=()=>mode==='free'
  const store=()=>db.slots[db.slot]
@@ -94,6 +96,7 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
    scale=Math.min(.055,.352/Math.max(1,Math.hypot(d.x,d.z)),.226/Math.max(1,d.y))
    c.y=boundsAll.min.y
   }
+  scale*=zoom
   assembly.scale.setScalar(scale);assembly.position.copy(c).multiplyScalar(-scale)
  }
  function clearBins(){
@@ -108,7 +111,7 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
    const others=(tiles.includes(goal.t)?tiles:stock).filter(t=>t!==goal.t)
    choices=[P(others[(n*7+3)%others.length]),P(others[(n*7+8)%others.length])]
    choices.splice((n*5+index+1)%3,0,goal)
-  }else if(free()&&!waiting)choices=stock.slice(page*3,page*3+3).map(t=>P(t,0,0,0,colors[color]))
+  }else if(free()&&!waiting)choices=tray.slice(page*3,page*3+3).map(t=>P(t,0,0,0,colors[color]))
   choices.forEach((p,i)=>{
    const m=meshOf(p,table),src=source(p),s=.108/Math.max(src.size.x,src.size.y,src.size.z)
    m.quaternion.copy(screw(p)?Q():p.t==='axle'?Q().setFromAxisAngle(up,half):Q())
@@ -141,6 +144,10 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   const b=bounds(p),c=b.getCenter(new V())
   return P('screw',c.x,b.max.y,c.z,undefined,0,0,-half)
  }
+ function nutAt(p){
+  const v=new V(p.jx,p.jy,-.407*p.js).applyQuaternion(rotation(p)).add(point(p))
+  return P('locknut',v.x,v.y,v.z,undefined,p.rz,p.ry,p.rx+(p.js>0?Math.PI:0))
+ }
  function needsClamp(i){
   if(ps[i].js)return true
   // Lock each structural section before starting the next one.
@@ -148,9 +155,11 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   return i===ps.length-1&&!ps.some(screw)
  }
  function rebuild(){
-  cancelGrip();waiting=null;outline.visible=false;attach=null;tip='';showMotion=false
+  cancelGrip();ropeStart=null;waiting=null;outline.visible=false;attach=null;tip='';showMotion=false
   ps=free()?store():plans[index][3]
   rates=speeds(ps)
+  bolts=hardware(free()?ps:[])
+  handles=Array.from(bolts.pairs,([i,j])=>({at:point(ps[i]),i:j}))
   n=mode==='guide'?db.counts[index]:ps.length
   assembly.clear();mounted.length=0;fit()
   visible().forEach((p,i)=>{
@@ -162,10 +171,15 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
     const inverse=rotation(p).invert()
     fastener.position.sub(m.position).applyQuaternion(inverse)
     fastener.quaternion.premultiply(inverse)
+    if(p.js){
+     const nut=meshOf(nutAt(p),m)
+     nut.position.sub(m.position).applyQuaternion(inverse)
+     nut.quaternion.premultiply(inverse)
+    }
    }
   })
   target(mode==='guide'?ps[n]:null)
-  if(goal&&screw(goal))face(goal)
+  if(goal&&(screw(goal)||goal.t==='locknut'))face(goal)
   updateMatrix()
  }
  function face(p){
@@ -174,7 +188,7 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
  }
  function load(i,next){
   if(active&&i===index&&mode===next&&slotId===db.slot)return
-  if(i!==index||slotId!==db.slot){history=[];page=0;color=-1}
+  if(i!==index||slotId!==db.slot){history=[];future=[];page=0;color=-1;tray=stock;turn=hole=0;zoom=1}
   active=frame.visible=true;index=i;mode=next;slotId=db.slot
   plate.rotation.y=.26;rebuild()
  }
@@ -183,12 +197,17 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   active=frame.visible=false;cancelGrip();setup=false
  }
  function undo(){
-  if(held||waiting||attach){rebuild();redraw();return}
-  if(free()&&history.length){db.slots[db.slot]=history.pop();save()}
+  if(held||waiting||attach||ropeStart){rebuild();redraw();return}
+  if(free()&&history.length){future.push(store().slice());db.slots[db.slot]=history.pop();save()}
   else if(mode==='guide'&&n>0){db.counts[index]--;save()}
   rebuild();redraw()
  }
+ function redo(){
+  if(!free()||!future.length||held||waiting||attach)return
+  history.push(store().slice());db.slots[db.slot]=future.pop();save();rebuild();redraw()
+ }
  function remember(){
+  future=[]
   history.push(store().slice())
   if(history.length>48)history.shift()
  }
@@ -201,29 +220,34 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
    db.counts[index]++
    if(db.counts[index]===ps.length){
     if(!db.won.includes(index))db.won.push(index)
-    mode='complete';save();rebuild();showMotion=plans[index][2]!=='decor';finish();return
+    mode='complete';save();rebuild();showMotion=!['decor','structure'].includes(plans[index][2]);finish();return
    }
   }
   save();rebuild();redraw()
  }
- function fasten(p,replace){
+ function fasten(p,replace,removing=false){
   const m=meshOf(p,assembly)
-  waiting={p,m,replace,turn:0}
+  waiting={p,m,replace,turn:0,removing}
   target(null)
   face(p);homeTool();updateScrew();redraw()
  }
  function insert(p,replace=-1){
+  if(attach&&p.t==='locknut'){
+   meshOf(p,assembly);target(fixing(attach.p));face(goal);redraw();return
+  }
   if(screw(p)){fasten(p,replace);return}
   const last=mode==='guide'&&needsClamp(n)
   if(last||free()&&(p.js||needsTool(p))){
    // The clamp is a temporary fixture. The part is committed only once secured.
    attach={p,replace}
    meshOf(p,assembly)
-   target(fixing(p));redraw()
+   if(free()&&p.js){target(nutAt(p));face(goal)}
+   else target(fixing(p))
+   redraw()
   }else commit(p,replace)
  }
  function updateScrew(){
-  const {p,m,turn}=waiting
+  const {p,m}=waiting,turn=waiting.removing?1-waiting.turn:waiting.turn
   place(m,p);m.translateZ((1-turn)*.63);m.rotateZ(-turn*Math.PI*2)
   updateMatrix()
   const a=axis.clone().applyQuaternion(qLocal(m))
@@ -241,7 +265,7 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   if(engaged){
    if(!driver.engaged){pulse(h);driver.last=h.q.clone()}
    const delta=h.q.clone().multiply(driver.last.clone().invert())
-   const turn=angleDiff(0,2*Math.atan2(delta.x*a.x+delta.y*a.y+delta.z*a.z,delta.w))
+   const turn=(waiting.removing?-1:1)*angleDiff(0,2*Math.atan2(delta.x*a.x+delta.y*a.y+delta.z*a.z,delta.w))
    driver.last.copy(h.q)
    // A ratchet advances only on the tightening stroke. Ignore jumpy tracking.
    if(turn>.001&&turn<1.05){
@@ -255,6 +279,9 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   }
   if(driver.engaged!==engaged){driver.engaged=engaged;redraw()}
   if(waiting.turn>=1){
+   if(waiting.removing){
+    remember();store().splice(waiting.replace,bolts.pairs.has(waiting.replace)?2:1);save();rebuild();feedback(h,true);redraw();return
+   }
    const result=attach||waiting
    feedback(h,true);commit(result.p,result.replace)
   }
@@ -262,13 +289,15 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
  function pick(h){
   const p=h.p
   if(waiting)return p.distanceTo(cradle)<.092?{type:'tool'}:null
-  const i=bins.findIndex(b=>p.distanceTo(b.center)<.077)
+  const i=bins.findIndex(b=>b.m.visible&&p.distanceTo(b.center)<.077)
   if(i>=0)return {type:'bin',i}
   const radius=Math.hypot(p.x,p.z+.486)
-  if(free()&&!attach&&!waiting&&radius<.2&&p.y>.035){
+  if(free()&&!attach&&!waiting&&!ropeStart&&!showMotion&&radius<.2*zoom&&p.y>.035){
    const at=assembly.worldToLocal(table.localToWorld(p.clone()))
+   for(const handle of handles)if(handle.at.distanceTo(at)<.34)return {type:'part',i:handle.i}
    let best=.027/scale,match
-   for(const [i,q] of ps.entries()){
+   for(let i=ps.length-1;i>=0;i--){
+    const q=ps[i]
     const d=bounds(q).distanceToPoint(at)
     if(d<best){best=d;match={type:'part',i}}
    }
@@ -290,6 +319,22 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   const replace=hit.type==='part'?hit.i:-1
   const bin=replace<0?bins[hit.i]:null,p=bin?.p||ps[replace]
   const origin=bin?.m||mounted[replace]
+  if(showMotion){say('Arrête le mécanisme avant de le modifier.');return}
+  if(bolts.pairs.has(replace)){
+   const j=bolts.pairs.get(replace)
+   mounted[j].visible=false
+   fasten(ps[j],j,true);return
+  }
+  if(replace>=0&&panelSize(p.t)){
+   if(bolts.locked.has(replace)){say('Saisis une tête de vis puis dévisse-la au tournevis.');return}
+   if(ps.slice(replace+1).some(q=>q.js)){
+    say('Dévisse la dernière plaque avant de retirer son support.');return
+   }
+   if(p.js){
+    origin.children[0].visible=false
+    fasten(fixing(p),replace,true);return
+   }
+  }
   const mesh=meshOf(p,table)
   origin.visible=false;mesh.name='En main · '+name(p)
   held={mesh,p,h,origin,replace,base:h.q.clone().invert(),start:qLocal(origin),candidate:null}
@@ -303,6 +348,11 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   const e=new T.Euler().setFromQuaternion(rot,'ZYX')
   const snap=v=>Math.round(v/half)*half,grid=v=>Math.round(v/.345)*.345
   const result={...p,rx:snap(e.x),ry:snap(e.y),rz:snap(e.z)}
+  if(p.t==='rope'&&replace<0){
+   const at=new V(grid(loc.x),grid(loc.y),grid(loc.z))
+   if(!ropeStart)return {...result,x:at.x,y:at.y,z:at.z}
+   return line(p,ropeStart,at)
+  }
   loc.sub(source(p).center.clone().applyQuaternion(rotation(result)))
   Object.assign(result,{x:grid(loc.x),y:grid(loc.y),z:grid(loc.z)})
   const list=ps.filter((_,i)=>i!==replace)
@@ -328,10 +378,12 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
    let best=.68,seat=null
    for(const a of list){
     if(!panelSize(a.t))continue
-    const candidate=aligned(p,a,loc,loc.clone().sub(point(a)))
-    if(candidate&&point(candidate).distanceTo(loc)<best){seat=candidate;best=point(candidate).distanceTo(loc)}
+    const candidate=aligned(p,a,loc,loc.clone().sub(point(a)),{turn,hole})
+    if(!candidate)continue
+    const gap=point(screwAt(candidate)).distanceTo(loc)
+    if(gap<best){seat=candidate;best=gap}
    }
-   if(!seat)return null
+   if(!seat||obstructed(seat,list))return null
    Object.assign(result,seat)
   }
   if(['screw','pin','shaft','gear12','gear24','washer','nut','pulley','crank'].includes(p.t)){
@@ -343,6 +395,7 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
     if(gap<best){best=gap;Object.assign(result,seat)}
    }
   }
+  if(result.js)return result
   if(list.some(a=>a.t===p.t&&point(a).distanceTo(point(result))<.18))return null
   const b=bounds(result).expandByScalar(.21)
   return list.some(a=>bounds(a).intersectsBox(b))?result:null
@@ -357,7 +410,7 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   if(goal&&p.t===goal.t){
    const at=local(ghost,center.clone())
    if(at.distanceTo(h.p)<.062)destination=goal
-  }else if(!goal&&free()&&!inBin&&Math.hypot(h.p.x,h.p.z+.486)<.202&&h.p.y>=.02&&h.p.y<.36){
+  }else if(!goal&&free()&&!inBin&&Math.hypot(h.p.x,h.p.z+.486)<.202*Math.max(1,zoom)&&h.p.y>=.02&&h.p.y<.36){
    destination=candidate(h,q)
    if(destination){
     const b=bounds(destination)
@@ -367,10 +420,14 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   held.candidate=destination
   if(freeGhost){
    freeGhost.visible=!!destination
-   if(destination)place(freeGhost,destination)
+   if(destination){
+    place(freeGhost,destination)
+    if(ropeStart&&destination.len)freeGhost.scale.x=destination.len/2.07
+   }
    freeGhost.updateMatrixWorld(true)
   }
   mesh.scale.setScalar(scale)
+  if(ropeStart&&destination?.len)mesh.scale.x*=destination.len/2.07
   if(destination){
    const marker=ghost||freeGhost
    mesh.quaternion.copy(qLocal(marker));mesh.position.copy(local(marker))
@@ -383,7 +440,7 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
    material.color.setHex(destination?0x20ff94:0x1dbbff)
    if(destination)pulse(h,.16)
   }
-  say(inBin?'Relâche dans le bac orange pour retirer':destination?'Relâche pour fixer la pièce':goal&&goal.t!==p.t?'Autre pièce · relâche pour réessayer':name(p)+' · rapproche-la du montage')
+  say(inBin?'Relâche dans le bac orange pour retirer':destination?free()&&p.t==='rope'&&!ropeStart?'Relâche au départ de la corde':destination.js?'Relâche puis place l’écrou et la vis':'Relâche pour fixer la pièce':goal&&goal.t!==p.t?'Autre pièce · relâche pour réessayer':name(p)+' · rapproche-la du montage')
  }
  function release(h){
   if(spinning?.h===h){spinning=null;redraw()}
@@ -395,7 +452,17 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   if(discard){remember();store().splice(replace,1);save();rebuild();feedback(h,true)}
   else if(candidate){
    feedback(h,true)
-   if(!goal&&replace<0&&store().length>=80){origin.visible=true;say('80 pièces maximum par véhicule.');return}
+   const vehicle=store().some(p=>['base','wheel','tire','small','body','wing'].includes(p.t))
+   if(!goal&&replace<0&&store().length>=(vehicle?80:200)){
+    origin.visible=true;say(vehicle?'80 pièces maximum par véhicule.':'200 pièces maximum dans cet atelier.');return
+   }
+   if(!goal&&replace<0&&candidate.t==='rope'&&!ropeStart){
+    ropeStart=point(candidate)
+    const marker=meshOf(P('washer',candidate.x,candidate.y,candidate.z,0xffb617),assembly)
+    marker.name='Départ de la corde'
+    for(const b of bins)b.m.visible=b.p.t==='rope'
+    say('Reprends la corde et relâche son autre bout.');redraw();return
+   }
    insert(candidate,replace)
   }else{origin.visible=true;feedback(h,false);say('Pièce remise en place · essaie encore')}
   redraw()
@@ -462,28 +529,39 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
  function message(){
   if(waiting){
    const pct=Math.floor(waiting.turn*10)*10+' %'
-   return pct+'   •   '+(driver?driver.engaged?'Tourne à droite, puis ramène le poignet.':'Approche la pointe du cercle orange.':'Prends le tournevis orange à droite.')
+   return pct+(waiting.removing?'   •   Dévisser   •   ':'   •   ')+(driver?driver.engaged?waiting.removing?'Tourne à gauche, puis ramène le poignet.':'Tourne à droite, puis ramène le poignet.':'Approche la pointe du cercle orange.':'Prends le tournevis orange à droite.')
   }
   if(tip)return tip
+  if(ropeStart)return 'Reprends la corde et relâche son autre bout.'
+  if(attach&&goal?.t==='locknut')return 'Place l’écrou derrière les deux plaques, sur le repère bleu.'
+  if(attach&&goal?.t==='screw')return 'Insère la vis dans le trou bleu, puis prends le tournevis.'
   if(mode==='complete')return plans[index][2]==='decor'?'Décor terminé ! Place-le sur ton terrain.':'Montage terminé ! Le mécanisme est prêt.'
   if(mode==='preview')return 'Observe le modèle. Saisis le bord du plateau pour le tourner.'
   if(goal)return name(goal)+'   •   Saisis la pièce, aligne-la sur le bleu et relâche sur le vert.'
-  return 'Déplace les pièces à la main. Bac orange à gauche pour les retirer.'
+  return bins.map(b=>name(b.p)).join('    •    ')
  }
- return {frame,load,hide,update,undo,message,
+ return {frame,load,hide,update,undo,redo,message,
+  plates(){tray=tray===stock?plates:stock;page=0;tip='';fill()},
+  get filtered(){return tray===plates},
+  get angle(){return turn*90},
+  get anchor(){return positions[hole]},
+  rotate(){turn=(turn+1)%4;tip='Orientation de la prochaine plaque · '+turn*90+'°'},
+  shift(){hole=(hole+1)%positions.length;tip='Trou de la prochaine plaque · '+positions[hole]},
+  zoom(d){zoom=clamp(zoom+d,.75,1.5);fit();updateMatrix();if(waiting)updateScrew()},
+  get size(){return Math.round(zoom*100)+' %'},
   get active(){return active},get mode(){return mode},
-  get pending(){return !!(waiting||attach)},get busy(){return !!(held||driver||spinning)},
+  get pending(){return !!(waiting||attach||ropeStart)},get busy(){return !!(held||driver||spinning)},
   get motion(){return showMotion},get count(){return n},
   get labels(){return bins.map(b=>name(b.p))},
-  get page(){return page},get pages(){return Math.ceil(stock.length/3)},
+  get page(){return page},get pages(){return Math.ceil(tray.length/3)},
   get tint(){return color<0?'Originale':['Rouge','Bleu','Jaune','Vert','Blanc','Nuit','Orange'][color]},
   near(i){return hands[i]?.g.visible&&hands[i].near},
   configure(x,y){depth=clamp(depth+x,-.12,.112);height=clamp(height+y,-.545,-.29);updateMatrix()},
   center(){setup=false},
   turn(d){plate.rotation.y+=d*half;updateMatrix()},
-  change(d){const k=Math.ceil(stock.length/3);page=(page+d+k)%k;tip='';fill()},
+  change(d){const k=Math.ceil(tray.length/3);page=(page+d+k)%k;tip='';fill()},
   paint(){color=(color+2)%(colors.length+1)-1;fill()},
-  animate(){showMotion=!showMotion;if(!showMotion)mounted.forEach((m,i)=>place(m,ps[i]))},
+  animate(){tip='';showMotion=!showMotion;if(!showMotion)mounted.forEach((m,i)=>place(m,ps[i]))},
   dispose(){cancelGrip();for(const h of hands)h.dispose();for(const {mesh} of cache.values()){mesh.geometry.dispose();mesh.material.dispose()}material.dispose();clean(frame)}
  }
 }

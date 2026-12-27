@@ -45,7 +45,7 @@ for(const plan of plans.slice(20,30)){
  console.log(name,ps.length,'pièces',count,'dans le village')
 }
 assert.equal(sites.length,0)
-import {defs,assemble,P,screwAt} from '../public/jeux/mecafab/parts.js'
+import {defs,assemble,P,screwAt,panelSize} from '../public/jeux/mecafab/parts.js'
 import {aligned,line,speeds} from '../public/jeux/mecafab/mechanics.js'
 import {V} from '../public/jeux/mecafab/engine.js'
 assert.equal(plans.length,36)
@@ -56,24 +56,78 @@ for(const [name,,kind,ps] of plans){
 }
 const kiosk=plans.find(p=>p[0]==='Kiosque du parc')[3]
 assert.equal(kiosk.filter(p=>p.t==='screw').length,18)
-const model=assemble(kiosk)
-kiosk.forEach((p,i)=>{
- if(p.t!=='screw')return
- assert.equal(kiosk[i+1].t,'locknut')
- const tip=model.children[i].localToWorld(new V(0,0,-.512))
- assert(tip.distanceTo(model.children[i+1].position)<.00001)
- const faces=kiosk.filter((q,j)=>{
-  if(!['bar5','bar6','rail'].includes(q.t))return false
-  const local=model.children[j].worldToLocal(model.children[i].position.clone())
-  const hole=(k,n)=>Array.from({length:n},(_,u)=>.69*(u-(n-1)/2)).some(x=>Math.abs(x-k)<.0001)
-  return hole(local.x,q.t==='bar6'?6:5)&&(
-   (Math.abs(local.y)<.0001&&Math.abs(local.z)<.30)||
-   (q.t==='rail'&&Math.abs(local.y-.411)<.30&&Math.abs(local.z+.345)<.0001))
- })
- assert.equal(faces.length,2,'deux trous alignés à la vis '+i)
-})
+for(const [name,,kind,ps] of plans){
+ if(kind!=='structure')continue
+ const model=assemble(ps),edges=new Map(),used=new Set()
+ const hole=(v,n)=>Array.from({length:n},(_,i)=>.69*(i-(n-1)/2)).some(h=>Math.abs(v-h)<.0001)
+ for(const [i,p] of ps.entries()){
+  if(panelSize(p.t)){edges.set(i,new Set());continue}
+  if(p.t==='locknut'){assert.equal(ps[i-1].t,'screw');continue}
+  assert.equal(p.t,'screw')
+  assert.equal(ps[i+1].t,'locknut')
+  const bolt=model.children[i],nut=model.children[i+1]
+  assert(bolt.localToWorld(new V(0,0,-.512)).distanceTo(nut.position)<.00001)
+  assert(nut.localToWorld(new V(0,0,-.512)).distanceTo(bolt.position)<.00001)
+  const passes=[.105,.287].map(d=>{
+   const point=bolt.localToWorld(new V(0,0,-d)),hits=[]
+   for(const j of edges.keys()){
+    const t=ps[j].t,[w,h]=panelSize(t)
+    const v=model.children[j].worldToLocal(point.clone())
+    if(hole(v.x,w)&&((hole(v.y,h)&&Math.abs(v.z)<.0001)||
+         (t.startsWith('rail')&&Math.abs(v.y-.411)<.0001&&Math.abs(v.z+.345)<.0001)))hits.push(j)
+   }
+   assert.equal(hits.length,1,name+' vis '+i+' à '+d+' : '+hits)
+   const key=point.toArray().map(x=>Math.round(x*10000)).join()
+   assert(!used.has(key),name+' trou réutilisé '+i)
+   used.add(key)
+   return hits[0]
+  })
+  const [a,b]=passes
+  assert.notEqual(a,b)
+  edges.get(a).add(b);edges.get(b).add(a)
+ }
+ const connected=new Set([0])
+ for(const j of connected)for(const k of edges.get(j))connected.add(k)
+ assert.equal(connected.size,edges.size,name+' pièce détachée')
+ console.log(name,ps.length,used.size/2,'fixations vérifiées')
+}
 const q=aligned(P('p22'),P('bar7'),new V(.68,.06,.09),new V(0,0,1))
 assert(Math.abs(screwAt(q).x-.69)<1e-5)
 assert.equal(speeds(plans.find(p=>p[2]==='gears')[3]).get(9),-1.2)
 assert.equal(line(P('rope'),new V(),new V(0,3,4)).len,5)
 console.log('36 plans, trous du kiosque, écrous, corde et transmission OK')
+import {migrateFrames} from '../public/jeux/mecafab/frames.js'
+import {obstructed,positions} from '../public/jeux/mecafab/mechanics.js'
+const old={counts:plans.map(()=>0),won:[0,31],slots:[[P('bar5')],[],[]]}
+old.counts.splice(30,4,19,53,87,144)
+migrateFrames(old,plans)
+const once=structuredClone(old)
+migrateFrames(old,plans)
+assert.deepEqual(old,once)
+assert.deepEqual(old.won,[0,31]);assert.deepEqual(old.slots[0],[P('bar5')])
+for(const i of [30,31,32,33]){
+ assert.equal(plans[i][3][old.counts[i]-1].t,'locknut')
+ if(i%2)assert.equal(old.counts[i],plans[i][3].length)
+}
+const backing=P('p55'),up=new V(0,0,1)
+for(const t of Object.keys(defs).filter(t=>panelSize(t)&&!t.startsWith('rail'))){
+ for(let turn=0;turn<4;turn++)for(const hole of positions.keys())for(const sign of [1,-1]){
+  const next=aligned(P(t),backing,new V(.69,0,sign*.1),up.clone().multiplyScalar(sign),{turn,hole})
+  assert(!obstructed(next,[backing]))
+  assert(obstructed(next,[backing,next]))
+  const b=screwAt(next)
+  assert(new V().copy(b).distanceTo(new V(.69,0,sign*.287))<1e-6)
+ }
+}
+const rail=P('rail6'),flat=aligned(P('p36'),rail,new V(.345,.5,-.345),new V(0,1,0))
+assert(!obstructed(flat,[rail]))
+assert(new V().copy(screwAt(flat)).distanceTo(new V(.345,.698,-.345))<1e-6)
+assert(obstructed(flat,[rail,P('screw',.345,.698,-.345)]))
+console.log('Progression, trous, angles, collisions et traverse à 90° OK')
+import {hardware} from '../public/jeux/mecafab/mechanics.js'
+for(const [name,,kind,ps] of plans){
+ if(kind!=='structure')continue
+ const fix=hardware(structuredClone(ps))
+ assert.equal(fix.locked.size+fix.pairs.size,ps.length,name)
+ assert.equal(fix.pairs.size,ps.filter(p=>p.t==='screw').length*2)
+}

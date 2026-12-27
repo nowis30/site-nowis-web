@@ -1,7 +1,7 @@
 import {createServer} from 'node:http'
 import {randomInt, randomUUID} from 'node:crypto'
 import {WebSocketServer} from 'ws'
-import {defs} from '../../public/jeux/mecafab/parts.js'
+import {defs,panelSize} from '../../public/jeux/mecafab/parts.js'
 import {measure,initial,step,clamp} from '../../public/jeux/mecafab/physics.js'
 
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -22,8 +22,9 @@ function validate(data){
   if(['wheel','tire','small'].includes(p.t)&&++costly>10)throw Error('Limite de 10 roues en course.')
   const part={t:p.t,c:p.c}
   if(p.js!=null){
-   if(!/^(bar[2-9]|p22|p32|rail)$/.test(p.t)||![1,-1].includes(p.js)||
-      ![p.jx,p.jy].every(n=>Number.isFinite(n)&&Math.abs(n)<=3))throw Error('Fixation invalide.')
+   const grid=panelSize(p.t)
+   const hole=(v,n)=>Number.isFinite(v)&&Math.abs(v)<n*.345&&Math.abs(v/.69+(n-1)/2-Math.round(v/.69+(n-1)/2))<.0001
+   if(!grid||![1,-1].includes(p.js)||!hole(p.jx,grid[0])||!hole(p.jy,grid[1]))throw Error('Fixation invalide.')
    Object.assign(part,{js:p.js,jx:p.jx,jy:p.jy})
   }
   if(p.t==='rope'&&p.len!=null){
