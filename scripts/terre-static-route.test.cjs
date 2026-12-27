@@ -6,7 +6,9 @@ const config = require('../next.config.js');
 test('La Terre is a self-contained page served at /terre', async () => {
   const html = fs.readFileSync('public/terre/index.html', 'utf8');
   assert.match(html, /<title>La Terre/);
-  assert.doesNotMatch(html, /<(?:script|link|img|iframe)[^>]+(?:src|href)=/);
+  // Seul fichier extérieur permis : le compteur de visites du site.
+  assert.equal(html.split('<script defer src="/nowis-audience.js"></script>').length, 2);
+  assert.doesNotMatch(html.replace('<script defer src="/nowis-audience.js"></script>', ''), /<(?:script|link|img|iframe)[^>]+(?:src|href)=/);
   // Seule adresse permise : celle de ce site, pour la tablette de l'île.
   assert.doesNotMatch(html.replaceAll('"https://nowis.store"', ''), /https?:\/\//);
 
