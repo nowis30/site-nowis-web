@@ -222,6 +222,13 @@ for (const width of [390, 768, 900, 1199, 1200, 1440]) {
     await page.goto('/');
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.locator('main')).toHaveCount(1);
+    const cover = page.getByRole('button', {name: 'Agrandir la pochette de Fin 2026 de Nowis Morin'});
+    await expect(cover).toBeVisible();
+    await expect.poll(() => cover.locator('img').evaluate(img => img.naturalWidth)).toBe(2048);
+    await cover.click();
+    await expect(page.locator('#fin-2026')).toBeVisible();
+    await page.getByRole('button', {name: 'Fermer la pochette'}).click();
+    await expect(page.locator('#fin-2026')).toBeHidden();
     const art = page.locator('main img[src*="atelier-nowis"]');
     await expect(art).toBeVisible();
     await expect.poll(() => art.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);

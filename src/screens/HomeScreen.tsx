@@ -2,9 +2,11 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {
   ArrowRight, ArrowUpRight, Building2, CodeXml, Database, Drum,
-  Gamepad2, Globe, Headphones, MoonStar, Radio, Users, Wrench,
+  Gamepad2, Globe, Headphones, MoonStar, Radio, Users, Wrench, X, ZoomIn,
 } from 'lucide-react';
 import styles from './HomeScreen.module.css';
+
+const cover = '/nowis-morin-fin-2026.webp';
 
 const destinations = [
   { title: 'Jeux', href: '/jeux', icon: Gamepad2, tone: styles.teal,
@@ -46,6 +48,23 @@ export function HomeScreen() {
           <div className={styles.intro}>
             <p className={styles.label}>Nowis Morin · Drummondville, Québec</p>
             <h1 id="home-title">Jeux, musique<br /><em>et applis IA.</em></h1>
+            <button type="button" className={styles.album} popoverTarget="fin-2026"
+              aria-label="Agrandir la pochette de Fin 2026 de Nowis Morin">
+              <Image src={cover} alt="" width={2048} height={2048} loading="eager" unoptimized />
+              <span>
+                <span className={styles.label}>Nouvel album</span>
+                <strong>Fin 2026</strong>
+                <span>Nowis Morin</span>
+                <span className={styles.zoom}><ZoomIn size={16} aria-hidden="true" />Voir la pochette</span>
+              </span>
+            </button>
+            <div popover="auto" id="fin-2026" className={styles.enlarged}>
+              <Image src={cover} width={2048} height={2048} unoptimized
+                alt="Nowis Morin — Fin 2026. Une silhouette marche dans la neige devant Québec, entre la lune et le soleil couchant." />
+              <button type="button" popoverTarget="fin-2026" popoverTargetAction="hide" aria-label="Fermer la pochette">
+                <X aria-hidden="true" size={24} />
+              </button>
+            </div>
             <p className={styles.lead}>
               Je crée des jeux pour le Web, le cellulaire et la réalité virtuelle. Je compose avec ChatGPT et Suno, et je développe des sites web et des CRM sur mesure.
             </p>

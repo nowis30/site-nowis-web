@@ -4,7 +4,7 @@
   --rule: #34241a38;
   --paper: #fff1d7;
   color: var(--ink);
-  background: linear-gradient(var(--paper) 450px, #fcf5e7 940px, #f5ecdf);
+  background: linear-gradient(var(--paper) 570px, #fcf5e7 1050px, #f5ecdf);
   margin-top: -20px;
 }
 
@@ -23,7 +23,7 @@
   display: grid;
   grid-template-columns: 46fr 54fr;
   align-items: center;
-  padding: clamp(32px, 3.5vw, 55px) 0;
+  padding: clamp(25px, 2.6vw, 40px) 0;
 }
 
 .label {
@@ -35,12 +35,74 @@
 }
 
 .hero h1 {
-  margin: 20px 0;
+  margin: 14px 0 18px;
   font-size: clamp(3.2rem, 6.85vw, 5.65rem);
   line-height: .99;
 }
 
 .hero em { color: var(--rust); }
+
+.album {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 1.6vw, 22px);
+  text-align: left;
+  line-height: 1.35;
+  margin: 0 0 20px;
+  border-radius: 8px;
+  cursor: zoom-in;
+}
+.album img {
+  width: clamp(110px, 11vw, 152px);
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 6px 15px #241d1730;
+}
+.album strong {
+  display: block;
+  font: bold clamp(1.75rem, 2.7vw, 2.4rem)/1.12 Georgia, serif;
+  letter-spacing: -.04em;
+  margin: 4px 0 2px;
+}
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .83rem;
+  font-weight: 650;
+  color: #104c49;
+  margin-top: 9px;
+}
+.album:hover .zoom { text-decoration: underline; text-underline-offset: 3px; }
+.album:focus-visible { outline: 3px solid #176166; outline-offset: 5px; }
+.enlarged {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(92vw, 90dvh, 1000px);
+  height: fit-content;
+  border: 0;
+  padding: 0;
+  background: #101d2c;
+  border-radius: 9px;
+}
+.enlarged::backdrop { background: rgb(6 12 22 / 85%); }
+.enlarged img { display: block; width: 100%; height: auto; }
+.enlarged button {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+.enlarged button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+
 .lead { font-size: clamp(1rem, 1.42vw, 1.18rem); line-height: 1.58; max-width: 46ch; color: #4f4134; }
 .art {
   display: block;
@@ -117,7 +179,9 @@
   .wrap { width: min(90%, 550px); }
   .hero { grid-template-columns: 1fr; padding: 30px 0 20px; }
   .hero h1 { margin: 15px 0; font-size: clamp(2.7rem, 12.8vw, 4.6rem); }
-  .art { width: min(82%, 340px); margin: 22px auto 0; }
+  .album { margin-bottom: 15px; }
+  .album img { width: clamp(110px, 32vw, 140px); }
+  .art { width: min(68%, 270px); margin: 16px auto 0; }
   .actions { margin-top: 18px; gap: 8px; }
   .actions a { padding-inline: 13px; gap: 7px; }
   .destinations { gap: 10px; }
