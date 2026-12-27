@@ -53,11 +53,10 @@ test('mobile menu supports keyboard close and reaches the explorer', async ({pag
   await expect(page.locator('main a[target="_blank"]')).toHaveAttribute('rel', 'noopener noreferrer');
 });
 
-test('occasion choice reaches editable song inquiry without losing context', async ({page}, testInfo) => {
+test('occasion link reaches editable song inquiry without losing context', async ({page}, testInfo) => {
   await refuseOnLoad(page);
   await page.setViewportSize({width:390,height:844});
-  await page.goto('/');
-  await page.locator('#occasions a').filter({hasText:'Un amour à célébrer'}).click();
+  await page.goto('/commander-une-chanson?occasion=amour#demande');
   await expect(page).toHaveURL(/occasion=amour#demande$/);
   await expect(page.getByLabel('Votre message', {exact:true})).toHaveValue(/célébrer notre histoire/);
   await expect(page.getByLabel('Type de projet', {exact:true})).toHaveValue('chanson');
@@ -99,30 +98,32 @@ async function refuseOnLoad(page) {
   await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), {key: CONSENT_KEY, value: consent});
 }
 
-test('presentation downloads only after a click', async ({page}) => {
+test('home opens the four creative destinations without sales links or video downloads', async ({page}) => {
   await refuseOnLoad(page);
   const videos = [];
   page.on('request', request => { if (/\.mp4(?:\?|$)/.test(request.url())) videos.push(request.url()); });
   await page.goto('/');
-  await expect(page.getByRole('button', {name: 'Lire la présentation de Nowis avec le son'})).toBeVisible();
+  const menu = page.getByRole('navigation', {name: 'Explorer les créations de Nowis'});
+  for (const href of ['/jeux', '/musique', '/communaute-ia', '/tarot']) {
+    await expect(menu.locator(`a[href="${href}"]`)).toBeVisible();
+  }
+  await expect(page.locator('a[href^="/commander-une-chanson"]')).toHaveCount(0);
   expect(videos).toEqual([]);
-  await page.getByRole('button', {name: 'Lire la présentation de Nowis avec le son'}).click();
-  await expect(page.locator('video')).toHaveAttribute('src', '/videos/nowis-presentation-web.mp4');
-  await expect.poll(() => videos.length).toBeGreaterThan(0);
-  await expect.poll(() => page.locator('video').evaluate(video => video.currentTime)).toBeGreaterThan(0);
 });
 
-test('video failure offers a working retry', async ({page}) => {
-  await refuseOnLoad(page);
-  await page.route('**/videos/nowis-presentation-web.mp4', route => route.fulfill({status: 503, body: 'Temporary QA failure'}));
-  await page.goto('/');
-  await page.getByRole('button', {name: 'Lire la présentation de Nowis avec le son'}).click();
-  await expect(page.getByText('La vidéo est indisponible pour le moment.', {exact: true})).toBeVisible();
-  await page.unroute('**/videos/nowis-presentation-web.mp4');
-  await page.getByRole('button', {name: 'Réessayer', exact: true}).click();
-  await page.getByRole('button', {name: 'Lire la présentation de Nowis avec le son'}).click();
-  await expect.poll(() => page.locator('video').evaluate(video => video.currentTime)).toBeGreaterThan(0);
-});
+for (const [name, expected] of [['Discuter de mon site', /site web/], ['Discuter de mon CRM', /un CRM/]]) {
+  test(`home reaches editable inquiry for ${name}`, async ({page}) => {
+    await refuseOnLoad(page);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto('/');
+    await page.locator('main a[href="#web-crm"]').click();
+    await expect(page.locator('#web-crm')).toBeInViewport();
+    await page.getByRole('link', {name, exact:true}).click();
+    await expect(page.getByLabel('Type de projet', {exact:true})).toHaveValue('autre');
+    await expect(page.getByLabel('Votre message', {exact:true})).toHaveValue(expected);
+    await expect(page.getByLabel('Votre message', {exact:true})).toBeEditable();
+  });
+}
 
 test('music search, accents, empty state, filter and pagination', async ({page}) => {
   await refuseOnLoad(page);
@@ -221,12 +222,13 @@ for (const width of [390, 768, 900, 1199, 1200, 1440]) {
     await page.goto('/');
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.locator('main')).toHaveCount(1);
-    const video = page.locator('.nowis-home-video');
-    await expect(video).toBeVisible();
-    if (width < 1200) {
+    const art = page.locator('main img[src*="atelier-nowis"]');
+    await expect(art).toBeVisible();
+    await expect.poll(() => art.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    if (width <= 760) {
       const titleBox = await page.locator('h1').boundingBox();
-      const videoBox = await video.boundingBox();
-      expect(titleBox.y + titleBox.height).toBeLessThan(videoBox.y);
+      const artBox = await art.boundingBox();
+      expect(titleBox.y + titleBox.height).toBeLessThan(artBox.y);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
     await expect(page.locator('video')).toHaveCount(0);

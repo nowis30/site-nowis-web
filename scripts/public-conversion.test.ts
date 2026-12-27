@@ -61,8 +61,12 @@ async function main() {
     assert.ok(!source.includes('SONG_REQUEST_GOOGLE_AUTH_URL'));
   }
   const home = read('src/screens/HomeScreen.tsx');
-  assert.ok(home.indexOf('<h1') < home.indexOf('<HeroVideoPlaceholder'));
-  assert.ok(!/<HeroVideoPlaceholder[^>]*autoPlay/.test(home));
+  assert.ok(home.includes('<h1') && home.indexOf('<h1') < home.indexOf('<Image'));
+  assert.ok(!/<video|autoPlay|commander-une-chanson|SongOffers/.test(home));
+  for (const path of ['/jeux', '/musique', '/communaute-ia', '/tarot', '/immobilier', '/contact']) {
+    assert.ok(home.includes(`'${path}'`), `Missing home destination ${path}`);
+  }
+  assert.ok(home.includes('id="web-crm"'));
   assert.ok(!read('src/app/layout.tsx').includes('googletagmanager.com'));
   console.log('PASS: public forms, protected portal, hero order and consent-only tag loading');
 }
