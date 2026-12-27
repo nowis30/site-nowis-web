@@ -1,7 +1,7 @@
 /** Version 2 intentionally ignores the former “J’ai compris” acknowledgement. */
 export const COOKIE_CONSENT_KEY = 'nowis_cookie_consent_v2';
 export const COOKIE_CONSENT_EVENT = 'nowis:cookie-consent';
-export type CookieConsent = { version: 2; analytics: boolean; advertising: boolean; decidedAt: number };
+export type CookieConsent = { version: 2; siteAudience?: boolean; analytics: boolean; advertising: boolean; decidedAt: number };
 const MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
 let volatileConsent: CookieConsent | null = null;
 
@@ -12,7 +12,7 @@ export function parseCookieConsent(raw: string | null, now = Date.now()): Cookie
     if (value?.version !== 2 || typeof value.analytics !== 'boolean' || typeof value.advertising !== 'boolean'
       || typeof value.decidedAt !== 'number' || !Number.isFinite(value.decidedAt)
       || value.decidedAt > now || now - value.decidedAt > MAX_AGE_MS) return null;
-    return { version: 2, analytics: value.analytics, advertising: value.advertising, decidedAt: value.decidedAt };
+    return { version: 2, siteAudience: value.siteAudience === true, analytics: value.analytics, advertising: value.advertising, decidedAt: value.decidedAt };
   } catch { return null; }
 }
 
@@ -35,13 +35,13 @@ function removeGoogleCookies() {
   }
 }
 
-export function saveCookieConsent(choice: Pick<CookieConsent, 'analytics' | 'advertising'>) {
+export function saveCookieConsent(choice: Pick<CookieConsent, 'analytics' | 'advertising' | 'siteAudience'>) {
   const previous = readCookieConsent();
   const next: CookieConsent = { ...choice, version: 2, decidedAt: Date.now() };
   volatileConsent = next;
   try { window.localStorage.setItem(COOKIE_CONSENT_KEY, JSON.stringify(next)); volatileConsent = null; } catch { /* Session-only choice when storage is blocked. */ }
   const revoked = (previous?.analytics && !next.analytics) || (previous?.advertising && !next.advertising);
-  if (!next.analytics) {
+  if (!next.siteAudience) {
     try { window.localStorage.removeItem('nowis_site_audience_session_v1'); } catch { /* Storage may be blocked. */ }
   }
   if (revoked) {

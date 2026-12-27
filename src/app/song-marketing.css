@@ -84,10 +84,21 @@
 .nm-mobile-menu { --nowis-menu-player-space: 0px; position: absolute; top: 100%; right: 16px; left: 16px; max-height: max(0px, calc(100dvh - var(--nowis-public-header-height) - max(var(--nowis-cookie-banner-height), var(--nowis-menu-player-space)) - 16px)); overflow: auto; overscroll-behavior: contain; padding: 24px; background: #fffaf4; border: 1px solid var(--site-border); border-radius: 0 0 20px 20px; box-shadow: 0 18px 40px #35261b25; }
 .nowis-radio-active .nm-mobile-menu { --nowis-menu-player-space: calc(94px + env(safe-area-inset-bottom)); }
 .nm-visitor-counters { max-width: 1320px; margin: auto; padding: 0 28px 9px; color: var(--site-muted); }
-.nm-visitor-counters dl { display: flex; justify-content: flex-end; gap: 24px; margin: 0; font-size: .8125rem; line-height: 1.4; }
-.nm-visitor-counters dl > div { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
-.nm-visitor-counters dt { font-weight: 500; }
-.nm-visitor-counters dd { min-width: 3ch; margin: 0; color: var(--site-heading); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nm-count-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-left: auto; min-height: 32px; padding: 5px 12px; font-size: .82rem; line-height: 1.4; border: 1px solid #ddcaba; background: #fffaf4; color: #5d4233; border-radius: 16px; cursor: pointer; }
+.nm-count-summary:hover { background: #f6eadc; }
+.nm-count-summary svg { color: #934e22; }
+.nm-count-summary strong { color: #3e2415; font-weight: 750; margin-left: 3px; font-variant-numeric: tabular-nums; }
+.nm-count-summary span + span:not(.sr-only):not([aria-hidden]) { border-left: 1px solid #ddcaba; padding-left: 10px; }
+.nm-count-dialog { margin: auto; width: min(460px, 94vw); max-height: 86dvh; overflow-y: auto; padding: clamp(18px,4vw,28px); border-radius: 20px; background: #fffbf6; color: #452d1f; text-align: left; box-shadow: 0 16px 70px #321f1640; }
+.nm-count-dialog::backdrop { background: #23150878; }
+.nm-count-dialog form { float: right; }
+.nm-count-dialog button { width: 40px; height: 40px; border-radius: 50%; background: #f4e6d7; font-size: 1.5rem; cursor: pointer; }
+.nm-count-dialog h2 { font-size: 1.3rem; font-weight: 750; margin: 4px 44px 16px 0; }
+.nm-count-dialog h3 { font-weight: 700; margin: 18px 0 4px; color: #884515; }
+.nm-count-dialog dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #e8d9c9; padding: 8px 0; font-size: .94rem; }
+.nm-count-dialog dd { font-size: 1.16rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.nm-count-dialog small, .nm-count-dialog p { display: block; color: #6a5544; font-size: .82rem; line-height: 1.5; }
+.nm-count-dialog p { margin-top: 14px; }
 .nm-mobile-menu > a:not(.cta-primary) { display: flex; justify-content: space-between; padding: 15px 0; border-bottom: 1px solid var(--site-border); font-weight: 650; }
 .nm-menu-secondary { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin: 16px 0; }
 .nm-menu-secondary a { display: flex; align-items: center; min-height: 44px; padding: 10px 0; font-size: .9rem; }
@@ -98,10 +109,10 @@
 @media (max-width:767px) {
   .nm-page { padding: 12px 20px 24px; }
   .nm-nav { padding: 12px 20px; gap: 12px; }
-  .nm-visitor-counters { padding: 0 20px 9px; }
-  .nm-visitor-counters dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-  .nm-visitor-counters dl > div { flex-direction: column; align-items: center; gap: 2px; }
-  .nm-visitor-counters dd { max-width: 100%; text-align: center; }
+  .nm-visitor-counters { padding: 0 8px 7px; }
+  .nm-count-summary { margin: auto; justify-content: center; font-size: .75rem; gap: 3px 6px; padding: 4px 8px; }
+  .nm-count-summary span + span:not(.sr-only):not([aria-hidden]) { padding-left: 6px; }
+  .nm-count-summary svg { display: none; }
   .nm-hero { grid-template-columns: 1fr; padding: 30px 0; gap: 34px; }
   .nm-hero > div:first-child { display: flex; flex-direction: column; }
   .nm-hero > div:first-child > .nm-eyebrow { order: 1; }

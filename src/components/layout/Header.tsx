@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { principalCrmUrl } from '@/lib/principal-crm';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
+import { VisitorCounters } from '@/components/analytics/VisitorCounters';
 import { ShareMenu } from '@/components/radio/ShareMenu';
 
 const primary = [
@@ -75,5 +76,6 @@ export function Header() {
         <Link className="cta-primary" href="/contact#demande" onClick={() => setOpenPath(null)}>Parler d’un projet ↗</Link>
       </div>}
     </nav>
+    <VisitorCounters />
   </header>;
 }

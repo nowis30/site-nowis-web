@@ -3,6 +3,7 @@
 
 import React, { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
+import { VisitorCounters } from '@/components/analytics/VisitorCounters';
 import { Header } from './Header';
 import { Footer } from './Footer';
 import { SiteAssistant } from '@/components/assistant/SiteAssistant';
@@ -14,7 +15,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   const isAppRoute = pathname.startsWith('/crm') || pathname.startsWith('/client');
   const isGamesHub = pathname === '/jeux';
   const isStandaloneMiniGame = pathname.startsWith('/jeux/') && pathname !== '/jeux/heritier-millionnaire';
-  if (isAppRoute || isGamesHub || isStandaloneMiniGame) return <>{children}</>;
+  if (isAppRoute) return <>{children}</>;
+  if (isGamesHub || isStandaloneMiniGame) return <><VisitorCounters silent />{children}</>;
 
   return (
     <div className="public-site site-background relative flex min-h-screen flex-col overflow-x-clip pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] text-[color:var(--site-text)]">

@@ -10,7 +10,7 @@ import {
   pruneSiteAudienceSessions,
   recordSiteAudienceSession,
   siteAudienceSnapshot,
-  SITE_AUDIENCE_SESSION_TIMEOUT_MS,
+  AUDIENCE_RETENTION_MS, audienceDay, audienceMidnight, classifyVisit,
   SITE_AUDIENCE_WINDOW_SECONDS,
   type SiteAudienceFile,
   type SiteAudienceScope,
@@ -169,34 +169,63 @@ async function accessSqlAudience(context: ReturnType<typeof getSiteAudienceConte
   const { prisma } = await import('@/lib/prisma');
   return retrySiteAudienceTransaction(() => prisma.$transaction(async (tx) => {
     const now = new Date();
-    const expiration = new Date(now.getTime() - SITE_AUDIENCE_SESSION_TIMEOUT_MS);
-    let counter = await tx.siteAudienceCounter.upsert({
-      where: { namespace: context.namespace },
-      create: { namespace: context.namespace, startedAt: now },
-      update: {},
-    });
+    const ms = now.getTime();
+    const midnight = new Date(audienceMidnight(ms));
+    const day = audienceDay(ms);
+    const site = context.namespace;
+    // Separate the original lifetime visits from browser counts started later.
+    // The daily counter stores one return marker per browser, independent of visit count.
+    const browsers = 'browsers:' + site;
+    const daily = 'day:' + site;
+    const keys = [site, browsers, daily];
+    const rows = await tx.siteAudienceCounter.findMany({ where: { namespace: { in: keys } } });
+    const byKey = new Map(rows.map(row => [row.namespace, row]));
+    const missing = keys.filter(key => !byKey.has(key));
+    if (missing.length) {
+      await tx.siteAudienceCounter.createMany({ data: missing.map(namespace => ({ namespace, startedAt: now })) });
+    }
+    const rollDay = (byKey.get(daily)?.startedAt ?? new Date(0)) < midnight;
+    if (rollDay) {
+      await tx.siteAudienceSession.deleteMany({ where: { namespace: { in: [site, daily] } } });
+      await tx.siteAudienceSession.deleteMany({ where: { namespace: browsers, lastSeenAt: { lte: new Date(ms - AUDIENCE_RETENTION_MS) } } });
+      await tx.siteAudienceCounter.update({ where: { namespace: daily }, data: { totalVisits: 0n, startedAt: now } });
+    }
+    let totalVisits = byKey.get(site)?.totalVisits ?? 0n;
+    let uniqueVisitors = byKey.get(browsers)?.totalVisits ?? 0n;
+    let todayVisits = rollDay ? 0n : byKey.get(daily)?.totalVisits ?? 0n;
     if (sessionHash) {
-      const key = { namespace: context.namespace, sessionHash };
-      const existing = await tx.siteAudienceSession.findUnique({ where: { namespace_sessionHash: key } });
-      if (!existing || existing.lastSeenAt <= expiration) {
-        counter = await tx.siteAudienceCounter.update({
-          where: { namespace: context.namespace },
-          data: { totalVisits: { increment: 1 } },
+      const key = { namespace: browsers, sessionHash };
+      const previous = await tx.siteAudienceSession.findUnique({ where: { namespace_sessionHash: key } });
+      const visit = classifyVisit(previous?.lastSeenAt.getTime(), ms);
+      const increment: string[] = [];
+      if (visit.newSession) { increment.push(site); totalVisits++; }
+      if (visit.first) { increment.push(browsers); uniqueVisitors++; }
+      if (visit.dailyVisit) { increment.push(daily); todayVisits++; }
+      if (increment.length) {
+        await tx.siteAudienceCounter.updateMany({
+          where: { namespace: { in: increment } }, data: { totalVisits: { increment: 1 } },
         });
       }
-      const lastSeenAt = existing && existing.lastSeenAt > now ? existing.lastSeenAt : now;
+      const lastSeenAt = previous && previous.lastSeenAt > now ? previous.lastSeenAt : now;
       await tx.siteAudienceSession.upsert({
-        where: { namespace_sessionHash: key },
-        create: { ...key, lastSeenAt },
-        update: { lastSeenAt },
+        where: { namespace_sessionHash: key }, create: { ...key, lastSeenAt }, update: { lastSeenAt },
       });
+      if (visit.newSession && !visit.firstToday) {
+        await tx.siteAudienceSession.createMany({
+          data: [{ namespace: daily, sessionHash, lastSeenAt }], skipDuplicates: true,
+        });
+      }
     }
-    await tx.siteAudienceSession.deleteMany({ where: { namespace: context.namespace, lastSeenAt: { lte: expiration } } });
+    const todayVisitors = await tx.siteAudienceSession.count({ where: { namespace: browsers, lastSeenAt: { gte: midnight } } });
+    const todayReturning = await tx.siteAudienceSession.count({ where: { namespace: daily } });
     const online = await tx.siteAudienceSession.count({
-      where: { namespace: context.namespace, lastSeenAt: { gt: new Date(now.getTime() - SITE_AUDIENCE_WINDOW_SECONDS * 1000) } },
+      where: { namespace: browsers, lastSeenAt: { gt: new Date(ms - SITE_AUDIENCE_WINDOW_SECONDS * 1000) } },
     });
     return {
-      totalVisits: safeCounterNumber(counter.totalVisits), online, startedAt: counter.startedAt.toISOString(),
+      totalVisits: safeCounterNumber(totalVisits), uniqueVisitors: safeCounterNumber(uniqueVisitors),
+      startedAt: (byKey.get(site)?.startedAt ?? now).toISOString(),
+      uniqueSince: (byKey.get(browsers)?.startedAt ?? now).toISOString(),
+      day, todayVisits: safeCounterNumber(todayVisits), todayVisitors, todayReturning, online,
       windowSeconds: SITE_AUDIENCE_WINDOW_SECONDS, scope: context.scope,
     };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));

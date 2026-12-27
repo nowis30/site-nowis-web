@@ -49,7 +49,7 @@ test('session stable across heartbeats; exact 180 s expires online without addin
   assert.equal(siteAudienceSnapshot(state, START + 300_000, 'local').online, 1);
 });
 
-test('30 minutes of inactivity adds one visit and cleans expired sessions, retaining the total', () => {
+test('30 minutes of inactivity adds one visit but keeps daily distinct browsers', () => {
   let state = recordSiteAudienceSession(createSiteAudienceState(START), hashA, START);
   state = recordSiteAudienceSession(state, hashB, START);
   state = recordSiteAudienceSession(state, hashA, START + SITE_AUDIENCE_SESSION_TIMEOUT_MS - 1);
@@ -57,7 +57,7 @@ test('30 minutes of inactivity adds one visit and cleans expired sessions, retai
   assert.equal(Object.keys(state.sessions).length, 2);
   state = recordSiteAudienceSession(state, hashA, START + 2 * SITE_AUDIENCE_SESSION_TIMEOUT_MS - 1);
   assert.equal(state.totalVisits, 3);
-  assert.deepEqual(Object.keys(state.sessions), [hashA]);
+  assert.deepEqual(Object.keys(state.sessions), [hashA, hashB]);
   assert.equal(state.startedAt, new Date(START).toISOString());
 });
 
@@ -82,7 +82,7 @@ test('file store persists real counts and serializes concurrent callers across i
   assert.equal(empty.totalVisits, 0);
   assert.equal(empty.scope, 'local');
   await Promise.all(Array.from({ length: 60 }, (_, index) => (index % 2 ? first : second).record(NAMESPACE, hashA)));
-  assert.deepEqual(await second.read(NAMESPACE), { totalVisits: 1, online: 1, startedAt: new Date(START).toISOString(), windowSeconds: 180, scope: 'local' });
+  assert.deepEqual(await second.read(NAMESPACE), { totalVisits: 1, uniqueVisitors: 1, uniqueSince: new Date(START).toISOString(), todayVisitors: 1, todayVisits: 1, todayReturning: 0, day: '2026-10-01', online: 1, startedAt: new Date(START).toISOString(), windowSeconds: 180, scope: 'local' });
   await Promise.all(Array.from({ length: 20 }, (_, index) => (index % 2 ? first : second).record(NAMESPACE, hashB)));
   assert.equal((await first.read(NAMESPACE)).totalVisits, 2);
   assert.equal((await first.read(NAMESPACE)).online, 2);
@@ -96,7 +96,7 @@ test('file store persists real counts and serializes concurrent callers across i
   assert.equal(persisted.includes(SESSION_A), false);
   assert.equal(persisted.includes(SESSION_B), false);
   const parsed = parseSiteAudienceFile(JSON.parse(persisted));
-  assert.deepEqual(Object.keys(parsed.namespaces[NAMESPACE].sessions), [hashA]);
+  assert.deepEqual(Object.keys(parsed.namespaces[NAMESPACE].sessions), [hashA, hashB]);
   assert.equal((await restarted.read('local:another-origin')).totalVisits, 0);
   assert.equal((await restarted.read(NAMESPACE)).totalVisits, 3);
 });
@@ -164,4 +164,43 @@ test('SQL retry only handles transaction/unique conflicts, with a bounded attemp
   calls = 0;
   await assert.rejects(retrySiteAudienceTransaction(async () => { calls += 1; throw { code: 'P2034' }; }, async () => {}));
   assert.equal(calls, 6);
+});
+
+test('old lifetime total stays separate from new browsers, repeaters and visits', () => {
+  const old = { totalVisits: 84, startedAt: new Date(START - 86400000).toISOString(), sessions: {} };
+  let s = recordSiteAudienceSession(old, hashA, START);
+  s = recordSiteAudienceSession(s, hashA, START);
+  s = recordSiteAudienceSession(s, hashB, START);
+  for (const n of [1, 2]) s = recordSiteAudienceSession(s, hashA, START + n * SITE_AUDIENCE_SESSION_TIMEOUT_MS);
+  const a = siteAudienceSnapshot(s, START + 3600000, 'site');
+  assert.equal(a.totalVisits, 88);
+  assert.equal(a.uniqueVisitors, 2);
+  assert.equal(a.todayVisitors, 2);
+  assert.equal(a.todayVisits, 4);
+  assert.equal(a.todayReturning, 1);
+  assert.equal(a.startedAt, old.startedAt);
+  assert.equal(a.uniqueSince, new Date(START).toISOString());
+});
+
+test('Toronto midnight resets the day without duplicating an ongoing visit', () => {
+  for (const midnight of ['2026-03-08T05:00:00Z', '2026-03-09T04:00:00Z', '2026-11-01T04:00:00Z', '2026-11-02T05:00:00Z']) {
+    const t = Date.parse(midnight);
+    let s = recordSiteAudienceSession(createSiteAudienceState(t-3600000), hashA, t-3600000);
+    s = recordSiteAudienceSession(s, hashA, t-1);
+    assert.equal(siteAudienceSnapshot(s, t-1, 'site').todayReturning, 1);
+    const empty = siteAudienceSnapshot(s, t, 'site');
+    assert.equal(empty.todayVisitors + empty.todayVisits + empty.todayReturning, 0);
+    s = recordSiteAudienceSession(s, hashA, t);
+    const a = siteAudienceSnapshot(s, t, 'site');
+    assert.deepEqual([a.uniqueVisitors,a.totalVisits,a.todayVisits,a.todayVisitors,a.todayReturning], [1,2,1,1,0]);
+    const b = siteAudienceSnapshot(recordSiteAudienceSession(s, hashA, t+1800000), t+1800000, 'site');
+    assert.deepEqual([b.uniqueVisitors,b.totalVisits,b.todayVisits,b.todayVisitors,b.todayReturning], [1,3,2,1,1]);
+  }
+});
+
+test('180 days of inactivity expires a visitor key without reducing totals', () => {
+  const s = recordSiteAudienceSession(createSiteAudienceState(START), hashA, START);
+  const next = recordSiteAudienceSession(s, hashA, START + 180 * 86400000);
+  assert.equal(next.totalVisits, 2);
+  assert.equal(next.uniqueVisitors, 2);
 });
