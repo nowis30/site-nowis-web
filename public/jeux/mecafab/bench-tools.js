@@ -15,7 +15,8 @@ const mint=0x51e6bf,ink=0x142943,walnut=0x985832
 export function furniture(){
  const g=group()
  const b=(x,y,z,w,h,d,c,r=0)=>box(g,w,h,d,c,x,y,z,r)
- const disk=(r,d,c,x,y,z,n=64)=>{const m=cyl(g,r,d,c,x,y,z,n);m.rotation.x=-half;return m}
+ // cyl() turns the cylinder axis toward Z. Tabletop disks need the original Y axis.
+ const disk=(r,d,c,x,y,z,n=64)=>{const m=cyl(g,r,d,c,x,y,z,n);m.rotation.x=0;return m}
  const hoop=(r,d,c,x,y,z)=>{const m=ring(g,r,d,c,x,y,z);m.rotation.x=-half}
  // Birch worktop, steel lip, two cabinets, ruled cutting mat and turntable.
  b(0,-.039,-.475,1.31,.064,.755,walnut,.014)
