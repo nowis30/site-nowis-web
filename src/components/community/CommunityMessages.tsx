@@ -45,7 +45,7 @@ export function CommunityMessages({ recipientId = '', congratulate = false }: { 
       <header className="mt-8"><p className="nm-eyebrow">Entre créateurs</p><h1 className="nm-page-title">Vos échanges.</h1><p className="nm-intro">Une collaboration, une question ou quelques mots d’encouragement.</p></header>
       <p className="mt-5 rounded-2xl bg-[color:var(--site-bg-soft)] p-5 text-sm leading-6">Ces échanges ne sont pas publics. Le destinataire reçoit vos messages dès l’envoi. L’équipe de modération peut également les consulter. Votre adresse courriel n’est pas partagée avec votre correspondant.</p>
       {error ? <p role="alert" className="mt-5 text-sm text-red-700">{error}</p> : null}
-      {status === 401 ? <Link href="/communaute-ia/compte" className="cta-primary mt-5">Me connecter à la communauté</Link> : null}
+      {status === 401 ? <Link href="/connexion?next=%2Fcommunaute-ia%2Fmessages" className="cta-primary mt-5">Me connecter à la communauté</Link> : null}
       {status === 403 ? <Link href="/communaute-ia/profil" className="cta-secondary mt-5">Vérifier mon profil artiste</Link> : null}
       {!data && !error ? <p role="status" className="mt-5">Chargement de vos messages…</p> : null}
       {data ? <div className="mt-8 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">

@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { CLIENT_PORTAL_COOKIE_NAME, verifyClientPortalSession } from '@/features/client-portal/auth/session';
 import { CRM_COOKIE_NAME, verifyCrmToken } from '@/features/crm/auth/session';
 import { readNamedCookie } from '@/lib/auth-grants';
+import { COMMUNITY_COOKIE, getCommunityIdentity } from '@/lib/community-auth';
 
 function cookieValue(header: string, name: string) {
   return readNamedCookie(header, name);
@@ -13,6 +14,13 @@ function cookieValue(header: string, name: string) {
 /** Only signed sessions plus persisted active identities can select an account counter. */
 export async function getAssistantIdentity(request: Request): Promise<string | null> {
   const cookies = request.headers.get('cookie') || '';
+  // Public Google, community, radio, tarot and the site assistant share one
+  // persisted account and the same quota. This is not a CRM/portal grant.
+  const publicToken = cookieValue(cookies, COMMUNITY_COOKIE);
+  if (publicToken) {
+    const publicIdentity = await getCommunityIdentity(publicToken);
+    return publicIdentity ? (publicIdentity.contactId ? `contact:${publicIdentity.contactId}` : `user:${publicIdentity.id}`) : null;
+  }
   const portalToken = cookieValue(cookies, CLIENT_PORTAL_COOKIE_NAME);
   const portal = portalToken ? await verifyClientPortalSession(portalToken) : null;
   if (portal && z.string().uuid().safeParse(portal.contactId).success && typeof portal.email === 'string') {

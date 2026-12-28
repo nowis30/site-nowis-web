@@ -30,7 +30,7 @@ export function ArtistCommunityActions({ slug }: { slug: string }) {
         {data.isOwnProfile ? <Link className="cta-secondary" href="/communaute-ia/profil">Modifier ma page</Link> : data.canMessage ? <>
           <Link className="cta-primary" href={`/communaute-ia/messages?to=${encodeURIComponent(data.profile.id)}`}>Envoyer un message</Link>
           <Link className="cta-secondary" href={`/communaute-ia/messages?to=${encodeURIComponent(data.profile.id)}&congratulate=1`}>Féliciter l’artiste ♡</Link>
-        </> : data.profile.allowMessages ? <Link className="cta-secondary" href="/communaute-ia/compte">Rejoindre la communauté pour échanger</Link> : <p className="text-sm text-[color:var(--site-muted)]">Cet artiste n’accepte pas de messages privés pour le moment.</p>}
+        </> : data.profile.allowMessages ? <Link className="cta-secondary" href="/connexion?next=%2Fcommunaute-ia">Rejoindre la communauté pour échanger</Link> : <p className="text-sm text-[color:var(--site-muted)]">Cet artiste n’accepte pas de messages privés pour le moment.</p>}
       </div>
     </div>
   );

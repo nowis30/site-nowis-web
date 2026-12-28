@@ -56,7 +56,7 @@ export function CommunityChat() {
           className="mt-3 min-h-28 w-full rounded-xl border border-[color:var(--site-border)] bg-white p-3" aria-describedby="chat-moderation" />
         <p id="chat-moderation" className="mt-2 text-sm text-[color:var(--site-muted)]">Connectez-vous pour participer. Si vous n’avez pas encore de profil, un pseudo modifiable sera créé à l’envoi.</p>
         {feedback ? <p className={`mt-3 text-sm ${failed ? 'text-red-700' : 'text-[color:var(--site-accent-strong)]'}`} role={failed ? 'alert' : 'status'}>{feedback}</p> : null}
-        {needsAccount ? <Link className="nm-text-link mt-3 inline-block" href="/communaute-ia/compte">Rejoindre la communauté ou me connecter</Link> : null}
+        {needsAccount ? <Link className="nm-text-link mt-3 inline-block" href="/connexion?next=%2Fcommunaute-ia%2Fsalon">Rejoindre la communauté ou me connecter</Link> : null}
         {needsProfile ? <Link className="nm-text-link mt-3 inline-block" href="/communaute-ia/profil">Consulter mon profil artiste</Link> : null}
         <button className="cta-primary mt-4" disabled={busy || !draft.trim()}>{busy ? 'Envoi…' : 'Envoyer mon message'}</button>
       </form>

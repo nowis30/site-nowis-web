@@ -11,7 +11,11 @@ export function communityIdentityHash(user: Pick<User, 'id' | 'email' | 'passwor
   return communityTokenHash(JSON.stringify([user.id, user.email, user.passwordHash, user.authVersion, user.role]));
 }
 
-export async function getCommunityUser(token: string | undefined) {
+// A verified Google identity proves ownership for the public site only. It
+// must never set an internal account's email verification or change its password.
+const googlePublicIdentityHash = (user: User) => communityTokenHash(`public-google:${communityIdentityHash(user)}`);
+
+export async function getCommunityIdentity(token: string | undefined) {
   if (!validCommunityToken(token)) return null;
   const session = await prisma.aiCommunitySession.findUnique({
     where: { tokenHash: communityTokenHash(token) },
@@ -19,9 +23,17 @@ export async function getCommunityUser(token: string | undefined) {
   });
   if (!session || session.expiresAt <= new Date()) return null;
   const user = session.user;
-  if (!user.isActive || !user.emailVerifiedAt || !['PORTAL_USER', 'ADMIN'].includes(user.role)
-    || user.contact?.deletedAt || session.identityHash !== communityIdentityHash(user)) return null;
-  return { id: user.id, fullName: user.fullName };
+  if (!user.isActive || user.contact?.deletedAt) return null;
+  const google = session.identityHash === googlePublicIdentityHash(user);
+  const legacy = Boolean(user.emailVerifiedAt && ['PORTAL_USER', 'ADMIN'].includes(user.role)
+    && session.identityHash === communityIdentityHash(user));
+  if (!google && !legacy) return null;
+  return { id: user.id, fullName: user.fullName, contactId: user.contactId };
+}
+
+export async function getCommunityUser(token: string | undefined) {
+  const identity = await getCommunityIdentity(token);
+  return identity ? { id: identity.id, fullName: identity.fullName } : null;
 }
 
 // Claim and session creation share one transaction. A failure rolls back the
@@ -52,31 +64,35 @@ export async function redeemCommunityLink(token: string) {
   });
 }
 
-async function createCommunitySession(tx: Prisma.TransactionClient, user: User) {
+async function createCommunitySession(tx: Prisma.TransactionClient, user: User, google = false) {
   const sessionToken = communityToken();
   await tx.aiCommunitySession.create({ data: {
-    userId: user.id, tokenHash: communityTokenHash(sessionToken), identityHash: communityIdentityHash(user),
+    userId: user.id, tokenHash: communityTokenHash(sessionToken), identityHash: google ? googlePublicIdentityHash(user) : communityIdentityHash(user),
     expiresAt: new Date(Date.now() + COMMUNITY_SESSION_SECONDS * 1000),
   } });
   return sessionToken;
 }
 
-// Google has verified that the person owns this address. Same account rules as
-// an email link. An unverified password signup with this address may have been
-// made by someone else: its password, reset links and provider bindings are
-// discarded before the owner enters (the same adoption as the client portal).
+// Google has verified that the person owns this address for the public site.
+// Adopt unverified community-only signups, but never touch a CRM account or a
+// linked private client account's credentials or email verification state.
 export async function signInCommunityWithVerifiedEmail(input: { email: string; displayName: string }) {
   const email = input.email.trim().toLowerCase();
   const displayName = input.displayName.trim().slice(0, 80) || email.split('@')[0];
   return prisma.$transaction(async (tx) => {
-    let user = await tx.user.findUnique({ where: { email }, include: { contact: { select: { deletedAt: true } } } });
-    if (user && (!user.isActive || !['PORTAL_USER', 'ADMIN'].includes(user.role) || user.contact?.deletedAt)) return null;
+    const matches = await tx.user.findMany({ where: { email: { equals: email, mode: 'insensitive' } }, take: 2,
+      include: { contact: { select: { deletedAt: true } } } });
+    // Do not duplicate a historical mixed-case address, or guess which of two
+    // pre-existing conflicting records belongs to the visitor.
+    if (matches.length > 1) return null;
+    let user = matches[0] || null;
+    if (user && (!user.isActive || user.contact?.deletedAt)) return null;
     if (!user) {
       user = await tx.user.create({ data: {
         email, fullName: displayName,
         passwordHash: `community-only:${communityToken()}`, role: 'PORTAL_USER', emailVerifiedAt: new Date(),
       }, include: { contact: { select: { deletedAt: true } } } });
-    } else if (!user.emailVerifiedAt) {
+    } else if (!user.emailVerifiedAt && user.role === 'PORTAL_USER' && !user.contact) {
       await tx.user.update({ where: { id: user.id, authVersion: user.authVersion }, data: {
         passwordHash: `community-only:${communityToken()}`, emailVerifiedAt: new Date(), authVersion: { increment: 1 },
       } });
@@ -85,7 +101,7 @@ export async function signInCommunityWithVerifiedEmail(input: { email: string; d
       await tx.aiCommunitySession.deleteMany({ where: { userId: user.id } });
       user = await tx.user.findUniqueOrThrow({ where: { id: user.id }, include: { contact: { select: { deletedAt: true } } } });
     }
-    return createCommunitySession(tx, user);
+    return createCommunitySession(tx, user, true);
   });
 }
 

@@ -32,7 +32,8 @@ test('login controls are touch and keyboard friendly and keep safe redirects', (
   assert.match(loginSource, /min-h-11/);
   assert.match(loginSource, /focus-visible:ring-2/);
   assert.match(loginSource, /sanitizeNextPath/);
-  assert.match(loginSource, /encodeURIComponent\(nextPath\)/);
+  assert.match(loginSource, /sanitizePublicNextPath\(nextPath\)/);
+  assert.match(googleSource, /encodeURIComponent\(nextPath\)/);
 });
 
 test('Google auth card respects reduced motion and exposes a clear focus state', () => {

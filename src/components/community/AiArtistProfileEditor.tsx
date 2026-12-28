@@ -161,7 +161,7 @@ export function AiArtistProfileEditor() {
         <h1 className="nm-page-title">Votre espace musical.</h1>
         <p className="nm-intro">Connectez-vous pour créer votre page d’artiste, ajouter vos images et regrouper vos chansons.</p>
         <div className="nm-actions justify-center">
-          <Link className="cta-primary" href="/communaute-ia/compte">Rejoindre la communauté ou me connecter</Link>
+          <Link className="cta-primary" href="/connexion?next=%2Fcommunaute-ia%2Fprofil">Rejoindre la communauté ou me connecter</Link>
         </div>
       </section>
     );

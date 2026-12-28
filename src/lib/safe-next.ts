@@ -23,3 +23,24 @@ export function sanitizeNextPath(input: unknown, fallback = '/client/dashboard')
 export function buildAuthRedirect(path: string) {
   return `/connexion?next=${encodeURIComponent(path)}`;
 }
+
+export function isLegacyClientPath(path: string) {
+  const pathname = new URL(path, 'https://nowis.invalid').pathname;
+  return pathname === '/client' || pathname.startsWith('/client/');
+}
+
+// A public OAuth session must not redirect to privileged client/CRM or API
+// endpoints. Those have separate authorization and explicit login flows.
+export function sanitizePublicNextPath(input: unknown, fallback = '/') {
+  const path = sanitizeNextPath(input, fallback);
+  try {
+    let pathname = new URL(path, 'https://nowis.invalid').pathname;
+    for (let depth = 0; depth < 3; depth++) {
+      const decoded = decodeURIComponent(pathname);
+      if (decoded === pathname) break;
+      pathname = decoded;
+    }
+    pathname = new URL(pathname, 'https://nowis.invalid').pathname;
+    return /^\/(?:client|crm|api|connexion|inscription)(?:\/|$)/i.test(pathname) ? fallback : path;
+  } catch { return fallback; }
+}

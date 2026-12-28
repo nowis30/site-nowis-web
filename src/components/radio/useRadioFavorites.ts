@@ -47,7 +47,7 @@ export function useRadioFavorites() {
     if (pending.current) return false;
     pending.current = true; version.current++; setBusy(true); setError('');
     try {
-      const response = await fetch('/api/client-auth/logout', { method: 'POST' });
+      const response = await fetch('/api/ai-music/account/logout', { method: 'POST' });
       if (!response.ok) throw new Error('La déconnexion a échoué. Réessayez.');
       setUser(null); setIds([]);
       return true;

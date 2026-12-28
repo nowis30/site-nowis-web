@@ -32,7 +32,8 @@ function loadComponent(file, name, data, initial = [], search = '?verification=s
       if (name === 'next/link') return { __esModule: true, default: 'a' };
       if (name.endsWith('/validators')) return require('zod') && { clientRegisterSchema: { safeParse: form => ({ success: true, data: form }) } };
       if (name.endsWith('/principal-crm')) return { principalCrmUrl: 'https://crm.nowis.store/app/aujourdhui#accueil' };
-      if (name.endsWith('/safe-next')) return { sanitizeNextPath: (path, fallback) => path || fallback };
+      if (name.endsWith('/safe-next')) return { sanitizeNextPath: (path, fallback) => path || fallback, isLegacyClientPath: path => path.startsWith('/client/'), sanitizePublicNextPath: path => path };
+      if (name.endsWith('/PublicAccountCard')) return { PublicAccountCard: 'aside' };
       if (name.endsWith('/api-client')) return { readApiJson: response => response.json(), getApiErrorMessage: body => body.error };
       if (name.endsWith('/ExistingContactVerification')) return { ExistingContactVerification: verification };
       if (name.endsWith('/Button')) return { Button: 'button' };
@@ -156,7 +157,7 @@ test('community handles an expired link without navigation and restores the link
 });
 
 test('connexion shows the sent-email confirmation and offers proof after an unverified login response', async () => {
-  const ui = loadComponent('src/app/connexion/page.tsx', 'default', { status: 401, body: { code: 'EMAIL_VERIFICATION_REQUIRED', error: 'Vérifiez votre courriel.' } }, ['owner@example.test', 'OwnerPassword1']);
+  const ui = loadComponent('src/app/connexion/page.tsx', 'default', { status: 401, body: { code: 'EMAIL_VERIFICATION_REQUIRED', error: 'Vérifiez votre courriel.' } }, ['owner@example.test', 'OwnerPassword1'], '?verification=sent&next=%2Fclient%2Fdashboard');
   ui.render();
   assert.match(ui.text(ui.find(ui.render(), node => node.props?.role === 'status')), /Consultez votre courriel/);
   await ui.find(ui.render(), node => node.type === 'form').props.onSubmit({ preventDefault() {} });
@@ -165,11 +166,11 @@ test('connexion shows the sent-email confirmation and offers proof after an unve
   assert.ok(ui.find(ui.render(), node => node.type === ui.verification && node.props.email === 'owner@example.test'));
 });
 
-test('the retired signup page offers the principal CRM and historical login without a form', () => {
+test('the signup page offers the principal CRM and unified public Google login without a duplicate form', () => {
   const ui = loadComponent('src/app/inscription/page.tsx', 'default', { status: 410, body: {} });
   const tree = ui.render();
   assert.equal(ui.find(tree, node => node.type === 'form'), null);
-  assert.match(ui.text(tree), /inscriptions sont fermées/);
+  assert.match(ui.text(tree), /compte Google pour NOWIS/);
   assert.ok(ui.find(tree, node => node.type === 'a' && node.props.href === 'https://crm.nowis.store/app/aujourdhui#accueil'));
   assert.ok(ui.find(tree, node => node.type === 'a' && node.props.href === '/connexion'));
 });

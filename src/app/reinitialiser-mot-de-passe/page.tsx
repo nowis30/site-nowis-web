@@ -145,7 +145,7 @@ function ClientResetPasswordContent() {
                   {success}
                 </div>
                 <Link
-                  href="/connexion"
+                  href="/connexion?next=%2Fclient%2Fdashboard"
                   className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[color:var(--site-accent)] px-4 py-3 text-center text-sm font-semibold text-white shadow-sm motion-safe:transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--site-accent)]/40 motion-reduce:transition-none"
                 >
                   Aller à la connexion
@@ -210,7 +210,7 @@ function ClientResetPasswordContent() {
 
             <div className="mt-6 border-t border-[color:var(--site-border)] pt-4">
               <Link
-                href="/connexion"
+                href="/connexion?next=%2Fclient%2Fdashboard"
                 className="inline-flex min-h-11 items-center font-semibold text-[color:var(--site-accent-strong)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--site-accent)]/40"
               >
                 Retour à la connexion

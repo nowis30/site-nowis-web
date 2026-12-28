@@ -85,7 +85,7 @@ export function AiCommunityAccount() {
     </div> : <form onSubmit={submit} className="brand-card mt-6 rounded-3xl p-6 sm:p-8">
       <h2 className="text-xl font-semibold">Rejoindre ou retrouver mon compte</h2>
       <p className="mt-2 text-sm leading-6 text-[color:var(--site-muted)]">Le plus simple : utilisez votre compte Google (Gmail). Aucun mot de passe à créer.</p>
-      <a href="/api/ai-music/account/google/start"
+      <a href="/connexion?next=%2Fcommunaute-ia"
         className="mt-5 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border border-[color:var(--site-border)] bg-white px-5 py-3 text-base font-semibold shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--site-accent)]/40 focus-visible:ring-offset-2">
         <GoogleIcon />
         Continuer avec Google

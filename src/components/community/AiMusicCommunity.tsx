@@ -148,7 +148,7 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
     const file = event.target.files?.[0];
     if (!file) return;
     if (!me.authenticated) {
-      router.push('/communaute-ia/compte');
+      router.push('/connexion?next=%2Fcommunaute-ia');
       return;
     }
 
@@ -233,7 +233,7 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
   async function toggleLike(share: AiMusicShare) {
     if (socialBusy) return;
     if (!me.authenticated) {
-      router.push('/communaute-ia/compte');
+      router.push('/connexion?next=%2Fcommunaute-ia');
       return;
     }
     setSocialBusy(`like:${share.id}`);
@@ -255,7 +255,7 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
   async function addComment(share: AiMusicShare) {
     if (socialBusy) return;
     if (!me.authenticated) {
-      router.push('/communaute-ia/compte');
+      router.push('/connexion?next=%2Fcommunaute-ia');
       return;
     }
     const message = (commentDrafts[share.id] || '').trim();
@@ -311,7 +311,7 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
           </div>
           <div className="flex flex-wrap gap-3">
             {me.profile ? <Link className="cta-secondary" href={`/communaute-ia/artiste/${me.profile.slug}`}>Ma page artiste</Link> : null}
-            <Link className="cta-primary" href={me.authenticated ? '/communaute-ia/profil' : '/communaute-ia/compte'}>
+            <Link className="cta-primary" href={me.authenticated ? '/communaute-ia/profil' : '/connexion?next=%2Fcommunaute-ia'}>
               {me.authenticated ? 'Modifier mon profil ↗' : 'Rejoindre la communauté ↗'}
             </Link>
             <a className="cta-secondary" href="#publier">Partager une création</a>
@@ -459,7 +459,7 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
           <div className="brand-card rounded-[2rem] p-6 sm:p-8">
             <h3 className="font-display text-2xl">Votre musique mérite une page à vous.</h3>
             <p className="mt-4 leading-7 text-[color:var(--site-muted)]">Connectez-vous avec Google ou par courriel pour publier et discuter immédiatement.</p>
-            <Link className="cta-primary mt-5" href="/communaute-ia/compte">Créer mon compte ou me connecter</Link>
+            <Link className="cta-primary mt-5" href="/connexion?next=%2Fcommunaute-ia">Créer mon compte ou me connecter</Link>
           </div>
         ) : accountLoading ? <p role="status">Chargement de votre espace…</p> : (
         <form onSubmit={handleSubmit} className="brand-card rounded-[2rem] p-5 sm:p-7">
@@ -518,7 +518,7 @@ export function AiMusicCommunity({ initialSearch = '' }: { initialSearch?: strin
             </div>
           ) : (
             <p className="mt-4 text-sm text-[color:var(--site-muted)]">
-              <Link className="nm-text-link" href="/communaute-ia/compte">Connectez-vous</Link> pour ajouter une pochette et créer votre page d’artiste.
+              <Link className="nm-text-link" href="/connexion?next=%2Fcommunaute-ia">Connectez-vous</Link> pour ajouter une pochette et créer votre page d’artiste.
             </p>
           )}
 

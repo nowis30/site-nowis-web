@@ -138,7 +138,7 @@ export function MyCommunityCreations() {
       <p className="mt-3 text-sm leading-6 text-[color:var(--site-muted)]">Les fichiers et publications d’origine restent chez YouTube, Suno ou votre autre fournisseur. Pour les supprimer aussi à cet endroit, utilisez votre compte sur cette plateforme.</p>
     </header>
     <p ref={statusMessage} role="status" tabIndex={-1} className={message ? 'mt-6 rounded-xl bg-emerald-50 p-4 text-emerald-900' : 'sr-only'}>{message}</p>
-    {needsSignIn ? <div className="brand-card mt-7 rounded-2xl p-6"><p>Connectez-vous pour retrouver et gérer vos créations.</p><Link href="/communaute-ia/compte" className="cta-primary mt-4">Me connecter</Link></div> : <>
+    {needsSignIn ? <div className="brand-card mt-7 rounded-2xl p-6"><p>Connectez-vous pour retrouver et gérer vos créations.</p><Link href="/connexion?next=%2Fcommunaute-ia%2Fmes-creations" className="cta-primary mt-4">Me connecter</Link></div> : <>
       {loadError ? <div className="mt-6"><p role="alert" className="text-red-700">{loadError}</p><button type="button" className="cta-secondary mt-3" onClick={() => { setLoadError(''); setRevision((value) => value + 1); }}>Réessayer</button></div> : null}
       {!data && !loadError ? <p role="status" className="mt-6">Chargement de vos créations…</p> : null}
       {actionError ? <p role="alert" className="mt-6 rounded-xl bg-red-50 p-4 text-red-800">{actionError}</p> : null}
