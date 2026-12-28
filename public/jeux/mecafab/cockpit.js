@@ -116,7 +116,10 @@ export function cockpit(ps,air){
  cyl(control,.016,.01,black,0,0,.054,6)
  const wheel=batch(control),mount=group(seat,0,-.377,-.431,0,0,-.31)
  mount.add(wheel);seat.add(batch(trim))
- const hands=grips(seat,mount,wheel,air,p=>p.sub(neutral).applyQuaternion(alignment))
+ const hands=grips(seat,mount,wheel,air,(p,q)=>{
+  p.sub(neutral).applyQuaternion(alignment)
+  if(q)q.premultiply(alignment)
+ })
  function install(world){
   const {craft,body,spin,exterior}=world
   cutaway=exterior

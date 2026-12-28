@@ -50,11 +50,13 @@ export function touchPlot(scene,land,map,refresh,rebuild){
   }
   root.updateMatrixWorld(true)
   const unit=map.getWorldScale(new V()).x
+  const inverse=root.getWorldQuaternion(new T.Quaternion()).invert()
   for(const [i,h] of hands.entries()){
    const s=sample(sources[i],frame,space,h.down)
-   if(!s){
+   if(!s||h.source!==sources[i]){
     if(grab?.h===h)reset()
-    h.g.visible=false;h.near=false;h.blocked=true;h.down=false;continue
+    h.source=sources[i]
+    h.g.visible=false;h.near=false;h.blocked=true;h.down=false;if(!s)continue
    }
    const p=root.worldToLocal(s.p.clone()),at=map.worldToLocal(s.p.clone())
    const x=Math.round(at.x),z=Math.round(at.z)
@@ -62,6 +64,8 @@ export function touchPlot(scene,land,map,refresh,rebuild){
    const old=get(Math.floor(at.y))||get(Math.floor(at.y)-1)
    const remove=land.mode==='remove'
    h.near=remove?!!old:land.mode==='add'&&p.distanceTo(tray)<.071
+   if(s.hand)h.g.quaternion.identity()
+   else h.g.quaternion.copy(inverse).multiply(s.q)
    h.g.visible=true;h.g.position.copy(p);h.joints(sources[i],frame,space);h.pose(s.closed,h.near)
    if(!s.closed)h.blocked=false
    const down=s.closed&&!h.blocked

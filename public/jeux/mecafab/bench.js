@@ -258,9 +258,12 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
  }
  function useTool(h){
   const {a,head}=updateScrew()
-  const rest=head.clone().addScaledVector(a,.108)
-  const dist=h.p.distanceTo(rest)
-  const engaged=dist<(driver.engaged?.102:.068)
+  // Let the hand slide along the handle, keeping the tip planted. The old
+  // snap could put the whole tool more than 10 cm away from the controller.
+  const toHand=h.p.clone().sub(head),along=toHand.dot(a)
+  const radial=toHand.clone().addScaledVector(a,-along).length()
+  const engaged=along>(driver.engaged?.068:.079)&&along<(driver.engaged?.206:.18)
+    &&radial<(driver.engaged?.055:.042)
   const orientation=qLocal(waiting.m)
   if(engaged){
    if(!driver.engaged){pulse(h);driver.last=h.q.clone()}
@@ -273,9 +276,11 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
     waiting.turn=Math.min(1,waiting.turn+turn/turnAmount)
     if(Math.floor(waiting.turn*10)!==old){pulse(h,.22);tone?.(true);redraw()}
    }
-   tool.quaternion.copy(orientation);tool.position.copy(rest)
+   const shaft=toHand.normalize()
+   tool.quaternion.setFromUnitVectors(a,shaft).multiply(orientation)
+   tool.position.copy(head).addScaledVector(shaft,.108)
   }else{
-   tool.position.copy(h.p);tool.quaternion.copy(orientation)
+   tool.position.copy(h.p).addScaledVector(a,-.023);tool.quaternion.copy(orientation)
   }
   if(driver.engaged!==engaged){driver.engaged=engaged;redraw()}
   if(waiting.turn>=1){
@@ -428,13 +433,10 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
   }
   mesh.scale.setScalar(scale)
   if(ropeStart&&destination?.len)mesh.scale.x*=destination.len/2.07
-  if(destination){
-   const marker=ghost||freeGhost
-   mesh.quaternion.copy(qLocal(marker));mesh.position.copy(local(marker))
-  }else{
-   mesh.quaternion.copy(q)
-   mesh.position.copy(h.p).sub(center.clone().multiplyScalar(scale).applyQuaternion(q))
-  }
+  // Keep the solid part in the player's grip. Only the translucent preview
+  // snaps to the selected hole until release, even for an off-centre hole.
+  mesh.quaternion.copy(destination?qLocal(ghost||freeGhost):q)
+  mesh.position.copy(h.p).sub(center.clone().multiply(mesh.scale).applyQuaternion(mesh.quaternion))
   if(held.locked!==!!destination){
    held.locked=!!destination
    material.color.setHex(destination?0x20ff94:0x1dbbff)
@@ -484,14 +486,14 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
    if(kind==='danse'&&p.t==='bar3')m.rotation.z=p.rz+.44*Math.sin(t*4)
   }
  }
- function update(sources,xr,space,dt,recenter,stick,visible){
+ function update(sources,xr,space,dt,recenter,stick,visible,adjusting=false){
   if(!active)return
   if(!setup||recenter){
    if(recenter){cancelGrip();tip='';redraw()}
    calibrate(space&&xr?.getViewerPose?.(space)?.transform)
   }
   if(!visible){if(held||driver||spinning){cancelGrip();tip='';redraw()}else cancelGrip();return}
-  if(!spinning&&!driver)plate.rotation.y+=stick*dt*2
+  if(!spinning&&!driver&&!adjusting)plate.rotation.y+=stick*dt*2
   clock+=dt
   if(showMotion)animate(clock)
   updateMatrix()
@@ -509,10 +511,11 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
    h.g.quaternion.copy(h.q)
    if(s.hand)h.g.quaternion.identity()
    h.joints(src,xr,space)
-   const hit=pick(h)
+   const hit=adjusting?null:pick(h)
    h.near=!!hit
    h.hit=hit;h.pose(s.closed,h.near)
-   if(!s.closed)h.blocked=false
+   if(adjusting)h.blocked=true
+   else if(!s.closed)h.blocked=false
    const down=s.closed&&!h.blocked
    if(down&&!h.closed)grab(h,hit)
    if(down&&spinning?.h===h){

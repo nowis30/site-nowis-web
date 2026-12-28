@@ -7,7 +7,7 @@ const scene=new T.Scene(),db={counts:plans.map(()=>0),won:[],slots:[[],[],[]],sl
 let saves=0,ticks=0,finish=0
 const bench=workbench(scene,{db,save(){saves++},redraw(){},finish(){finish++},tone(){}})
 const table=scene.getObjectByName('Établi')
-const sources=[0,1].map(i=>({gripSpace:{i},gamepad:{buttons:[{},{value:0}]}}))
+const sources=[0,1].map(i=>({handedness:i?'right':'left',gripSpace:{i},gamepad:{buttons:[{},{value:0}]}}))
 let active=0,positions=[new V(),new V()],qs=[new Q(),new Q()],lost=false
 const frame={getViewerPose:()=>({transform:{position:new V(.076,.1,-.05),orientation:new Q().setFromAxisAngle(new V(0,1,0),.65)}}),getPose:({i})=>lost?null:{transform:{position:positions[i],orientation:qs[i]}}}
 if(process.argv.includes('--hands')){

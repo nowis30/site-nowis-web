@@ -1,3 +1,4 @@
+import {fit} from './hand-fit.js'
 import * as T from './three.js'
 import {group,box,V} from './engine.js'
 import {batch} from './track.js'
@@ -42,12 +43,12 @@ function sample(h,src,frame,space,toSeat){
  }else{
   const q=src.gripSpace&&frame.getPose?.(src.gripSpace,space)
   if(!q||q.emulatedPosition)return false
-  h.pos.copy(q.transform.position)
+  fit.apply(src,q.transform,h.pos,h.rotation)
   const b=src.gamepad?.buttons[1]
   h.closed=!!b&&(b.pressed||b.value>(h.closed?.28:.54))
   h.pinch=false
  }
- toSeat(h.pos)
+ toSeat(h.pos,src.hand?null:h.rotation)
  return true
 }
 
@@ -57,7 +58,7 @@ export function grips(seat,mount,wheel,air,toSeat){
  const hands=[-1,1].map(j=>{
   const gloveMesh=glove(j),point=new T.Mesh(new T.SphereGeometry(.017,12,8),new T.MeshBasicMaterial({color:0xffcf37}))
   wheel.add(gloveMesh);seat.add(point);point.visible=false
-  return {j,glove:gloveMesh,point,pos:new V(),closed:false,active:false,src:null}
+  return {j,glove:gloveMesh,point,pos:new V(),rotation:new T.Quaternion(),anchor:new V(),closed:false,active:false,src:null}
  })
  function drop(h){
   h.active=false;h.glove.visible=false;h.point.visible=false;h.closed=h.pinch=false
@@ -88,12 +89,18 @@ export function grips(seat,mount,wheel,air,toSeat){
    else if(near&&!h.active){
     h.active=true
     const same=hands[1-i]
-    if(same.active&&Math.hypot(x-same.glove.position.x,y-same.glove.position.y)<.086)h.active=false
+    if(same.active&&Math.hypot(x-same.anchor.x,y-same.anchor.y)<.086)h.active=false
     if(h.active){
-     h.glove.position.set(x,y,0)
-     h.glove.rotation.z=air?0:Math.atan2(y*h.j,x*h.j)
+     h.anchor.set(x,y,0)
+     if(src.hand){
+      wheel.add(h.glove);h.glove.position.copy(h.anchor)
+      h.glove.rotation.set(0,0,air?0:Math.atan2(y*h.j,x*h.j))
+     }else seat.add(h.glove)
      try{src.gamepad?.hapticActuators?.[0]?.pulse(.26,42)?.catch(()=>{})}catch{}
     }
+   }
+   if(h.active&&!src.hand){
+    h.glove.position.copy(p);h.glove.quaternion.copy(h.rotation)
    }
    h.glove.visible=h.active
    h.point.visible=!h.active&&p.z<-.095

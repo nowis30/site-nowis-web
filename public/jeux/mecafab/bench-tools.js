@@ -1,3 +1,4 @@
+import {fit} from './hand-fit.js'
 import * as T from './three.js'
 import {V,group,box,cyl,ring,half} from './engine.js'
 import {batch} from './track.js'
@@ -129,6 +130,11 @@ export function handModel(parent,side){
  g.name=side?'Main droite':'Main gauche'
  const j=side?1:-1,src=group()
  const band=side?blue:orange
+ // Model space was built palm-down, with the palm centre at z=61 mm.
+ // The grip is inside the curled fingers. Both thumbs face up at neutral.
+ mitt.name='Gant de manette'
+ mitt.rotation.z=-j*half
+ mitt.position.set(j*.026,0,-.061)
  box(src,.068,.037,.078,navy,0,0,.061,.014)
  box(src,.069,.013,.053,band,0,.016,.066,.006)
  box(src,.074,.043,.028,ink,0,0,.103,.008)
@@ -139,8 +145,10 @@ export function handModel(parent,side){
   const thumb=i===4,p=group(mitt,thumb?-j*.032:(i-1.5)*.016,0,thumb?.06:.029)
   const q=group()
   box(q,.015,.018,.039,band,0,0,-.018,.006)
-  box(q,.014,.016,.026,0xe9f4fa,0,-.006,-.045,.005).rotation.x=-.47
-  p.add(batch(q));fingers.push(p)
+  const tip=group(p,0,0,-.035),end=group()
+  box(end,.014,.016,.029,0xe9f4fa,0,0,-.012,.005)
+  tip.add(batch(end))
+  p.add(batch(q));fingers.push({p,tip})
  }
  const target=new T.Mesh(new T.SphereGeometry(.008,10,8),new T.MeshBasicMaterial({color:yellow}))
  g.add(target)
@@ -183,9 +191,10 @@ export function handModel(parent,side){
  }
  return {g,joints,dispose:()=>skeleton.dispose(),pose(closed,near){
   target.visible=!closed;target.material.color.setHex(near?mint:yellow)
-  fingers.forEach((f,i)=>{
-   f.rotation.x=i===4?-.3:closed?-1.24:-.18
+  fingers.forEach(({p:f,tip},i)=>{
+   f.rotation.x=i===4?-.3:closed?-1.6:-.18
    f.rotation.y=i===4?j*(closed?-.43:.74):0
+   tip.rotation.x=i===4?-.45:closed?-1.19:-.34
   })
  }}
 }
@@ -208,5 +217,7 @@ export function sample(src,frame,space,wasClosed){
  if(!pose||pose.emulatedPosition)return null
  const grip=src.gamepad?.buttons[1]||src.gamepad?.buttons[0]
  const closed=!!grip&&(grip.pressed||grip.value>(wasClosed?.28:.56))
- return {p:vec(pose.transform.position),q:rot(pose.transform.orientation),closed,hand:false}
+ const p=new V(),q=new T.Quaternion()
+ fit.apply(src,pose.transform,p,q)
+ return {p,q,closed,hand:false}
 }

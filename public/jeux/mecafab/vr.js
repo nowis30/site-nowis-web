@@ -1,3 +1,4 @@
+import {fit,handIndex} from './hand-fit.js'
 import {workbench} from './bench.js'
 import {worldTable} from './vr-world.js'
 import {cockpit} from './cockpit.js'
@@ -13,7 +14,8 @@ export async function enterXR(api){
  let renderer,scene,rig,cam,finished=false,world,menu,model,stage='home',inputs=[],last=0,page=0,current=api.plan,vrstate,veh,building=false,delay=0,prevA=false,prevB=false
  let table,handInfo={},cabin,prevX=false,prevY=false,firstPerson=true,view,drawRoom,net=null,quitRace,rank,holdB=0
  const db=api.db,slot=()=>db.slots[db.slot],parts=()=>current<0?slot():plans[current][3]
- let bench,preview=!!api.preview,settings=false
+ let bench,preview=!!api.preview,settings=false,adjusting=false,side=2,angles=false,stepSize=5
+ fit.restore(db.controllerFit)
  const dispose=()=>{
  if(finished)return
  finished=true;renderer?.setAnimationLoop(null)
@@ -25,7 +27,15 @@ export async function enterXR(api){
  renderer=new T.WebGLRenderer({antialias:true,alpha:false})
  renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local')
  renderer.xr.setFramebufferScaleFactor(1)
- renderer.xr.getController(0);renderer.xr.getController(1)
+ // WebXR assigns controller slots by connection order, not handedness.
+ for(let i=0;i<2;i++){
+  const c=renderer.xr.getController(i)
+  c.userData.handIndex=i
+  c.addEventListener('connected',e=>{
+   const index=handIndex(e.data)
+   c.userData.handIndex=index<0?i:index
+  })
+ }
  await renderer.xr.setSession(session)
  renderer.xr.setFoveation?.(.25)
  scene=new T.Scene();lights(scene);rig=new T.Group();cam=new T.PerspectiveCamera(70,1,.045,1200);rig.add(cam);scene.add(rig)
@@ -56,11 +66,19 @@ export async function enterXR(api){
  return {p:hit.point,btn:boxes.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)}
  }
  for(let i=0;i<2;i++){
- let c=renderer.xr.getController(i);c.userData.handIndex=i;rig.add(c)
+ let c=renderer.xr.getController(i);rig.add(c)
  let line=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3(0,0,-1)]),new T.LineBasicMaterial({color:0x1960f0}))
  let dot=new T.Mesh(new T.SphereGeometry(.016,12,8),new T.MeshBasicMaterial({color:0xff9b19,depthTest:false}))
  dot.renderOrder=5;scene.add(dot);c.add(line);inputs.push({c,dot,line})
- c.addEventListener('selectstart',()=>{if(stage==='test'||performance.now()<delay||table?.touch.near(i)||bench?.active&&(bench.busy||bench.near(i)))return;let h=cursor(c,true);if(table)delay=performance.now()+180;if(h?.btn){delay=performance.now()+220;notice='';h.btn.fn()}})
+ c.addEventListener('selectstart',e=>{
+  const side=handIndex(e.data)
+  if(side>=0)c.userData.handIndex=side
+  const index=c.userData.handIndex
+  if(stage==='test'||performance.now()<delay||table?.touch.near(index)||bench?.active&&(bench.busy||bench.near(index)))return
+  const h=cursor(c,true)
+  if(table)delay=performance.now()+180
+  if(h?.btn){delay=performance.now()+220;notice='';h.btn.fn()}
+ })
  }
  function text(str,x,y,size=42,color='#102b54',max=1480){
  ctx.fillStyle=color;ctx.font='900 '+size+'px Round, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(str,x,y,max)
@@ -110,13 +128,41 @@ export async function enterXR(api){
   const pending=bench.pending
   rect(9,12,1582,537,'#102b49')
   rect(28,30,300,72,'#ffcb3f')
-  text('MÉCAFAB',178,67,43,'#122b43',273)
-  text(building&&section(plans[current],progress)?section(plans[current],progress):title,803,68,49,'white',870)
-  text(step,1409,70,36,'#66ecd2',314)
-  text(notice||bench.message(),800,157,39,notice?'#ffd079':'#f0f7ff',1510)
+  if(adjusting){
+   const values=fit.snapshot(),unit=angles?'°':' mm'
+   const read=i=>values[i].slice(angles?3:0,angles?6:3).join(' / ')
+   text('MANETTES',178,67,40,'#122b43',273)
+   text(angles?'Inclinaison · Direction · Roulis':'Droite · Haut · Vers toi',805,68,46,'white',865)
+   text('Pas de '+stepSize+unit,1409,70,36,'#66ecd2',314)
+   text('Gauche  '+read(0)+unit+'       •       Droite  '+read(1)+unit,800,157,41,'#f0f7ff',1510)
+  }else{
+   text('MÉCAFAB',178,67,43,'#122b43',273)
+   text(building&&section(plans[current],progress)?section(plans[current],progress):title,803,68,49,'white',870)
+   text(step,1409,70,36,'#66ecd2',314)
+   text(notice||bench.message(),800,157,39,notice?'#ffd079':'#f0f7ff',1510)
+  }
   const b=(label,i,row,fn,accent=false,total=5)=>{
    const w=1540/total
    button(label,30+i*w,219+105*row,w-12,()=>{notice='';fn();if(stage==='home'&&bench.active)refresh()},accent,86)
+  }
+  if(adjusting){
+   for(const [i,label] of ['Gauche','Droite','Les deux'].entries())b(label,i,0,()=>side=i,side===i)
+   b('Position',3,0,()=>angles=false,!angles)
+   b('Angles',4,0,()=>angles=true,angles)
+   const labels=angles?['Incliner ↓','Incliner ↑','Tourner ←','Tourner →','Roulis ↻','Roulis ↺']:['Gauche ←','Droite →','Bas ↓','Haut ↑','Éloigner','Approcher']
+   labels.forEach((label,i)=>{
+    const axis=(i>>1)+(angles?3:0)
+    const sign=(i%2?1:-1)*(axis===4?-1:1)
+    b(label,i,1,()=>fit.change(side,axis,sign*stepSize),false,6)
+   })
+   b(stepSize===5?'Pas fin':'Pas large',0,2,()=>stepSize=6-stepSize,false,4)
+   b('Remise à zéro',1,2,()=>fit.change(side,-1,0),false,4)
+   b('Annuler',2,2,()=>{fit.restore(db.controllerFit);adjusting=false},false,4)
+   b('Enregistrer',3,2,()=>{
+    db.controllerFit=fit.snapshot();api.save();adjusting=false;settings=false
+    notice=''
+   },true,4)
+   return
   }
   if(settings){
    b('Plus haut',0,0,()=>bench.configure(0,.035))
@@ -124,7 +170,8 @@ export async function enterXR(api){
    b('Rapprocher',2,0,()=>bench.configure(.035,0))
    b('Éloigner',3,0,()=>bench.configure(-.035,0))
    b('Recentrer',4,0,()=>bench.center(),true)
-   text('Manettes · serre le bouton latéral. Mains · pince le pouce et l’index.',800,368,37,'#87e8fc')
+   b('Régler les mains',0,1,()=>{adjusting=true;side=2;angles=false;stepSize=5},true,3)
+   text('Manettes vers l’avant, ajuste chaque gant avec la gâchette.',1050,368,34,'#87e8fc',978)
    b('Zoom −',0,2,()=>bench.zoom(-.125))
    text(bench.size,481,473,40,'white',270)
    b('Zoom +',2,2,()=>bench.zoom(.125))
@@ -152,7 +199,7 @@ export async function enterXR(api){
    b('Quitter',4,0,()=>session.end())
   }else{
    b('Annuler la pose',0,0,previous,false,3)
-   b('Table',1,0,()=>settings=true,false,3)
+   b('Table et mains',1,0,()=>settings=true,false,3)
    b('Quitter',2,0,()=>session.end(),false,3)
   }
   if(pending){
@@ -194,7 +241,7 @@ export async function enterXR(api){
    b('Aide',4,1,()=>settings=true,true)
    text('Serre le bouton latéral ou pince avec deux doigts. Prends une pièce dans les bacs.',625,473,33,'#88f8dd',1175)
   }
-  b('Régler la table',4,2,()=>settings=true)
+  b('Table et mains',4,2,()=>settings=true)
  }
  view=headsetRoom({
   button,rect,text,preview:ps=>modelView(ps),
@@ -316,7 +363,7 @@ export async function enterXR(api){
  let l,r
  const sources=[null,null]
  for(const src of session.inputSources){
-  const i=src.handedness==='left'?0:src.handedness==='right'?1:-1
+  const i=handIndex(src)
   if(i>=0&&(!sources[i]||!src.hand))sources[i]=src
  }
  if(!sources[0]?.hand)l=sources[0]?.gamepad
@@ -355,7 +402,7 @@ export async function enterXR(api){
  }else if(table){
   table.touch.update(sources,xrFrame,renderer.xr.getReferenceSpace?.(),Y&&!prevY,!session.visibilityState||session.visibilityState==='visible')
  }else if(bench.active){
-  bench.update(sources,xrFrame,renderer.xr.getReferenceSpace?.(),dt,Y&&!prevY,axis(l,2),!session.visibilityState||session.visibilityState==='visible')
+  bench.update(sources,xrFrame,renderer.xr.getReferenceSpace?.(),dt,Y&&!prevY,axis(l,2),!session.visibilityState||session.visibilityState==='visible',settings)
  }else if(model){
  yaw+=axis(l,2)*dt*2;pitch=clamp(pitch+axis(l,3)*dt*1.4,-1,1)
  model.rotation.set(pitch,-yaw,0,'XYZ')
