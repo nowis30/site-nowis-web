@@ -3,6 +3,7 @@ interface GoogleClientAuthCardProps {
   title?: string;
   description?: string;
   compact?: boolean;
+  publicAccess?: boolean;
 }
 
 export function GoogleIcon() {
@@ -21,6 +22,7 @@ export function GoogleClientAuthCard({
   title = 'Connexion à un compte existant',
   description = 'Connectez-vous avec Google pour accéder à votre portail client, faire une demande de chanson, réserver un atelier ou consulter vos documents.',
   compact = false,
+  publicAccess = false,
 }: GoogleClientAuthCardProps) {
   const href = `/api/client-auth/google/start?next=${encodeURIComponent(nextPath)}`;
 
@@ -37,7 +39,7 @@ export function GoogleClientAuthCard({
       </a>
       {!compact ? (
         <p className="mt-3 text-xs leading-6 text-[color:var(--site-soft)]">
-          Réservé aux comptes existants. Aucun nouveau compte ne sera créé sur cet ancien site.
+          {publicAccess ? 'Un seul compte NOWIS pour la radio, la communauté et les outils IA.' : 'Réservé aux comptes existants. Aucun nouveau compte ne sera créé sur cet ancien site.'}
         </p>
       ) : null}
     </div>

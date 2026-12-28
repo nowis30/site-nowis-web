@@ -7,8 +7,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { GoogleClientAuthCard } from '@/features/client-portal/components/GoogleClientAuthCard';
 import { getApiErrorMessage, readApiJson } from '@/lib/api-client';
-import { sanitizeNextPath } from '@/lib/safe-next';
+import { sanitizeNextPath, isLegacyClientPath, sanitizePublicNextPath } from '@/lib/safe-next';
 import { ExistingContactVerification } from '@/features/client-portal/components/ExistingContactVerification';
+import { PublicAccountCard } from '@/components/marketing/PublicAccountCard';
 
 const inputClassName =
   'mt-2 block min-h-12 w-full rounded-xl border border-[color:var(--site-border)] bg-white px-4 py-3 text-base text-[color:var(--site-heading)] shadow-sm outline-none transition placeholder:text-[#827468] focus:border-[color:var(--site-accent)] focus:ring-2 focus:ring-[color:var(--site-accent)]/20';
@@ -52,10 +53,34 @@ function ConnexionContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
   const externalErrorCode = params.get('error');
-  const nextPath = sanitizeNextPath(params.get('next'), '/client/dashboard');
+  const nextPath = sanitizeNextPath(params.get('next'), '/');
   const verificationSent = params.get('verification') === 'sent';
 
   const externalErrorMessage = externalErrorCode ? externalErrorMessages[externalErrorCode] ?? null : null;
+
+  if (!isLegacyClientPath(nextPath)) {
+    const target = sanitizePublicNextPath(nextPath);
+    return <main className="mx-auto max-w-2xl px-4 py-12 sm:py-16">
+      <div className="brand-card rounded-[2rem] p-6 sm:p-10">
+        <h1 className="font-display text-4xl text-[color:var(--site-heading)]">Votre compte NOWIS</h1>
+        <p className="mt-4 text-[color:var(--site-muted)]">Un seul compte Google pour publier vos créations, discuter, retrouver vos favoris et utiliser les outils d’intelligence artificielle, dont le tarot et l’astrologie.</p>
+        {externalErrorMessage && <p role="alert" className="mt-5 rounded-xl bg-amber-50 p-4 text-amber-900">{externalErrorMessage}</p>}
+        <div className="mt-6">
+          <PublicAccountCard nextPath={target} />
+        </div>
+        <p className="mt-4 text-xs leading-6 text-[color:var(--site-muted)]">En continuant, vous acceptez la <Link className="underline" href="/communaute-ia/charte">charte de la communauté</Link> et reconnaissez avoir lu la <Link className="underline" href="/confidentialite">politique de confidentialité</Link>.</p>
+        <div className="mt-6 flex flex-wrap gap-4 text-sm">
+          <Link className="underline" href="/communaute-ia/compte">Connexion par courriel (ancien accès)</Link>
+          <Link className="underline" href="/connexion?next=%2Fclient%2Fdashboard">Ancien portail client</Link>
+        </div>
+      </div>
+      <div className="mt-6 rounded-2xl border border-[color:var(--site-border)] p-5">
+        <h2 className="font-semibold">Espace professionnel / CRM</h2>
+        <p className="mt-2 text-sm text-[color:var(--site-muted)]">Accès réservé aux personnes autorisées, avec double authentification.</p>
+        <a className="cta-secondary mt-4 inline-flex" href={principalCrmUrl} referrerPolicy="no-referrer">Ouvrir le CRM</a>
+      </div>
+    </main>;
+  }
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();

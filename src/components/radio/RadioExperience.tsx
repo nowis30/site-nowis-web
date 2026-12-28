@@ -47,7 +47,7 @@ export function RadioExperience() {
       {favorites.loading ? <p role="status">Chargement de vos favoris…</p> : favorites.user ? <>
         <div className="nr-favorites-heading"><p>Bonjour {favorites.user.displayName}. <strong>{selected.length} favori{selected.length > 1 ? 's' : ''}</strong>, retrouvés sur tous vos appareils.</p><button type="button" className="nr-text-button" disabled={favorites.busy} onClick={async () => { if (await favorites.logout()) radio.clearSelection(); }}>Me déconnecter</button></div>
         {selected.length ? <><button type="button" className="cta-primary" onClick={() => radio.playSelection(selected.map(track => track.id))}><Play size={18} /> Écouter ma sélection</button><ul className="nr-song-list" aria-label="Mes chansons favorites">{selected.map(songRow)}</ul></> : <p>Votre liste attend son premier coup de cœur. Choisissez un titre dans le catalogue ci-dessous ou gardez la chanson en cours.</p>}
-      </> : <div className="nr-signup-invite"><p>Connectez-vous à votre compte existant pour retrouver vos chansons préférées. Les nouvelles inscriptions sont fermées sur cet ancien site.</p><Link className="cta-primary" href="/radio/compte">Me connecter</Link></div>}
+      </> : <div className="nr-signup-invite"><p>Connectez-vous avec votre compte Google NOWIS pour retrouver vos chansons préférées.</p><Link className="cta-primary" href="/connexion?next=%2Fradio%23mes-favoris">Me connecter</Link></div>}
       {favorites.error && <div role="alert"><p className="nr-error">{favorites.error}</p><button type="button" className="nr-text-button" onClick={() => void favorites.refresh()}>Réessayer</button></div>}
       {favorites.busy && <p role="status">Enregistrement…</p>}
     </section>

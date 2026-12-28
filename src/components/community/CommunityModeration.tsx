@@ -49,7 +49,7 @@ export function CommunityModeration() {
       <CommunityNavigation />
       <header className="mt-8"><p className="nm-eyebrow">Équipe NOWIS</p><h1 className="nm-page-title">Modération de la communauté.</h1><p className="nm-intro">Les contributions sont publiées directement. Consultez les contenus approuvés pour retirer un abus ou les anciens contenus en attente pour les examiner.</p></header>
       {error ? <p role="alert" className="mt-5 text-sm text-red-700">{error}</p> : null}
-      {status === 401 || status === 403 ? <p className="mt-5 text-sm">Cet espace est réservé aux administrateurs NOWIS. <Link className="nm-text-link" href="/communaute-ia/compte">Connexion avec le courriel administrateur</Link></p> : null}
+      {status === 401 || status === 403 ? <p className="mt-5 text-sm">Cet espace est réservé aux administrateurs NOWIS. <Link className="nm-text-link" href="/connexion?next=%2Fcommunaute-ia%2Fmoderation">Connexion avec le courriel administrateur</Link></p> : null}
       <div role="group" aria-label="Statut des contenus" className="mt-7 flex flex-wrap gap-3">
         {(Object.entries(statusLabels) as [ModerationStatus, string][]).map(([value, label]) => <button key={value} type="button" aria-pressed={queueStatus === value} disabled={Boolean(busy)}
           onClick={() => { setQueueStatus(value); setPage(1); setFeedback(''); }}

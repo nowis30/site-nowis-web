@@ -6,6 +6,11 @@ import { GET as sharedCallback } from '@/app/api/auth/callback/google/route';
 import { GET as start } from '@/app/api/ai-music/account/google/start/route';
 import { GET as callback } from '@/app/api/ai-music/account/google/callback/route';
 import { COMMUNITY_COOKIE } from '@/lib/community-auth';
+import { GET as siteStart } from '@/app/api/client-auth/google/start/route';
+import { getAssistantIdentity } from '@/lib/site-assistant-identity';
+import { getRadioUser } from '@/lib/radio-api';
+import { getCrmSessionFromCookieHeader } from '@/features/crm/auth/session';
+import { getClientPortalSessionFromCookieHeader } from '@/features/client-portal/auth/session';
 
 const STATE_COOKIE = 'nowis_community_google_state';
 const req = (path: string, cookie = '') => new NextRequest(`https://nowis.store${path}`, { headers: cookie ? { cookie } : {} });
@@ -34,6 +39,7 @@ async function withUsers(users: any[], run: (sessions: any[]) => Promise<void>) 
   const tx: any = {
     user: {
       findUnique: async ({ where }: any) => users.find(u => u.email === where.email || u.id === where.id) || null,
+      findMany: async ({ where }: any) => users.filter(u => u.email.toLowerCase() === where.email.equals.toLowerCase()).slice(0, 2),
       findUniqueOrThrow: async ({ where }: any) => users.find(u => u.id === where.id),
       create: async ({ data }: any) => { const u = { id: `u${users.length}`, isActive: true, authVersion: 0, contact: null, ...data }; users.push(u); return u; },
       update: async ({ where, data }: any) => {
@@ -111,5 +117,60 @@ test('an unverified password signup is adopted (password replaced) and a disable
     const response = await callback(req('/api/ai-music/account/google/callback?state=s1&code=c', `${STATE_COOKIE}=s1`));
     assert.match(response.headers.get('location')!, /erreur=compte-indisponible$/);
     assert.equal(sessions.length, 0);
+  }));
+});
+
+test('public login preserves the destination, while the old client portal keeps a separate Google entry', async () => {
+  await withGoogle({}, async () => {
+    for (const next of ['/tarot', '/radio#mes-favoris', '/communaute-ia/profil', '/']) {
+      const response = await siteStart(req(`/api/client-auth/google/start?next=${encodeURIComponent(next)}`));
+      const url = new URL(response.headers.get('location')!);
+      assert.equal(url.pathname, '/api/ai-music/account/google/start');
+      assert.equal(url.searchParams.get('next'), next);
+    }
+    const legacy = await siteStart(req('/api/client-auth/google/start?next=%2Fclient%2Fdashboard'));
+    assert.equal(new URL(legacy.headers.get('location')!).hostname, 'accounts.google.com');
+    assert.match(legacy.headers.get('set-cookie')!, /nowis_client_google_state=/);
+  });
+});
+
+test('Google reuses an existing internal account for public tools without changing CRM credentials or creating a private grant', async () => {
+  for (const role of ['ADMIN', 'ASSISTANT']) {
+    const user = { id: 'existing-user', email: 'owner@example.test', fullName: 'Owner', role, isActive: true,
+      emailVerifiedAt: null, passwordHash: 'existing-crm-password', authVersion: 4, contactId: null, contact: null };
+    await withGoogle({ sub: 'g1', email: user.email, email_verified: true }, async () => withUsers([user], async sessions => {
+      const response = await callback(req('/api/ai-music/account/google/callback?state=s1&code=c', `${STATE_COOKIE}=s1; nowis_community_google_next=%2Ftarot`));
+      assert.match(response.headers.get('location')!, /\/tarot$/);
+      const token = response.headers.getSetCookie().find(cookie => cookie.startsWith(`${COMMUNITY_COOKIE}=`))!.split(';')[0];
+      assert.equal(sessions.length, 1);
+      assert.equal(sessions[0].userId, user.id);
+      assert.equal(user.passwordHash, 'existing-crm-password');
+      assert.equal(user.authVersion, 4);
+      assert.equal(user.emailVerifiedAt, null);
+      assert.doesNotMatch(response.headers.getSetCookie().join(' '), /(?:crm_session|crm_otp|nowis_client_session)=/);
+      const oldFind = prisma.aiCommunitySession.findUnique;
+      (prisma.aiCommunitySession as any).findUnique = async () => ({ ...sessions[0], user });
+      try {
+        const request = req('/api/tarot/conclusion', token);
+        assert.equal(await getAssistantIdentity(request), `user:${user.id}`);
+        assert.equal((await getRadioUser(request))?.id, user.id);
+        assert.equal(await getCrmSessionFromCookieHeader(token), null);
+        assert.equal(await getClientPortalSessionFromCookieHeader(token), null);
+        user.isActive = false;
+        assert.equal(await getAssistantIdentity(request), null);
+      } finally { (prisma.aiCommunitySession as any).findUnique = oldFind; }
+    }));
+  }
+});
+
+test('a mixed-case historical email reuses the same public profile', async () => {
+  const user = { id: 'existing', email: 'Artist@Example.test', fullName: 'Artist', role: 'PORTAL_USER', isActive: true,
+    emailVerifiedAt: new Date(), passwordHash: 'existing-password', authVersion: 1, contact: null };
+  const users = [user];
+  await withGoogle({ sub: 'g1', email: 'artist@example.test', email_verified: true }, async () => withUsers(users, async sessions => {
+    const response = await callback(req('/api/ai-music/account/google/callback?state=s1&code=c', `${STATE_COOKIE}=s1`));
+    assert.equal(users.length, 1);
+    assert.equal(sessions[0].userId, user.id);
+    assert.match(response.headers.get('location')!, /\/communaute-ia$/);
   }));
 });

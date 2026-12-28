@@ -273,7 +273,7 @@ const nextConfig = {
         '/facture/:path*', '/soumission/:path*', '/facturation/:path*',
         '/crm/:path*', '/client/:path*',
         '/api/crm/:path*', '/api/client/:path*', '/api/client-portal/:path*',
-        '/api/client-auth/:path*', '/api/auth/:path*', '/api/public/:path*',
+        '/api/client-auth/:path*', '/api/auth/:path*', '/api/public/:path*', '/api/account/:path*', '/connexion',
         '/api/ai-music/:path*', '/communaute-ia/compte', '/communaute-ia/profil',
         '/communaute-ia/messages', '/communaute-ia/moderation',
         '/communaute-ia/mes-creations',

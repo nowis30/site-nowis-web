@@ -3,8 +3,8 @@ export const dynamic = 'force-dynamic';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Connexion au portail client | Création Nowis',
-  description: 'Connexion au portail client sécurisé de Création Nowis.',
+  title: 'Connexion à NOWIS | Création Nowis',
+  description: 'Un compte NOWIS pour la communauté, la radio et les outils IA.',
   robots: {
     index: false,
     follow: false,

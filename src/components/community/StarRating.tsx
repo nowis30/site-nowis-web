@@ -75,7 +75,7 @@ function RatingControl({ endpoint, label, initial, onChange }: Props) {
       </p>
       {saved ? <p role="status" className="mt-2 text-xs text-emerald-800">Note enregistrée. Vous pouvez la modifier.</p> : null}
       {error ? <p role="alert" className="mt-2 text-xs text-red-700">{error}</p> : null}
-      {loginRequired ? <Link className="mt-2 inline-flex min-h-11 items-center text-sm underline" href="/communaute-ia/compte">Me connecter pour voter</Link> : null}
+      {loginRequired ? <Link className="mt-2 inline-flex min-h-11 items-center text-sm underline" href="/connexion?next=%2Fcommunaute-ia">Me connecter pour voter</Link> : null}
     </div>
   );
 }

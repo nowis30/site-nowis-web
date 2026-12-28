@@ -145,7 +145,7 @@ export default function ForgotPasswordPage() {
 
             <div className="mt-6 border-t border-[color:var(--site-border)] pt-4">
               <Link
-                href="/connexion"
+                href="/connexion?next=%2Fclient%2Fdashboard"
                 className="inline-flex min-h-11 items-center font-semibold text-[color:var(--site-accent-strong)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--site-accent)]/40"
               >
                 Retour à la connexion

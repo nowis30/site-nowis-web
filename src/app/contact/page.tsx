@@ -55,7 +55,7 @@ export default async function ContactPage(
             <Link href="/#web-crm" className="cta-secondary inline-flex min-h-12 items-center justify-center px-4 py-3">Découvrir les sites et CRM</Link>
             <Link href="/ateliers/demande" className="cta-secondary inline-flex min-h-12 items-center justify-center px-4 py-3">Organiser un atelier</Link>
             <Link href="/tarifs" className="inline-flex min-h-11 items-center underline">Consulter les tarifs</Link>
-            <Link href="/connexion" className="inline-flex min-h-11 items-center underline">J’ai déjà un compte client</Link>
+            <Link href="/connexion?next=%2Fclient%2Fdashboard" className="inline-flex min-h-11 items-center underline">J’ai déjà un compte client</Link>
           </div>
         </aside>
       </section>
