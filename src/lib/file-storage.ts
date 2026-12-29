@@ -256,11 +256,20 @@ export function tryExtractStorageKeyFromUrl(url: string) {
 
 // Only finalized, explicitly published films live here. No access to the CRM namespace.
 export async function listCinemaObjects() {
-  const response = await getS3Client().send(new ListObjectsV2Command({
-    Bucket: requireEnv('S3_BUCKET'), Prefix: 'nowis-cinema/public-v1/', MaxKeys: 500,
-  }), { abortSignal: AbortSignal.timeout(5000) });
-  if (response.IsTruncated) throw new Error('CINEMA_CATALOG_FULL');
-  return (response.Contents || []).map(item => item.Key || '');
+  const keys: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const response = await getS3Client().send(new ListObjectsV2Command({
+      Bucket: requireEnv('S3_BUCKET'), Prefix: 'nowis-cinema/public-v1/', MaxKeys: 1000,
+      ContinuationToken: cursor,
+    }), { abortSignal: AbortSignal.timeout(5000) });
+    for (const item of response.Contents || []) if (item.Key) keys.push(item.Key);
+    if (response.IsTruncated && (!response.NextContinuationToken || cursor===response.NextContinuationToken)) {
+      throw Error('CINEMA_CATALOG_INCOMPLETE');
+    }
+    cursor=response.IsTruncated ? response.NextContinuationToken : undefined;
+  } while (cursor);
+  return keys;
 }
 
 export async function abortCinemaUpload(Key: string, UploadId: string) {

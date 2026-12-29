@@ -1,7 +1,7 @@
 <!doctype html><html lang="fr-CA"><head>
 <meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>NOWIS · Import du cinéma 3D</title>
-<link rel="stylesheet" href="/vr/club.css"><script type="module" src="/vr/import.js?v=7"></script>
+<link rel="stylesheet" href="/vr/club.css"><script type="module" src="/vr/pair.js?v=1"></script><script type="module" src="/vr/import.js?v=7"></script>
 <style>
 .wrap{max-width:1030px;padding-bottom:60px}header{padding:22px 0}header .wrap{padding:0;min-height:0!important}
 header a{color:#8dffea}main h1{font-size:clamp(2.2rem,6vw,4.3rem);letter-spacing:-.05em;margin:32px 0 12px;line-height:1.1}
@@ -33,11 +33,36 @@ article label{cursor:pointer}
 #unique{margin-right:auto}
 #help{margin:14px 0}
 @media(max-width:690px){#actions{display:flex;gap:8px}#actions button{padding:7px 11px;font-size:.85rem;flex:1}#actions #send{flex:2}#summary{font-size:1rem}}
+#pc{margin:0 0 22px;scroll-margin-top:24px;background:linear-gradient(125deg,#132f36,#20234b)}
+#pc li{margin:10px 0;line-height:1.5}
+#pc a{color:#90ffdf;font-weight:bold}
+#pc input{font:1rem monospace;min-width:0;flex:1;width:100%;background:#10112a;color:white;padding:10px}
+#pc .row{gap:12px;justify-content:flex-start;flex-wrap:wrap}
+#pc h2{font-size:1.5rem;margin:6px 0}
+#pc small{letter-spacing:.08em}
+#pc [hidden]{display:none}
+#pairMessage:empty{display:none}
 </style></head><body>
 <header><div class="wrap row"><a href="/vr">← NOWIS VR</a><a href="/crm/login" target="_blank" rel="noopener">Connexion administrateur →</a></div></header>
 <main class="wrap">
 <h1>Préparer le cinéma 3D</h1>
 <p id="capacity">MP4 avec son intégré · H.264 et AAC recommandés</p>
+<fieldset id="pc">
+<small>WINDOWS 10 ET 11 · 64 BITS</small>
+<h2>Publier les nouveaux MP4 en arrière-plan</h2>
+<p>Une seule configuration sur ton PC. Ensuite, NOWIS fonctionne même quand le navigateur est fermé, tant que ta session Windows est ouverte et que le PC reste éveillé.</p>
+<ol>
+<li><a href="/vr/NowisVideo-1.0.zip" download>Télécharger NOWIS Vidéothèque pour Windows</a>. Extrais le ZIP, lance <strong>NowisVideo.exe</strong> et vérifie les deux dossiers indiqués. Application non signée.</li>
+<li><a href="/crm/login" target="_blank" rel="noopener">Connecte-toi au CRM comme administrateur</a>, puis génère un code ci-dessous. Il est valable 10 minutes et ne sert qu’une fois.</li>
+<li>Colle le code dans NOWIS et clique sur <strong>Activer la publication</strong>. Laisse « Démarrer avec ma session Windows » coché pour les prochains démarrages.</li>
+</ol>
+<p><strong>Tout nouveau MP4 sera public</strong> dans la vidéothèque et le salon VR. Dépose-le directement dans <strong>USB_16GB → vidéo</strong> ou <strong>vidéo</strong>. Le nom devient le titre. Les fichiers déjà présents lors du premier jumelage et les sous-dossiers restent de côté.</p>
+<div class="row"><button class="primary" id="pairPC">Générer un code de jumelage</button>
+<button class="outline" id="revokePC">Révoquer les accès PC</button></div>
+<div class="row" id="pairBox" hidden><input id="pairCode" type="password" readonly autocomplete="off" aria-label="Code de jumelage temporaire"><button id="copyPC" class="outline">Copier le code</button></div>
+<p id="pairMessage" role="status"></p>
+<p>Accès limité à la publication pendant un an. Garde le code privé. Pour suspendre les envois, ouvre NOWIS près de l’heure dans Windows.</p>
+</fieldset>
 <output id="current" aria-live="polite"></output>
 <fieldset id="auto"><small>TRANSFERT AUTOMATIQUE</small>
 <h3 id="pending">Les deux dossiers en un seul passage</h3>

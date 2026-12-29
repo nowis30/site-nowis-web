@@ -1,0 +1,46 @@
+NOWIS Vidéothèque 1.0 pour Windows 10 ou 11 (64 bits, .NET Framework 4.8)
+-------------------------------------------------------------------------
+
+1. Extrais tout le ZIP, puis lance NowisVideo.exe. Le programme n’est pas signé.
+   Il ne demande aucun droit administrateur Windows.
+2. Vérifie les deux dossiers affichés dans le programme.
+   Ils doivent correspondre à Vidéos\USB_16GB\vidéo et Vidéos\vidéo dans ton
+   OneDrive personnel. Les deux dossiers doivent être disponibles.
+3. Sur https://nowis.store/vr/import.html#pc, connecte-toi au CRM comme
+   administrateur, génère un code et copie-le dans le champ de NOWIS.
+   Le code est à usage unique et expire après 10 minutes. Ne le partage pas.
+4. Clique sur « Activer la publication ». Attends le message « PC jumelé ».
+   Les MP4 déjà là au premier jumelage sont ignorés. Pour tes prochains clips,
+   utilise de nouveaux noms. Laisse « Démarrer avec ma session Windows » coché
+   si tu veux que le programme reparte automatiquement à chaque connexion.
+
+Publier
+-------
+Tout nouveau fichier MP4 déposé directement dans un de ces deux dossiers sera
+PUBLIC sur https://nowis.store/videotheque et dans le salon VR. Utilise un nom
+de fichier que tu veux afficher comme titre. Garde tes vidéos privées ailleurs.
+Les sous-dossiers, les fichiers temporaires et BéBé.mp4 sont exclus.
+Le programme ne supprime et ne modifie aucun de tes originaux.
+
+Le PC doit être éveillé et ta session Windows ouverte. Le navigateur peut être
+fermé. Les fichiers ajoutés pendant un arrêt seront repérés à la reprise.
+Le programme vérifie les dossiers toutes les 30 secondes et attend que la
+copie soit stable. Il choisit une image parmi trois moments du clip.
+Privilégie les MP4 H.264 avec son AAC. Maximum 4 Go par fichier.
+Deux copies identiques donnent une seule publication. Un nouvel encodage
+produit un fichier différent. La publication dépend de ta connexion et de la
+disponibilité du fichier dans OneDrive. Les erreurs sont retentées automatiquement.
+Rendre le fichier disponible hors connexion peut faciliter la lecture.
+
+Arrêter et retirer
+------------------
+Fermer la fenêtre laisse le programme actif. Double-clique sur son icône
+près de l’heure pour voir les derniers envois. « Pause » suspend le traitement.
+Les ajouts faits pendant la pause seront repris. « Quitter » ferme le programme.
+Pour arrêter les démarrages automatiques, décoche « Démarrer avec ma session Windows ».
+
+L’accès, valable un an, est enregistré sous ton compte Windows et peut être
+révoqué sur https://nowis.store/vr/import.html#pc. Pour retirer le programme,
+révoque les accès PC sur le site, clique sur « Déjumeler ce PC », puis « Quitter ».
+Supprime ensuite le dossier %LOCALAPPDATA%\NowisVideo et les fichiers extraits.
+Les vidéos déjà publiées restent en ligne.

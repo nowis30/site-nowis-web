@@ -4,11 +4,12 @@ export function collection(catalog, ids, originals) {
   const published = catalog.filter(v=>available.has(v.id)).map(v=>({
     ...v, immersive:true, video:'/api/vr/cinema?id='+encodeURIComponent(v.id)
   }))
-  return [...published, ...originals.map((v,i)=>({...v, id:'nowis-film-'+i,immersive:true}))]
+  return [...published.filter(v=>v.id.startsWith("auto-")), ...published.filter(v=>!v.id.startsWith("auto-")), ...originals.map((v,i)=>({...v, id:'nowis-film-'+i,immersive:true}))]
 }
 
 // Both galleries use the same small still, keyed by clip rather than list order.
 export function sleeve(item) {
+  if (item.id.startsWith('auto-')) return '/api/vr/cinema?poster=1&id='+encodeURIComponent(item.id)
   return '/vr/posters/' + encodeURIComponent(item.id) + '.webp'
 }
 

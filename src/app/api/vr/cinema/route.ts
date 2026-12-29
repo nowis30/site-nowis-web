@@ -1,39 +1,64 @@
+import { cinemaDevice } from '@/lib/cinema-devices';
+import { randomUUID } from 'node:crypto';
+import { autoId, safeTitle, cinemaIndex, newClips, publicationFolder, readPoster } from '@/lib/cinema-publications';
 import { CINEMA_MAX_BYTES, CINEMA_UPLOAD_SECONDS } from '@/lib/cinema-limits';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import imports from '@/lib/cinema-imports.json';
 import catalog from '../../../../../public/vr/clips.json';
 import { requireApiPermission } from '@/features/crm/auth/api-guard';
-import { authRequestErrorResponse, readAuthJson } from '@/lib/auth-request-security';
+import { authRequestErrorResponse, AuthRequestError, assertAuthOrigin } from '@/lib/auth-request-security';
 import { consumeContactRateLimit } from '@/lib/contact-rate-limit';
 import { getMaxUploadSizeBytes } from '@/lib/file-documents';
 import { claimFileUploadIntent, getUploadFolder, issueFileUploadIntent, InvalidUploadIntent } from '@/lib/file-upload-intent';
-import { prepareCinemaUpload, abortCinemaUpload, completeCinemaUpload, createPresignedUploadUrl, finalizeUploadedFile, getObjectForProxy, listCinemaObjects } from '@/lib/file-storage';
+import { storeFileInPersistentStorage, deleteFileFromPersistentStorage, prepareCinemaUpload, abortCinemaUpload, completeCinemaUpload, createPresignedUploadUrl, finalizeUploadedFile, getObjectForProxy, listCinemaObjects } from '@/lib/file-storage';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const maxDuration = 120;
 const mimeType = 'video/mp4';
 const valid = new Set([...catalog.videos, ...imports].map(v => v.id));
-const video = z.string().length(11).refine(id => valid.has(id));
+const video = z.string().max(69).refine(id => valid.has(id) || autoId.test(id));
 const fields = { id: video, size: z.number().int().min(4096).max(CINEMA_MAX_BYTES) };
 const receipt = { ...fields, storageKey:z.string().max(500), intent:z.string().max(4096) };
 const uploadId = z.string().min(1).max(2048);
 const requestSchema = z.discriminatedUnion('action', [
   z.object({action:z.literal('prepare'), ...fields, multipart:z.boolean().optional()}).strict(),
-  z.object({action:z.literal('publish'), ...receipt, uploadId:uploadId.optional()}).strict(),
+  z.object({action:z.literal('publish'), ...receipt, uploadId:uploadId.optional(),
+    title:z.string().trim().refine(safeTitle).optional(), poster:z.string().max(350000).optional()}).strict(),
   z.object({action:z.literal('abort'), ...receipt, uploadId}).strict(),
 ]);
 const json = (data:object, status=200) => NextResponse.json(data, {status, headers:{'Cache-Control':'private, no-store'}});
 const fail = (error:string,status:number) => json({error},status);
 
 async function published() {
-  const result = new Map<string,string>();
-  for (const key of await listCinemaObjects()) {
-    const match = /^nowis-cinema\/public-v1\/([\w-]{11})\/\d{4}\/\d{2}\/\d{13}-[0-9a-f-]{36}-film\.mp4$/.exec(key);
-    if (match && valid.has(match[1]) && !result.has(match[1])) result.set(match[1],key);
+  return cinemaIndex(await listCinemaObjects(), valid);
+}
+
+// A publication can include a small inline JPEG. Keep the general CRM limits unchanged.
+async function readCinemaJson(request: NextRequest, device: boolean) {
+  if (!device) assertAuthOrigin(request);
+  if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    throw new AuthRequestError(415, 'Format invalide.');
   }
-  return result;
+  const reader=request.body?.getReader();
+  if (!reader) throw new AuthRequestError(400, 'Données manquantes.');
+  const chunks: Uint8Array[]=[];
+  let total=0;
+  try {
+    for (;;) {
+      const chunk=await reader.read();
+      if (chunk.done) break;
+      total+=chunk.value.byteLength;
+      if (total>370000) {
+        await reader.cancel().catch(()=>undefined);
+        throw new AuthRequestError(413, 'Miniature trop lourde.');
+      }
+      chunks.push(chunk.value);
+    }
+  } finally { reader.releaseLock(); }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { throw new AuthRequestError(400, 'Données invalides.'); }
 }
 
 export async function GET(request: NextRequest) {
@@ -42,16 +67,25 @@ export async function GET(request: NextRequest) {
       const guard=await requireApiPermission(request,'documents','create');
       if (guard.error) return guard.error;
       if (guard.session.role !== 'ADMIN') return fail('Accès administrateur requis.',403);
-      return json({ids:[...(await published()).keys()],imports});
+      const rows=await published();
+      return json({ids:[...rows.keys()],imports:[...imports,...newClips(rows).map(v=>({...v,files:[],matches:[]}))]});
     }
     const id = request.nextUrl.searchParams.get('id');
-    if (id !== null && !valid.has(id)) return fail('Titre inconnu.',404);
+    if (id !== null && !valid.has(id) && !autoId.test(id)) return fail('Titre inconnu.',404);
     const available = await published();
     if (id === null) return NextResponse.json({ids:[...available.keys()],limit:CINEMA_MAX_BYTES,
-      extras:imports.filter(song => available.has(song.id)).map(({id,title}) => ({id,title}))},{
+      extras:[...newClips(available),...imports.filter(song => available.has(song.id)).map(({id,title}) => ({id,title}))]},{
       headers:{'Cache-Control':'public, max-age=0, s-maxage=30, stale-while-revalidate=30'}
     });
-    const key=available.get(id);
+    const clip=available.get(id);
+    if (request.nextUrl.searchParams.has('poster')) {
+      if (!clip?.poster) return fail('Image absente.',404);
+      const image=await getObjectForProxy(clip.poster);
+      if (!image.body || image.contentType!=='image/jpeg') return fail('Image indisponible.',422);
+      return new Response(image.body,{headers:{'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff',
+        'Cache-Control':'public, max-age=86400, s-maxage=604800'}});
+    }
+    const key=clip?.key;
     if (!key) return fail('Film absent.',404);
     const range=request.headers.get('range');
     if (range && !/^bytes=(?:\d{1,12}-\d{0,12}|-\d{1,12})$/.test(range)) return fail('Plage invalide.',416);
@@ -70,11 +104,24 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const guard=await requireApiPermission(request,'documents','create');
-    if (guard.error) return guard.error;
-    if (guard.session.role !== 'ADMIN') return fail('Accès administrateur requis.',403);
-    const draft=requestSchema.parse(await readAuthJson(request));
-    const actor={actorType:'crm' as const,actorId:guard.session.sub};
+    const device=request.headers.has('authorization');
+    let actorId:string;
+    if (device) {
+      const id=await cinemaDevice(request);
+      if (!id) return fail('Autorisation du PC invalide ou expirée.',401);
+      actorId=id;
+    } else {
+      const guard=await requireApiPermission(request,'documents','create');
+      if (guard.error) return guard.error;
+      if (guard.session.role !== 'ADMIN') return fail('Accès administrateur requis.',403);
+      actorId=guard.session.sub;
+    }
+    const draft=requestSchema.parse(await readCinemaJson(request,device));
+    const automatic=autoId.test(draft.id);
+    if (device && !automatic) return fail("Ce PC peut seulement ajouter de nouvelles vidéos.",403);
+    const poster=automatic && draft.action==='publish' ? readPoster(draft.poster || '') : null;
+    if (automatic && draft.action==='publish' && (!poster || !draft.title)) return fail('Titre ou miniature invalide.',400);
+    const actor={actorType:'crm' as const,actorId};
     const folder=getUploadFolder(actor)+'/staging/cinema/'+draft.id;
     const budget=await consumeContactRateLimit({scope:'file-upload:crm',identifier:'cinema:'+draft.action+':'+actor.actorId,max:120,windowMs:3600000});
     if (!budget.allowed) return fail('Limite de dépôts atteinte. Réessaie dans une heure.',429);
@@ -102,7 +149,7 @@ export async function POST(request: NextRequest) {
       await claimFileUploadIntent(draft.intent,actor,file,'cinema-upload');
     } catch (error) {
       // Honour single PUTs started on the previous version until their original grant expires.
-      if (!(error instanceof InvalidUploadIntent) || draft.uploadId || file.size>getMaxUploadSizeBytes()) throw error;
+      if (automatic || !(error instanceof InvalidUploadIntent) || draft.uploadId || file.size>getMaxUploadSizeBytes()) throw error;
       await claimFileUploadIntent(draft.intent,actor,file);
     }
     if (draft.action==='abort') {
@@ -116,7 +163,17 @@ export async function POST(request: NextRequest) {
         await completeCinemaUpload(file.storageKey,pending,draft.size);
         pending=undefined;
       }
-      await finalizeUploadedFile(file,'nowis-cinema/public-v1/'+draft.id);
+      if (automatic && poster && draft.title) {
+        const folder=publicationFolder(draft.id,draft.title,randomUUID());
+        const image=await storeFileInPersistentStorage(poster,{folder});
+        try { await finalizeUploadedFile(file,folder); }
+        catch (error) {
+          await deleteFileFromPersistentStorage(image.storageKey).catch(()=>undefined);
+          throw error;
+        }
+      } else {
+        await finalizeUploadedFile(file,'nowis-cinema/public-v1/'+draft.id);
+      }
     } finally {
       if (pending) await abortCinemaUpload(file.storageKey,pending).catch(()=>undefined);
     }
