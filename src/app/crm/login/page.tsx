@@ -30,7 +30,7 @@ export default function CrmLoginPage() {
       delivery: 'Le code de vérification n’a pas pu être envoyé. Réessaie plus tard.',
       limited: 'Trop de tentatives. Attends 15 minutes avant de réessayer.',
     };
-    setError(Object.hasOwn(messages, outcome) ? messages[outcome] : 'Connexion Google indisponible. Réessaie plus tard.');
+    setError(Object.prototype.hasOwnProperty.call(messages, outcome) ? messages[outcome] : 'Connexion Google indisponible. Réessaie plus tard.');
   }, []);
 
   async function handleSubmit(event: FormEvent) {
