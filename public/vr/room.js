@@ -1,22 +1,21 @@
-import {studio,display,supports} from './studio.js?v=11'
+import {studio,display,supports} from './studio.js?v=18'
+export {supports}
 import {mains} from './mains.js'
-import {salle as coin,pourNous} from './salle.js'
-import {genre} from './duo.js'
+import {salle as coin,pourNous} from './salle.js?v=18'
+import {genre} from './duo.js?v=18'
 import {SEUL} from './lien.js'
 // Les textures et objets des pages précédentes sont libérés à chaque changement.
 export async function enterRoom(session,state,data) {
-  let stage, gants, renderer, scene, rig, panels, controllers=[], lastPage, result, leaving=false, ended=false
+  let stage, gants, renderer, scene, rig, panels, controllers=[], lastPage, leaving=false, ended=false
   let delayed, recenter=true, pending=false, resetStick=true, ensemble
   const lien=data.lien||SEUL,debrancher=[]
   const closed=new Promise(resolve=>session.addEventListener('end',()=>{
     ended=true
-    debrancher.forEach(f=>f())
-    renderer?.setAnimationLoop(null)
-    stage?.dispose()
-    gants?.fermer()
-    if (scene) free(scene)
-    renderer?.dispose()
-    resolve(result)
+    for(const release of [...debrancher,()=>renderer?.setAnimationLoop(null),()=>stage?.dispose(),
+        ()=>gants?.fermer(),()=>scene&&free(scene),()=>renderer?.dispose()]){
+      try{release()}catch(error){console.warn('Fermeture VR',error)}
+    }
+    resolve()
   },{once:true}))
 
   function free(group) {
@@ -27,11 +26,10 @@ export async function enterRoom(session,state,data) {
     })
     group.clear()
   }
-  async function leave(item) {
+  async function leave() {
     if(leaving)return
     leaving=true
-    result=item
-    try {await session.end()} catch {leaving=false;result=undefined}
+    try {await session.end()} catch {leaving=false;update()}
   }
   try {
     const T=await import('/jeux/mecafab/three.js')
@@ -130,6 +128,7 @@ export async function enterRoom(session,state,data) {
         const img=new Image()
         img.crossOrigin='anonymous'
         img.onload=()=>draw(img)
+        img.onerror=()=>{img.onerror=null;if(image.includes('poster'))img.src=data.icons('musique')}
         img.src=image
       }
       return object
@@ -152,14 +151,39 @@ export async function enterRoom(session,state,data) {
       }
       text(ctx,title,W/2,(height+H)/2,W-26,w>.85?48:35,'white',2)
     },image)
+    const pages={jeux:0,clips:0}
+    let confirmExit=false, loading=false, failed=false, sorted=false, notice=''
+    async function refresh(){
+      if(loading||!data.loadVideos)return
+      loading=true
+      if(state.room==='clips'&&!stage.busy)update()
+      try{
+        const all=await data.loadVideos()
+        if(ended)return
+        data.videos.splice(0,data.videos.length,...all)
+        failed=false
+      }catch{failed=true}
+      finally{
+        loading=false
+        if(!ended&&state.room==='clips'){
+          state.items=library()
+          if(!stage.busy)update()
+        }
+      }
+    }
+    const library=()=>sorted?[...data.videos].sort((a,b)=>a.title.localeCompare(b.title,'fr-CA')):data.videos
     function go(room) {
-      state.room=room;state.page=0
-      state.items=room==='clips'?data.videos:lien.ensemble?pourNous(data.games):data.games
+      if(data.meta)room='jeux'
+      if(Object.hasOwn(pages,state.room))pages[state.room]=state.page
+      confirmExit=false;notice=''
+
+      state.room=room;state.page=pages[room]||0
+      state.items=room==='clips'?library():lien.ensemble?pourNous(data.games):data.games
       state.reset=true
       update()
     }
     function move(offset) {
-      if(stage?.busy)return
+      if(stage?.busy||confirmExit)return
       if (!['jeux','clips'].includes(state.room))return
       const p=T.MathUtils.clamp(state.page+offset,0,lastPage)
       if (state.page!==p) {state.page=p;update()}
@@ -167,21 +191,29 @@ export async function enterRoom(session,state,data) {
     function reset(){free(panels);for(const c of controllers)c.userData.focus=null}
     function enter(fn){reset();fn()}
     function update() {
-      stage?.close()
+      if(ended||leaving)return
+      if(stage?.busy){stage.close();recenter=true}
+      if(state.room==='clips')state.items=library()
       if(state.room==='accueil'&&state.items.length===0)state.items=data.games
       free(panels)
       for(const c of controllers)c.userData.focus=null
+      if(confirmExit){
+        label('Quitter la réalité virtuelle ?',.28)
+        button(-.6,-.04,1.13,'Rester ici',()=>{confirmExit=false;update()},true)
+        button(.6,-.04,1.13,'Quitter la VR',leave)
+        return
+      }
       places.forEach((key,i)=>button((i-(places.length-1)/2)*.78,.89,.73,data.names[key],()=>go(key),key===state.room))
-      button(1.84,.89,.52,'Quitter',()=>leave())
+      button(1.84,.89,.52,'Quitter',()=>{confirmExit=true;update()})
       button(-1.84,.89,.52,'Centrer',()=>{recenter=true})
       if(state.room==='accueil'){
-        label('NOWIS    /    Choisis ta salle',.60)
+        label(notice||'NOWIS    /    Choisis ta salle',.60)
         const home=[['jeux','Arcade','mecafab'],['clips','Vidéothèque','musique'],['tarot','Tirage de tarot','tarot']]
         home.forEach(([key,name,img],i)=>poster((i-1)*1.02,-.11,.93,1.07,name,data.icons(img),()=>go(key),.79))
-        button(-1.13,-.825,.86,'Cinéma 3D',()=>enter(()=>stage.cinemaList()))
+        button(-1.13,-.825,.86,'Cinéma 3D',()=>go('clips'))
         panel(0,-.825,1.28,.24,()=>go('ensemble'),(c,W,H)=>{c.fillStyle='#e0559b';c.fillRect(0,0,W,H);text(c,lien.etat==='ensemble'?'Mon salon · '+lien.membres.length:'Jouer ensemble',W/2,H/2,W-30,58)})
         button(1.13,-.825,.86,'Boulon · IA',()=>enter(()=>stage.talk()))
-        label('Gâchette · choisir    /    Y · recentrer    /    Manche droit · avancer',-1.13,3.15)
+        label('Gâchette · choisir    /    Y · recentrer    /    B maintenu · salon',-1.13,3.15)
       } else if(state.room==='ensemble'){
         ensemble.dessiner()
       } else if(state.room==='tarot'){
@@ -195,23 +227,23 @@ export async function enterRoom(session,state,data) {
           },meaning?null:data.icons('tarot'))
         })
         button(-.64,-.93,1.16,'Nouveau tirage',()=>{data.shuffle();update()})
-        button(.64,-.93,1.16,'Oracle complet →',()=>leave({url:'/tarot'}))
+        button(.64,-.93,1.16,'Tout révéler',()=>{for(let i=0;i<3;i++)data.turn(i);update()})
       } else {
         const clips=state.room==='clips'
         lastPage=Math.max(0,Math.ceil(state.items.length/8)-1)
         state.page=T.MathUtils.clamp(state.page,0,lastPage)
         state.items.slice(state.page*8,state.page*8+8).forEach((item,i)=>{
           const w=clips?.85:.62
-          poster((i%4-1.5)*(w+.065),.34-Math.floor(i/4)*.755,w,.70,clips?(item.immersive?'VR · ':'')+item.title:(lien.ensemble&&genre(item.id)!=='course'?'👥 ':'')+display(item),data.thumbnail(item),()=>enter(()=>clips?stage.web(item):stage.launch(item)),clips?.65:.73)
+          poster((i%4-1.5)*(w+.065),.34-Math.floor(i/4)*.755,w,.70,clips?(item.vr360?(item.video?'360° / 2D · ':'360° · '):'')+item.title:(lien.ensemble&&genre(item.id)!=='course'?'👥 ':'')+display(item),data.thumbnail(item),()=>enter(()=>clips?stage.web(item):stage.launch(item)),clips?.65:.73)
         })
         if (!state.items.length)label('Aucun résultat. Sélectionne la salle pour tout voir.',0,3.1)
         button(-1.12,-.965,.76,'← Avant',()=>move(-1))
-        label((clips?'Cinéma NOWIS':'Arcade')+'   '+(state.page+1)+' / '+(lastPage+1),-.965,1.24)
+        label((clips?'Cinéma · '+state.items.length:'Arcade · '+state.items.length)+'   '+(state.page+1)+' / '+(lastPage+1),-.965,1.24)
         button(1.12,-.965,.76,'Après →',()=>move(1))
         if(!clips&&data.lien)button(0,-1.23,2.2,lien.ensemble?'👥 : l’un contre l’autre · les autres : côte à côte':lien.etat==='ensemble'?'Mon salon · on attend un ami':'Jouer ensemble',()=>go('ensemble'))
         if(clips){
-          button(-.68,-1.23,1.29,'Cinéma 3D',()=>enter(()=>stage.cinemaList()))
-          button(.68,-1.23,1.29,'Discographie →',()=>leave({url:'/musique'}))
+          button(-.68,-1.23,1.29,loading?'Chargement…':failed?'Réessayer':'Actualiser',refresh)
+          button(.68,-1.23,1.29,sorted?'Ordre initial':'Titres A à Z',()=>{sorted=!sorted;state.page=0;update()})
         }
       }
     }
@@ -242,8 +274,9 @@ export async function enterRoom(session,state,data) {
       grip.visible=false
       scene.add(grip)
       controller.userData.grip=grip
-      controller.addEventListener('connected',e=>controller.userData.side=e.data.handedness)
+      controller.addEventListener('connected',e=>{controller.userData.side=e.data.handedness;controller.userData.source=e.data})
       const press=start=>{
+        if(stage.external||leaving||ended)return
         const hit=aim(controller.matrixWorld)
         controller.userData.focus=hit?.object
         if(stage.busy||hit?.physical){
@@ -252,17 +285,24 @@ export async function enterRoom(session,state,data) {
           if(!stage.busy&&!panels.children.length&&!leaving)update()
         }else if(start)select(controller.userData.focus)
       }
-      controller.addEventListener('selectstart',()=>press(true))
-      controller.addEventListener('selectend',()=>press(false))
-      controller.addEventListener('squeezestart',()=>press(true))
-      controller.addEventListener('squeezeend',()=>press(false))
-      controller.addEventListener('disconnected',()=>controller.userData.focus=null)
+      const send=start=>{try{press(start)}catch(error){recover(error)}}
+      controller.addEventListener('selectstart',()=>send(true))
+      controller.addEventListener('selectend',()=>send(false))
+      controller.addEventListener('squeezestart',()=>send(true))
+      controller.addEventListener('squeezeend',()=>send(false))
+      controller.addEventListener('disconnected',()=>{controller.userData.focus=null;controller.userData.source=null})
       controllers.push(controller)
       scene.add(controller)
     }
     gants=mains(T,rig)
     ensemble=coin({lien,panel,button,label,text,accent,update,go,nomJeu:id=>{const g=data.games.find(x=>x.id===id);return g?display(g):'Un jeu'},visiter:(v,fin)=>enter(()=>stage.observer(v,fin))})
-    stage=studio(T,rig,data,update,leave,()=>{recenter=true},screen,gants,salle,reset)
+    function recover(error){
+      console.warn('Activité VR',error)
+      if(ended||leaving)return
+      go('accueil');notice='Chargement interrompu · choisis une salle pour réessayer';update()
+    }
+    data.host={session,renderer,controllers,recover}
+    stage=studio(T,rig,data,update,()=>go('accueil'),()=>{recenter=true},screen,gants,salle,reset)
     const redessiner=()=>{if(!stage.busy&&!leaving&&(state.room==='ensemble'||state.room==='accueil'||state.room==='jeux'))update()}
     debrancher.push(lien.sur('membres',()=>{
       // Quelqu'un cogne : on ouvre la porte, sauf en pleine partie, où Boulon prévient.
@@ -270,24 +310,30 @@ export async function enterRoom(session,state,data) {
       if(state.room==='jeux')state.items=lien.ensemble?pourNous(data.games):data.games
       redessiner()
     }),lien.sur('fini',m=>{ensemble.message=m;redessiner()}),lien.sur('panne',m=>{ensemble.message=m;redessiner()}))
-    update()
-    const initial=data.games.find(x=>x.id===data.initial&&supports(x.id))
-    if(initial)enter(()=>stage.launch(initial))
-    else if(data.initial==='cinema')enter(()=>stage.cinemaList())
-    else if(data.initial==='boulon')enter(()=>stage.talk())
-    else if(data.initial==='ensemble'||lien.etat!=='seul')go('ensemble')
     await renderer.xr.setSession(session)
     if(ended)return closed
     renderer.xr.setFoveation?.(.35)
     const space=renderer.xr.getReferenceSpace()
     space.addEventListener('reset',()=>{recenter=true})
-    session.addEventListener('visibilitychange',()=>{recenter=true})
+    session.addEventListener('visibilitychange',()=>{recenter=true;if(session.visibilityState!=='visible')stage.suspend()})
+    update()
+    refresh()
+    const initial=data.games.find(x=>x.id===data.initial&&supports(x.id))
+    if(initial)enter(()=>stage.launch(initial))
+    else if(data.initial==='cinema')go('clips')
+    else if(data.initial==='boulon')enter(()=>stage.talk())
+    else if(data.initial==='ensemble'||lien.etat!=='seul')go('ensemble')
     const direction=new T.Vector3()
     const gaze=add(scene,new T.SphereGeometry(.012,12,8),{color:0x83ffef,depthTest:false,transparent:true})
     gaze.renderOrder=4
-    let advance=0,previous=0
+    let advance=0,previous=0,backSince=null
     function frame(t,fr) {
       if(!fr||ended||leaving||session.visibilityState==='hidden')return
+      const back=Array.from(session.inputSources).some(s=>s.handedness==='right'&&s.gamepad?.buttons[5]?.pressed)
+      if(!back)backSince=null
+      else if(backSince===null)backSince=t
+      else if(t-backSince>=1000){backSince=Infinity;recenter=true;go('accueil')}
+      if(stage.external){stage.external(t,fr);return}
       const pose=fr.getViewerPose(space)
       if(!pose)return
       const origin=pose.transform
@@ -349,7 +395,9 @@ export async function enterRoom(session,state,data) {
       }else delayed=null
       renderer.render(scene,camera)
     }
-    renderer.setAnimationLoop(frame)
+    renderer.setAnimationLoop((t,fr)=>{
+      try{frame(t,fr)}catch(error){if(stage.busy)recover(error);else throw error}
+    })
     return closed
   } catch(e) {
     await session.end().catch(()=>{})

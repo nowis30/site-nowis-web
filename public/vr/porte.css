@@ -1,0 +1,22 @@
+.hero{background-image:linear-gradient(90deg,#080721f5 0%,#100b2ada 28%,#100c2750 60%,transparent),url('/vr/scene.webp');background-position:65% center;padding-block:clamp(36px,7vh,86px)}
+.hero h1{font-size:clamp(3.3rem,6vw,6.6rem)}
+#status{margin-top:16px;max-width:440px;font-size:.96rem;color:#fff}
+#xr{font-size:1.12rem;padding:15px 28px}
+.actions:has([hidden]){display:none}
+main nav,#setup{margin:22px 0 32px;padding:16px 25px;border:1px solid var(--edge);border-radius:18px;background:#16152b}
+main nav{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center}
+main nav strong{margin-right:auto;color:var(--fg)}
+main nav a{padding:6px 0}
+main a:hover,#setup a,summary{color:var(--mint)}
+summary{cursor:pointer;font-weight:700}
+#setup p{margin:14px 0}
+#files{display:block;max-width:100%;width:255px;position:static;height:auto;opacity:1}
+@media(max-width:680px){
+  header .row{min-height:68px}
+  .hero{margin-top:15px;border-radius:23px;background-image:linear-gradient(0deg,#09071d 6%,#100926ef 43%,#10092610 77%),url('/vr/scene.webp');background-position:75% 0;background-size:cover,auto 61%;background-repeat:no-repeat;background-color:#09071d;padding:clamp(165px,28vh,255px) 22px 24px}
+  .hero h1{font-size:3.1rem;margin:14px 0}
+  main nav{gap:8px 18px;padding:13px 17px}
+  main nav strong{width:100%}
+  .hero .eyebrow{text-shadow:0 1px 6px #000}
+}
+#files{clip-path:none}

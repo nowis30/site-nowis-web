@@ -5,67 +5,30 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>NOWIS VR · Jeux, vidéothèque et tarot</title>
 <meta name="theme-color" content="#090917">
-<meta name="description" content="Explore les jeux de NOWIS, les vidéoclips de Nowis Morin et les 22 arcanes du tarot sur écran ou en réalité virtuelle.">
+<meta name="description" content="Explore les jeux de NOWIS, les vidéoclips de Nowis Morin et les 22 arcanes du tarot dans le navigateur de ton casque VR.">
 <link rel="canonical" href="https://nowis.store/vr">
 <meta property="og:image" content="https://nowis.store/vr/scene.webp">
 <link rel="stylesheet" href="/vr/club.css?v=7">
 <link rel="preload" as="image" href="/vr/scene.webp">
-<script type="module" src="/vr/club.js?v=13"></script>
+<script type="module" src="/vr/club.js?v=18"></script>
+<link rel="stylesheet" href="/vr/porte.css?v=1">
 </head>
 <body>
 <header><div class="wrap row">
 <a class="logo" href="/" aria-label="Retour au site NOWIS"><svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M4 26V10q0-5 4-2l19 19q5 4 5-1V10M12 27V20M24 9v7" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>NOWIS <i>VR</i></a>
-<nav aria-label="Salles"><a href="#accueil">Accueil</a><a href="#jeux">Jeux</a><a href="#clips">Vidéothèque</a><a href="#tarot">Tarot</a></nav>
-<button id="xr" class="primary"><svg width="23" height="22" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 3h14q3 0 3 4v7q0 3-3 3h-2c-3 0-3-4-5-4s-2 4-5 4H5q-3 0-3-3V7q0-4 3-4Z"/><circle cx="7" cy="9" r="1"/><circle cx="17" cy="9" r="1"/></svg>Entrer en VR</button>
+<a class="text" href="/">Retour au site ↗</a>
 </div></header>
 <main class="wrap">
-<p id="status" role="status" hidden></p>
-<div id="home">
 <section class="hero">
-<div class="eyebrow"><b></b> LE SALON DE NOWIS MORIN</div>
-<h1>Entre dans<br>mon univers<span>.</span></h1>
-<p>Des jeux, mes chansons et un tirage de tarot. Choisis ta salle, avec ou sans casque.</p>
-<div class="row actions"><a class="primary" href="#jeux">Explorer les jeux <span>→</span></a><a href="#clips" class="outline">Voir les clips &nbsp; →</a></div>
+<div class="eyebrow"><b></b> RÉSERVÉ AUX CASQUES VR</div>
+<h1>Le salon<br>de Nowis<span>.</span></h1>
+<p>Joue, regarde un clip au cinéma ou retourne tes cartes de tarot. Change de salle sans enlever ton casque.</p>
+<div class="actions"><button class="primary" id="xr" disabled>Entrer en VR →</button></div>
+<p id="status" role="status">Détection du casque…</p>
 </section>
-<div class="row heading"><h2>Les salles</h2><button id="help" class="text">Comment jouer en VR ?</button></div>
-<div id="rooms">
-<a href="#jeux"><img src="/vr/art/mecafab.webp" alt=""><div><small>ARCADE</small><strong>Jeux</strong><span id="gameCount"></span></div><em aria-hidden="true">→</em></a>
-<a href="#clips"><img src="/vr/art/musique.webp" alt=""><div><small>NOWIS MORIN</small><strong>Vidéothèque</strong><span id="clipCount"></span></div><em aria-hidden="true">→</em></a>
-<a href="#tarot"><img src="/vr/art/tarot.webp" alt=""><div><small>ORACLE</small><strong>Tarot</strong><span>Tirage de trois cartes</span></div><em aria-hidden="true">→</em></a>
-</div>
-<section class="studio">
-<div><small>À PLUSIEURS</small><h2>Jouer ensemble</h2><p>Deux casques ou plus, dans la même maison ou chacun chez soi. Ouvre un salon, dis le code des quatre animaux à ton ami, et choisissez un jeu : échecs, ping-pong, parchési, quiz…</p>
-<div class="row actions"><button id="ensembleVR" class="primary">Jouer ensemble</button><button id="micro" class="outline">Activer le micro</button></div>
-<p>Personne n’entre sans que l’hôte dise oui. Les noms sont des animaux, et la voix va d’un casque à l’autre sans être enregistrée.</p>
-<p>Avec « Regarder », on visite la partie des autres sans rien toucher. Les joueurs ne voient que tes yeux se promener. L’hôte ferme les regards d’une touche dans son salon.</p></div>
-<div><small>STUDIO IMMERSIF</small><h2>Cinéma 3D</h2><p id="features"></p>
-<div class="row actions"><button id="cinemaVR" class="primary">Entrer au cinéma</button>
-<label class="outline" for="files">Ajouter mes vidéos</label><input id="files" type="file" accept="video/*" multiple>
-</div><p id="imported">Les films de la vidéothèque sont lus directement chez NOWIS. Les vidéos que tu ajoutes ici restent sur ton appareil pour cette séance VR.</p></div>
-<div><small>TON GUIDE</small><h2>Boulon</h2><p><a href="/connexion?next=%2Fvr" class="text">Connecte-toi</a> avant d’entrer pour interroger Qwen. Les conseils de jeu restent accessibles à tous. La dictée dépend du navigateur.</p><button id="assistantVR" class="outline">Parler à Boulon</button></div>
-</section>
-<section class="shelf"><div class="row heading"><h2>Les derniers clips</h2><a class="text" href="#clips">Tout voir →</a></div><div id="latest" class="grid clips"></div></section>
-</div>
-<section id="catalog" hidden>
-<div class="row heading"><h1 id="title"></h1><label><input type="search" autocomplete="off" id="find" aria-label="Chercher un titre" placeholder="Chercher un titre"></label></div>
-<div id="options" class="row"></div><div id="list" class="grid"></div>
-<div class="row pager"><button id="prev">← Avant</button><span id="counter" aria-live="polite"></span><button id="next">Après →</button></div>
-</section>
-<section id="oracle" hidden>
-<div class="eyebrow">ORACLE NOWIS · 22 ARCANES</div>
-<h1>Trois cartes pour toi</h1>
-<p>Pense à une question et retourne les cartes. Ces pistes de réflexion sont symboliques.</p>
-<div id="spread"></div>
-<div class="row actions"><button id="shuffle" class="primary">Nouveau tirage</button><a href="/tarot" class="outline">Ouvrir l’Oracle complet →</a></div>
-</section>
-<footer class="row"><a href="/">← nowis.store</a><a href="/musique">Discographie</a><a href="#clips">Vidéothèque →</a></footer>
-</main>
-<dialog id="cinema" aria-labelledby="song">
-<div class="row"><strong id="song"></strong><button id="close">Fermer ×</button></div>
-<div class="row controls" id="versions" hidden><strong>Choisis ta version :</strong><button id="version360" aria-pressed="false">Version VR 360</button><button id="version2d" aria-pressed="true">Version 2D originale</button></div>
-<div id="player"></div>
-<div class="row controls"><button id="back">← Précédent</button><button id="forward">Suivant →</button><button id="return" class="primary" hidden>Retour en VR</button></div>
-</dialog>
-<dialog id="instructions"><h2>Jouer au casque</h2><p id="support"></p><p><b>Avec tes mains.</b> Approche la main d’un objet, ferme-la pour le prendre, ouvre-la pour le lâcher ou le lancer. Presse les boutons du bout du doigt. Ça marche avec les manettes ou à mains nues. « Musique » coupe ou remet la chanson du jeu.</p><p>Pointe une carte et presse la gâchette pour la choisir. Passe d’une page à l’autre avec le manche horizontal. Appuie sur Y pour recentrer.</p><p><b>À plusieurs.</b> Choisis « Jouer ensemble » dans la galerie. Les jeux marqués 👥 se jouent l’un contre l’autre. Les autres partent du même tirage, côte à côte : c’est une course.</p><p>Choisis une édition 3D pour jouer directement dans le salon. Le bouton Original ouvre la version complète dans sa propre page. Les défis VR en solo ne modifient pas les classements. Cinéma 3D projette les fichiers compatibles dans la salle. Choisis un clip dans la vidéothèque pour rester en immersion. Le bouton « Retour en VR » te ramène à la galerie.</p><form method="dialog"><button class="primary">Compris</button></form></dialog>
-<noscript>Active JavaScript pour parcourir les salles. <a href="/jeux">Jeux</a> · <a href="/musique">Chansons</a> · <a href="/tarot">Tarot</a></noscript>
-</body></html>
+<details id="setup" hidden><summary>Options avant d’entrer</summary>
+<p>Pour parler à tes amis, autorise le micro ici. Pour interroger Boulon, tu peux te <a href="/connexion?next=%2Fvr">connecter à NOWIS</a>.</p>
+<div class="row"><button type="button" id="micro">Activer le micro</button>
+<label>Vidéos locales pour cette séance <input type="file" id="files" accept="video/*" multiple></label></div></details>
+<nav aria-label="Accès classique"><strong>Sur écran</strong><a href="/jeux">Jeux</a><a href="/videotheque">Vidéothèque</a><a href="/tarot">Tarot</a></nav>
+</main></body></html>

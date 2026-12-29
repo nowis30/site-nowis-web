@@ -1,10 +1,9 @@
 // Jouer à plusieurs : qui est assis où, qui joue quand, et l'état de la partie partagé entre les casques.
 // Un jeu à adversaire reçoit « k.duo ». Les autres jeux partent du même tirage, côte à côte : c'est une course.
 import {nomDe} from './lien.js'
-export const DUELS={chess:2,parchesi:4,'connect-four':2,'tic-tac-toe':2,'rock-paper-scissors':2,'ping-pong':2,'memory-card':4,poker:3,quiz:4,'combien-de-oui':4,'dice-roll-simulator':4}
-export const PAGES={'smash-50':'/jeux/smash-50?salon=1',mecafab:'/jeux/mecafab/index.html?salon=1'}
-export const genre=id=>DUELS[id]?'duel':PAGES[id]?'page':'course'
-
+export const DUELS={'smash-50':2,chess:2,parchesi:4,'connect-four':2,'tic-tac-toe':2,'rock-paper-scissors':2,'ping-pong':2,'memory-card':4,poker:3,quiz:4,'combien-de-oui':4,'dice-roll-simulator':4}
+export const PAGES=Object.freeze({}) // Compatibilité avec les anciennes commandes de groupe.
+export const genre=id=>DUELS[id]?'duel':'course'
 /* Un hasard qui se répète d'un casque à l'autre. */
 export function semer(n){let s=n>>>0||1;return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 export function avecHasard(graine,fn){const vrai=Math.random;Math.random=semer(graine);try{return fn()}finally{Math.random=vrai}}

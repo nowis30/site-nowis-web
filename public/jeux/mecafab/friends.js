@@ -18,7 +18,7 @@ const sameParts=(a,b)=>a.length===b.length&&a.every((part,i)=>
 const format=s=>s.toFixed(2).replace('.',',')+' s'
 
 export function friends(api){
- const panel=$('friendsDialog'),body=$('friendsBody'),db=api.db
+ const panel=api.host?document.createElement('dialog'):$('friendsDialog'),body=$('friendsBody'),db=api.db
  const images=new Map()
  let xr=null,entering=false,shared=null,editor=null,variants=[],variant=0
  function endEditor(){
@@ -84,7 +84,7 @@ export function friends(api){
   else api.busy(false)
  }
  panel.oncancel=e=>{e.preventDefault();close()}
- $('friendsClose').onclick=close
+ if(!api.host)$('friendsClose').onclick=close
  function open(world=false){
   variant=world===true?1:0
   if(round||panel.open||xr)return
@@ -369,12 +369,12 @@ export function friends(api){
    retry=setTimeout(connect,session?1100:2400)
   }
  }
- window.addEventListener('pagehide',close)
+ if(!api.host)window.addEventListener('pagehide',close)
  // Des amis arrivent ensemble du Salon VR : l'hôte ouvre un monde partagé, les autres y entrent. Aucun code à taper.
  let salonVR=null,vuVR=''
  async function suivreSalon(){
   const {creerLien,nomDe}=await import('/vr/lien.js')
-  const lien=creerLien({page:'mecafab'});if(!lien.reprendre())return
+  const lien=api.host?api.link:creerLien({page:'mecafab'});if(api.host?closed:!lien.reprendre())return
   salonVR=lien;if(!panel.open&&!xr)open(true)
   let annonce=false
   const avancer=()=>{
@@ -390,8 +390,9 @@ export function friends(api){
     else if(!session&&!annonce){annonce=true;setup(true);status(nomDe(lien.membres[0].animal)+' prépare le monde…')}
    }
   }
-  lien.sur('membres',avancer);const t=setInterval(()=>{if(closed){clearInterval(t);return}avancer()},700)
+  const off=lien.sur('membres',avancer);const t=setInterval(()=>{if(closed){clearInterval(t);off();return}avancer()},700)
  }
+ if(api.host){open.follow=suivreSalon;return open}
  window.addEventListener('hashchange',()=>{if(launchCode()&&!room&&!xr)open()})
  if(code)queueMicrotask(open)
  else if(new URLSearchParams(location.search).get('salon'))queueMicrotask(()=>suivreSalon().catch(e=>console.warn('Salon VR',e)))

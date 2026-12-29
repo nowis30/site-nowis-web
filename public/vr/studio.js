@@ -4,7 +4,8 @@ import {chess,parch} from './royal.js'
 import {casse} from './casse.js'
 import {mots} from './mots.js'
 import {voyage} from './voyage.js'
-import {cinema} from './cinema.js'
+import {cinema} from './cinema.js?v=18'
+import {special} from './special.js?v=18'
 import {adresse} from './adresse.js'
 import {atelier} from './atelier.js'
 import {MONDES,mondeDe,decorer} from './decor.js'
@@ -12,12 +13,12 @@ import {toucheur} from './mains.js'
 import * as musique from './musique.js'
 import {bruit,reglage,choisirMusique,taire} from './sons.js'
 import {compagnons,lirePose} from './compagnons.js'
-import {partie,avecHasard,enRang,genre,PAGES} from './duo.js'
+import {partie,avecHasard,enRang,genre} from './duo.js?v=18'
 import {nomDe} from './lien.js'
 import {diffuseur,spectateur} from './miroir.js'
 const modes=new Map()
 for(const [fn,ids] of [
-  [chess,'chess'],[parch,'parchesi'],
+  [special,'smash-50 mecafab terre riposte'],[chess,'chess'],[parch,'parchesi'],
   // Tous les jeux du salon se jouent avec les mains : on prend, on lance, on frappe, on range.
   [atelier,'tower-blocks shape-clicker memory-card connect-four tic-tac-toe dice-roll-simulator tilting-maze 2048'],
   [adresse,'fruit-slicer whack-a-mole insect-catch emoji-catcher archery snatcher simon-says rock-paper-scissors breakout ping-pong'],
@@ -29,10 +30,10 @@ const refaits=new Set([...modes].filter(([,f])=>f!==chess&&f!==parch).map(([id])
 export const supports=id=>modes.has(id)
 const names={'pac-man':'Tour de planète','candy-crush':'Berlingots','flappy-bird':'Lunettes d’aviateur','doodle-jump':'De nuage en nuage',tetris:'Les briques dansent',solitaire:'Thé au jardin',heritier:'Le petit village',poker:'Menteur !',sudoku:'Neuf nuages',minesweeper:'La mouffette dort','sliding-puzzle':'Tout glisse',snake:'Serpentin','crossy-road':'La poule voyage',wordle:'Cinq lettres',hangman:'La montgolfière','speed-typing':'Champignons chanteurs',typing:'L’alphabet en pyjama','typing-challenge':'Le tapis roulant','type-number-guessing':'Le coffre-fort','speak-number-guessing':'Le perroquet distrait',quiz:'La bonne idée','combien-de-oui':'La machine à oui',snatcher:'Pistache et les golems','2048':'Petits monstres','tilting-maze':'Le hamster','shape-clicker':'Glouton','tic-tac-toe':'Coussins volants',breakout:'Le goûter des souris','insect-catch':'Les lucioles','fruit-slicer':'Salade volante','tower-blocks':'La tour du frigo'}
 export const display=item=>names[item.id]||item.title
-export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider=()=>{}){
+export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=()=>{}){
   let active,game,helper,theme='',old,paused=false,paysage
   const doigt=toucheur(T)
-  const sources=[...data.videos,...data.local]
+  const sources=data.local?.length?[...data.videos,...data.local]:data.videos
   const bot=robot(T,rig,talk)
   bot.g.visible=!data.meta
   const light=new T.HemisphereLight(0xfff6ef,0xb3adff,1.84)
@@ -57,7 +58,6 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
     if(jeu&&(a.tour<jeu.tour||a.tour===jeu.tour&&+a.par>+jeu.par))return
     compteur=Math.max(compteur,a.tour);vider();demarrer(item,a)
   }
-  async function emmener(id,appel){if(appel)lien.dire('aller',id);bruit('zip');await lien.partir();data.partir(PAGES[id])}
   if(lien){
     const on=(t,f)=>debrancher.push(lien.sur(t,f))
     on('membres',()=>{if(obs)return;const avant=copains.tous.size;copains.maj(lien.membres);if(copains.tous.size!==avant||!jeu)asseoir()})
@@ -78,7 +78,7 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
       else if(t==='note'&&jeu&&typeof d==='string')copains.bulle(de,d)
       else if(t==='galerie'&&jeu)update()
       else if(t==='yeux'){const o=copains.tous.get(de);if(o)copains.voirYeux(d,{x:o.g.position.x,z:o.g.position.z,r:o.g.rotation.y})}
-      else if(t==='aller'&&Object.hasOwn(PAGES,d))emmener(d)
+      else if(t==='aller'&&['mecafab','smash-50'].includes(d)){const g=data.games.find(x=>x.id===d);if(g){vider();demarrer(g,null)}}
     })
     copains.maj(lien.membres);auSalon()
   }
@@ -131,7 +131,7 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
   function scenery(){
     bot.g.position.x=game?1.42:1.06;bot.g.position.z=game?-1.3:-1.15
     paysage?.fermer();paysage=null
-    lobby.clear()
+    lobby.clear();lobby.props.visible=true
     screen.visible=!game
     if(salle)salle.visible=!game
     if(game){
@@ -160,7 +160,7 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
   }
   scenery()
   function talk(){
-    if(helper){helper.close();helper=null;paused=false;musique.baisser(false);if(active)active.root.visible=true;return}
+    if(helper){helper.close();helper=null;paused=false;musique.baisser(false);if(active)active.root.visible=true;else update();return}
     paused=true
     if(active){active.root.visible=false;active.suspend?.()}
     helper=kit(T,rig)
@@ -175,12 +175,12 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
     return active
   }
   function launch(item){
-    if(lien?.ensemble){if(PAGES[item.id])return emmener(item.id,true);if(supports(item.id))return convoquer(item)}
+    if(lien?.ensemble){if(supports(item.id))return convoquer(item)}
     demarrer(item,null)
   }
   const galerie=()=>{if(jeu)lien.dire('galerie');update()}
   function demarrer(item,annonce){
-    if(!supports(item.id))return leave(item)
+    if(!supports(item.id))return update()
     const garde=game===item?theme:''
     if(annonce)vider()
     const k=begin()
@@ -194,7 +194,7 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
     const noms=Object.keys(MONDES)
     const tools=[
       ['Galerie',galerie],['Rejouer',()=>launch(item)],['',()=>{theme=noms[(noms.indexOf(theme||mondeDe(item.id))+1)%noms.length];scenery();themeLabel()}],
-      ['Original →',()=>leave(item)]
+      ['Salon 3D',home]
     ]
     let themeObj,sonObj
     function themeLabel(){
@@ -205,12 +205,13 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
       sonObj?.removeFromParent()
       sonObj=k.tag(k.ui,reglage.musique?'Musique · oui':'Musique · non',0,.83,-1.62,.6,.09,'#17756b',()=>{choisirMusique(!reglage.musique);sonLabel()})
     }
-    tools.forEach(([name,action],i)=>{if(i!==2)k.tag(k.ui,name,(i-1.5)*.49,.535,-1.6,.466,.097,'#3a3f9e',action)})
+    tools.forEach(([name,action],i)=>{if(i!==2)k.tag(k.ui,name,(i-1.5)*.49,.535,-1.6,.466,.097,'#3a3f9e',action).userData.menu=true})
     themeLabel();if(!data.meta)sonLabel()
     k.tag(k.ui,display(item),0,.687,-1.61,1.35,.119,'#ffffff',null,false,'#3a2a78')
+    k.host=data.host;k.videos=sources;k.gallery=galerie;k.link=lien
     if(jeu)avecHasard(jeu.graine,()=>modes.get(item.id)(k,item.id));else modes.get(item.id)(k,item.id)
     derniereNote='';asseoir()
-    if(!data.meta)musique.mettre(item.id)
+    if(!data.meta&&item.id!=='riposte')musique.mettre(item.id)
     lien?.jouer(item.id)
   }
   // On cogne pendant une partie : une pancarte, deux boutons, sans quitter le jeu.
@@ -224,43 +225,24 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
     active.tag(pancarte,nomDe(d.animal)+' veut jouer avec vous',0,.085,0,.62,.075,'#ffffff',null,false,'#3a2a78')
     active.tag(pancarte,'Oui, entre !',-.16,0,0,.3,.08,'#17956b',dire(true));active.tag(pancarte,'Non',.16,0,0,.3,.08,'#a83a52',dire(false))
   }
-  function film(i,mode='2d'){
+  function film(source,mode=source.vr360?'360':'2d'){
     const k=begin()
     screen.visible=false
-    const source=sources[i]
+    if(salle)salle.visible=false
+    lobby.props.visible=false;bot.g.visible=false
     const chosen=mode==='360'&&source.vr360?{...source,video:source.vr360,vr360Mode:true}:source
-    cinema(k,chosen,cinemaList,()=>film((i+1)%sources.length),
-      source.vr360?()=>film(i,mode==='360'?'2d':'360'):null)
+    cinema(k,chosen,update,()=>film(sources[(sources.indexOf(source)+1)%sources.length]),
+      source.vr360&&source.video?()=>film(source,mode==='360'?'2d':'360'):null,home)
   }
-  function cinemaList(page=0){
-    const k=begin()
-    k.msg('Cinéma immersif · '+sources.length+' films')
-    sources.slice(page*6,page*6+6).forEach((s,j)=>{
-      const x=(j%3-1)*.555,y=.067-Math.floor(j/3)*.38
-      const fn=()=>film(page*6+j)
-      k.box(k.props,[0x6043a4,0x176265,0x942654][j%3],x,y,-1.55,.524,.35,.095,fn)
-      k.body(k.props,'cone',0x79ffe1,x,y+.058,-1.475,.068,.11,.068,fn).rotation.z=-Math.PI/2
-      const split=s.title.lastIndexOf(' ',19)
-      const title=s.title.length>18&&split>0?s.title.slice(0,split)+'\n'+s.title.slice(split+1,48):s.title
-      k.tag(k.props,title,x,y-.093,-1.493,.49,.135,'#141636',fn)
-    })
-    k.btn('Galerie',0,-.601,.4,update)
-    if(page)k.btn('Avant',-.5,-.601,.4,()=>cinemaList(page-1))
-    if(page*6+6<sources.length)k.btn('Suite',.5,-.601,.4,()=>cinemaList(page+1))
-  }
-  function web(item){
-    const index=sources.findIndex(s=>s.id===item.id)
-    if(index>=0)return film(index)
-    cinemaList()
-  }
+  function web(item){film(item)}
   function press(c,start,ray,point){
     const h=mains?.cotes[c.userData.side==='left'?0:1]
-    if(!helper&&active?.handle?.(ray,point,c,start,!start)){
+    if(!helper&&!c.userData.focus?.userData?.menu&&active?.handle?.(ray,point,c,start,!start)){
       if(h)mains.sentir(h,start?.4:.25,35,start?'prendre':'bois')
       return
     }
     // Un jouet ou une touche sous la main passe avant le rayon.
-    if(!start||h&&mains.occupee(h.cote))return
+    if(!start||(!c.userData.focus?.userData?.menu&&h&&mains.occupee(h.cote)))return
     const o=c.userData.focus
     if(o?.parent&&o.userData.action){bruit('clic');if(h)mains.vibrer(h,.25,25);o.userData.action(ray,c)}
   }
@@ -299,12 +281,13 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
     mains.sentir(h,.55,40,'pop');v.objet.userData.action(undefined,undefined)
   }
   return {
-    get jeuEnsemble(){return jeu},get busy(){return !!(active||helper)},get game(){return game},
-    close,launch,observer,cinemaList,web,press,talk,porte,
+    suspend(){active?.suspend?.()},
+    get external(){return !helper&&active?.external},get jeuEnsemble(){return jeu},get busy(){return !!(active||helper)},get game(){return game},
+    close,launch,observer,web,press,talk,porte,
     dispose(){debrancher.forEach(f=>f());close();copains.fermer();kitAmis.close();taire();musique.couper();bot.k.close();paysage?.fermer();lobby.close()},
     hit(ray){
       const group=helper?.root||active?.root
-      const targets=group?(data.meta?[group]:[group,bot.g]):(data.meta?[]:[bot.g])
+      const targets=group?[group]:[];if(bot.g.visible)targets.push(bot.g)
       const hits=ray.intersectObjects(targets,true)
       for(const h of hits){
         let o=h.object

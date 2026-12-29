@@ -1,3 +1,5 @@
+import {play as smash} from '../public/vr/smash.js'
+import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from '../public/jeux/mecafab/three.js'
@@ -15,7 +17,7 @@ import {photographe,copie,tasser,deplier} from '../public/vr/miroir.js'
 import {casse} from '../public/vr/casse.js'
 import {Match} from '../public/jeux/smash-50/engine.js'
 globalThis.document??={createElement:()=>({getContext:()=>({beginPath(){},roundRect(){},fill(){},fillText(){}})})}
-const JEU={chess,parchesi:parch,poker:voyage,quiz:mots,'combien-de-oui':mots,'rock-paper-scissors':adresse,'ping-pong':adresse}
+const JEU={'smash-50':k=>smash(k,()=>{}),chess,parchesi:parch,poker:voyage,quiz:mots,'combien-de-oui':mots,'rock-paper-scissors':adresse,'ping-pong':adresse}
 /* Une table de n casques reliés par un fil instantané. */
 function table(id,n,graine=7,tour=1){
   const liens=[],ids=Array.from({length:n},(_,i)=>String(i+1)),D=[],K=[]
@@ -41,7 +43,7 @@ const norme=(id,e)=>e&&JSON.parse(JSON.stringify(id==='poker'?{...e,m:e.m.map(x=
 test('le même tirage pour tous, sans toucher au hasard du reste du jeu',()=>{
   const vrai=Math.random,a=avecHasard(5,()=>[Math.random(),Math.random()]);assert.deepEqual(a,avecHasard(5,()=>[Math.random(),Math.random()]));assert.notDeepEqual(a,avecHasard(6,()=>[Math.random(),Math.random()]));assert.equal(Math.random,vrai)
   assert.throws(()=>avecHasard(1,()=>{throw Error('x')}));assert.equal(Math.random,vrai)
-  for(const id in PAGES)assert.equal(genre(id),'page');assert.equal(genre('snake'),'course');assert.equal(enRang(1,0).length,3)
+  assert.deepEqual(Object.keys(PAGES),[]);assert.equal(genre('snake'),'course');assert.equal(enRang(1,0).length,3)
 })
 test('une pose reçue est vérifiée avant de bouger un ami',()=>{
   const m=Array(67).fill(0);assert.ok(poseValide({t:[0,0,0,0,0,0,10000],m:[0,m]}))
@@ -97,4 +99,18 @@ test('une image trafiquée ne casse rien chez l’observateur',()=>{
   const k=kit(T,new T.Group()),c=copie(T,k,k.group(k.root)),un=[0,0,0,0,0,0,1000,10000,10000,10000]
   for(const f of [null,{},{g:[['Function',['x']],['constructor',[]],['SphereGeometry',[1,1e9]],['s',[[5,0,Array(16).fill(0)]]],['BoxGeometry',[1,1,1]]]},{o:[[1,0,['c',1],0,un,[]],[2,3,['v'],0,un,[]],[3,4,['c',255],0,[1,2],[]],[4,4,['c',255],999,un,[]],[5,4,['c',255],0,un,[]],'x']},{t:[[5,[0,...Array(10).fill(NaN)]],[5,[7,...un]],[99,[]]]},{x:[42]}])c.image(f)
   c.tick(.1);assert.equal(c.nombre,1)
+})
+
+test('un seul point d’entrée immersif pour tous les jeux du salon',()=>{
+  const vr=name=>readFileSync(new URL('../public/vr/'+name,import.meta.url),'utf8')
+  const games=JSON.parse(vr('games.json')).filter(g=>g.id!=='village')
+  for(const g of games)assert.ok(supports(g.id),g.id)
+  assert.equal(supports('village'),false)
+  assert.equal(vr('club.js').match(/requestSession\('immersive-vr'/g)?.length,1)
+  for(const name of ['club.js','room.js','studio.js','cinema.js','special.js','smash.js','ile.js','concert.js','atelier-vr.js']){
+    const source=vr(name)
+    assert.doesNotMatch(source,/location\.(assign|replace|href)|window\.open\(/)
+    if(name!=='club.js')assert.doesNotMatch(source,/requestSession\(/)
+    if(name!=='room.js')assert.doesNotMatch(source,/session\.end\(/)
+  }
 })

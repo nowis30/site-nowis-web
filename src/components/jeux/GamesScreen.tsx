@@ -317,9 +317,9 @@ export function GamesScreen() {
           <details className="mx-auto mt-5 max-w-2xl rounded-2xl border border-cyan-300/20 bg-cyan-950/30 px-5 text-left text-sm leading-6 text-cyan-50">
             <summary className="cursor-pointer py-3 font-bold text-cyan-200">Comment jouer avec mon casque VR ?</summary>
             <div className="space-y-2 pb-4">
-              <p>Dans le navigateur du casque, ouvre un jeu et touche « Entrer en VR ». Le bouton apparaît si le navigateur accepte WebXR.</p>
-              <p>Sur l’écran virtuel, pointe avec une manette et presse la gâchette. Utilise le manche droit pour défiler et Y pour recentrer. Les commandes du jeu, le clavier et la sortie se trouvent au-dessus de l’écran.</p>
-              <p>La Terre et MécaFab ont leur propre mode immersif. Dans Riposte, ouvre Partition puis Concert VR pour jouer de la batterie.</p>
+              <p>Dans le navigateur de ton casque, ouvre le salon VR et sélectionne « Entrer en VR ».</p>
+              <p>Choisis un jeu avec la gâchette. Il démarre directement en immersion. Utilise Y pour recentrer la vue dans le salon.</p>
+              <p>Pour revenir au salon 3D, maintiens B une seconde. Tu peux passer aux vidéos ou au tarot et rester dans le casque.</p>
             </div>
           </details>
         </section>

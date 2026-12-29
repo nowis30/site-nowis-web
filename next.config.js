@@ -255,6 +255,12 @@ const nextConfig = {
         source: '/(.*)',
         headers: securityHeaders,
       },
+      ...['/vr', '/vr/index.html'].map(source => ({
+        source,
+        headers: securityHeaders.filter(h => h.key === 'Content-Security-Policy').map(h => ({
+          ...h, value: h.value.replace("connect-src 'self'", "connect-src 'self' wss://mecafab-courses-nowis.onrender.com"),
+        })),
+      })),
       {
         source: '/jeux/mecafab/:path*',
         headers: [{

@@ -10,7 +10,8 @@ import {measure,initial,clamp} from './physics.js'
 import {advance,empty,readout} from './drive.js'
 export async function enterXR(api){
  if(!navigator.xr)throw Error('Ouvre MécaFab dans le navigateur du casque pour utiliser la VR.')
- const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking']})
+ const host=api.host
+ const session=host?.session??await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking']})
  let renderer,scene,rig,cam,finished=false,world,menu,model,stage='home',inputs=[],last=0,page=0,current=api.plan,vrstate,veh,building=false,delay=0,prevA=false,prevB=false
  let table,handInfo={},cabin,prevX=false,prevY=false,firstPerson=true,view,drawRoom,net=null,quitRace,rank,holdB=0
  const db=api.db,slot=()=>db.slots[db.slot],parts=()=>current<0?slot():plans[current][3]
@@ -18,25 +19,31 @@ export async function enterXR(api){
  fit.restore(db.controllerFit)
  const dispose=()=>{
  if(finished)return
- finished=true;renderer?.setAnimationLoop(null)
+ finished=true;session.removeEventListener('end',dispose)
+ if(!host)renderer?.setAnimationLoop(null)
  if(view)api.friends.detach(view)
- bench?.dispose();table?.dispose();if(scene)clean(scene);renderer?.dispose();api.done(current,building)
+ bench?.dispose();table?.dispose();if(scene)clean(scene);if(!host)renderer?.dispose();api.done(current,building)
  }
  session.addEventListener('end',dispose,{once:true})
  try{
+ const close=host?api.back:()=>session.end()
+ if(host){renderer=host.renderer;host.dispose=dispose}
+ else{
  renderer=new T.WebGLRenderer({antialias:true,alpha:false})
  renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local')
  renderer.xr.setFramebufferScaleFactor(1)
+ }
+ const control=i=>host?host.controls[i]:renderer.xr.getController(i)
  // WebXR assigns controller slots by connection order, not handedness.
  for(let i=0;i<2;i++){
-  const c=renderer.xr.getController(i)
+  const c=control(i)
   c.userData.handIndex=i
   c.addEventListener('connected',e=>{
    const index=handIndex(e.data)
    c.userData.handIndex=index<0?i:index
   })
  }
- await renderer.xr.setSession(session)
+ if(!host)await renderer.xr.setSession(session)
  let foveation=.25,framesSampled=0,late=0
  renderer.xr.setFoveation?.(foveation)
  scene=new T.Scene();lights(scene);rig=new T.Group();cam=new T.PerspectiveCamera(70,1,.045,1200);rig.add(cam);scene.add(rig)
@@ -67,7 +74,7 @@ export async function enterXR(api){
  return {p:hit.point,btn:boxes.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)}
  }
  for(let i=0;i<2;i++){
- let c=renderer.xr.getController(i);rig.add(c)
+ let c=control(i);rig.add(c)
  let line=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3(0,0,-1)]),new T.LineBasicMaterial({color:0x1960f0}))
  let dot=new T.Mesh(new T.SphereGeometry(.016,12,8),new T.MeshBasicMaterial({color:0xff9b19,depthTest:false}))
  dot.renderOrder=5;scene.add(dot);c.add(line);inputs.push({c,dot,line})
@@ -197,11 +204,11 @@ export async function enterXR(api){
    else b('Bac à sable',1,0,()=>{current=-1;preview=false})
    b('Entre amis',2,0,()=>enterFriends())
    b('Mon monde',3,0,()=>visit())
-   b('Quitter',4,0,()=>session.end())
+   b(host?'Galerie':'Quitter',4,0,close)
   }else{
    b('Annuler la pose',0,0,previous,false,3)
    b('Table et mains',1,0,()=>settings=true,false,3)
-   b('Quitter',2,0,()=>session.end(),false,3)
+   b(host?'Galerie':'Quitter',2,0,close,false,3)
   }
   if(pending){
    text('Une vis mal serrée reste à faire. Seules les pièces fixées sont sauvegardées.',800,385,35,'white')
@@ -261,6 +268,7 @@ export async function enterXR(api){
   }
   api.fromLobby=false
  }
+ if(host)host.join=()=>enterFriends(true)
  function visit(shared=null,done=null,blueprint=null){
   dock()
   stage='table'
@@ -284,7 +292,7 @@ export async function enterXR(api){
  rect(0,0,1600,920,'#e4f1ff')
  if(stage==='online'){drawRoom();tex.needsUpdate=true;return}
  function home(){building=false;stage='home';refresh()}
- const close=()=>session.end()
+
  if(stage==='list'){
  const pages=groups.length
  text('Plans '+(page+1)+' / '+pages,159,65,44)
@@ -295,7 +303,7 @@ export async function enterXR(api){
  button((db.won.includes(j)?'★ ':'')+plans[j][0]+' · '+plans[j][3].length+' p.',60+i%2*756,140+Math.floor(i/2)*123,728,()=>{current=j;preview=true;stage='home';refresh()},false,105)
  }
  button('Retour',60,785,448,home);button('‹',540,785,240,()=>{page=(page+pages-1)%pages;refresh()});button('›',800,785,240,()=>{page=(page+1)%pages;refresh()},true)
- button('Quitter la VR',1090,785,445,close)
+ button(host?'Retour aux jeux':'Quitter la VR',1090,785,445,close)
  }else if(stage==='ready'){
  text(veh.air?'Vol d’essai':'Essai sur circuit',800,83,58)
  text('Serre les boutons latéraux ou pince les poignées quand les points sont verts.',800,184,35)
@@ -359,7 +367,7 @@ export async function enterXR(api){
  let lastHud=0
  if(api.fromLobby)enterFriends()
  else refresh()
- renderer.setAnimationLoop((t,xrFrame)=>{
+ const frame=(t,xrFrame)=>{
  const dt=clamp((t-last)/1000,0,.09);last=t
  // Conserver les petites pièces nettes au centre, en adaptant la périphérie.
  if(dt>0 && dt<.09 && session.visibilityState==='visible'){
@@ -426,6 +434,7 @@ export async function enterXR(api){
  if(c.visible&&line.visible){let h=cursor(c);if(bench.active&&!h?.btn){line.visible=false;continue}line.scale.z=h?origin.distanceTo(h.p):2.4;if(h){dot.visible=true;dot.position.copy(h.p);dot.material.color.setHex(h.btn?0xff8a00:0x286bf4)}}
  }
  renderer.render(scene,cam)
- })
- }catch(e){await session.end().catch(()=>{});dispose();throw e}
+ }
+ if(host)host.frame=frame;else renderer.setAnimationLoop(frame)
+ }catch(e){if(!host)await session.end().catch(()=>{});dispose();throw e}
 }
