@@ -1,3 +1,6 @@
+import { CreateMultipartUploadCommand, UploadPartCommand, ListPartsCommand,
+  CompleteMultipartUploadCommand, AbortMultipartUploadCommand } from '@aws-sdk/client-s3';
+import { cinemaPartSizes, CINEMA_PART_BYTES, CINEMA_UPLOAD_SECONDS } from './cinema-limits';
 import { randomUUID } from 'crypto';
 import { S3Client, ListObjectsV2Command, PutObjectCommand, CopyObjectCommand, DeleteObjectCommand, HeadObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -258,4 +261,40 @@ export async function listCinemaObjects() {
   }), { abortSignal: AbortSignal.timeout(5000) });
   if (response.IsTruncated) throw new Error('CINEMA_CATALOG_FULL');
   return (response.Contents || []).map(item => item.Key || '');
+}
+
+export async function abortCinemaUpload(Key: string, UploadId: string) {
+  await getS3Client().send(new AbortMultipartUploadCommand({Bucket: requireEnv('S3_BUCKET'), Key, UploadId}));
+}
+
+export async function prepareCinemaUpload(folder: string, size: number) {
+  const sizes = cinemaPartSizes(size);
+  const client = getS3Client();
+  const Bucket = requireEnv('S3_BUCKET');
+  const Key = buildStorageKey(folder, 'film.mp4');
+  const { UploadId } = await client.send(new CreateMultipartUploadCommand({Bucket, Key, ContentType: 'video/mp4'}));
+  if (!UploadId) throw Error('CINEMA_NO_UPLOAD_ID');
+  try {
+    const urls = await Promise.all(sizes.map((ContentLength, i) => getSignedUrl(client,
+      new UploadPartCommand({Bucket, Key, UploadId, PartNumber: i + 1, ContentLength}),
+      {expiresIn: CINEMA_UPLOAD_SECONDS})));
+    return {storageKey: Key, uploadId: UploadId, partSize: CINEMA_PART_BYTES, urls};
+  } catch (e) {
+    await abortCinemaUpload(Key, UploadId).catch(() => undefined);
+    throw e;
+  }
+}
+
+export async function completeCinemaUpload(Key: string, UploadId: string, size: number) {
+  const params = {Bucket: requireEnv('S3_BUCKET'), Key, UploadId};
+  const client = getS3Client();
+  const sizes = cinemaPartSizes(size);
+  // Read the authoritative part list directly. Browsers need no access to ETag headers.
+  const list = await client.send(new ListPartsCommand(params));
+  if (list.IsTruncated || list.Parts?.length !== sizes.length) throw Error('CINEMA_INCOMPLETE');
+  const Parts = list.Parts.map(({PartNumber, ETag, Size}, i) => {
+    if (!ETag || PartNumber !== i + 1 || Size !== sizes[i]) throw Error('CINEMA_BAD_PART');
+    return {PartNumber, ETag};
+  });
+  await client.send(new CompleteMultipartUploadCommand({...params, MultipartUpload: {Parts}}));
 }

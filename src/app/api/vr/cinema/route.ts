@@ -1,3 +1,4 @@
+import { CINEMA_MAX_BYTES, CINEMA_UPLOAD_SECONDS } from '@/lib/cinema-limits';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import catalog from '../../../../../public/vr/clips.json';
@@ -6,7 +7,7 @@ import { authRequestErrorResponse, readAuthJson } from '@/lib/auth-request-secur
 import { consumeContactRateLimit } from '@/lib/contact-rate-limit';
 import { getMaxUploadSizeBytes } from '@/lib/file-documents';
 import { claimFileUploadIntent, getUploadFolder, issueFileUploadIntent, InvalidUploadIntent } from '@/lib/file-upload-intent';
-import { createPresignedUploadUrl, finalizeUploadedFile, getObjectForProxy, listCinemaObjects } from '@/lib/file-storage';
+import { prepareCinemaUpload, abortCinemaUpload, completeCinemaUpload, createPresignedUploadUrl, finalizeUploadedFile, getObjectForProxy, listCinemaObjects } from '@/lib/file-storage';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -14,10 +15,13 @@ export const maxDuration = 120;
 const mimeType = 'video/mp4';
 const valid = new Set(catalog.videos.map(v => v.id));
 const video = z.string().length(11).refine(id => valid.has(id));
-const fields = { id: video, size: z.number().int().min(4096).max(getMaxUploadSizeBytes()) };
+const fields = { id: video, size: z.number().int().min(4096).max(CINEMA_MAX_BYTES) };
+const receipt = { ...fields, storageKey:z.string().max(500), intent:z.string().max(4096) };
+const uploadId = z.string().min(1).max(2048);
 const requestSchema = z.discriminatedUnion('action', [
-  z.object({action:z.literal('prepare'), ...fields}).strict(),
-  z.object({action:z.literal('publish'), ...fields, storageKey:z.string().max(500), intent:z.string().max(4096)}).strict(),
+  z.object({action:z.literal('prepare'), ...fields, multipart:z.boolean().optional()}).strict(),
+  z.object({action:z.literal('publish'), ...receipt, uploadId:uploadId.optional()}).strict(),
+  z.object({action:z.literal('abort'), ...receipt, uploadId}).strict(),
 ]);
 const json = (data:object, status=200) => NextResponse.json(data, {status, headers:{'Cache-Control':'private, no-store'}});
 const fail = (error:string,status:number) => json({error},status);
@@ -33,10 +37,16 @@ async function published() {
 
 export async function GET(request: NextRequest) {
   try {
+    if (request.nextUrl.searchParams.has('admin')) {
+      const guard=await requireApiPermission(request,'documents','create');
+      if (guard.error) return guard.error;
+      if (guard.session.role !== 'ADMIN') return fail('Accès administrateur requis.',403);
+      return json({ids:[...(await published()).keys()]});
+    }
     const id = request.nextUrl.searchParams.get('id');
     if (id !== null && !valid.has(id)) return fail('Titre inconnu.',404);
     const available = await published();
-    if (id === null) return NextResponse.json({ids:[...available.keys()],limit:getMaxUploadSizeBytes()},{
+    if (id === null) return NextResponse.json({ids:[...available.keys()],limit:CINEMA_MAX_BYTES},{
       headers:{'Cache-Control':'public, max-age=0, s-maxage=30, stale-while-revalidate=30'}
     });
     const key=available.get(id);
@@ -66,18 +76,48 @@ export async function POST(request: NextRequest) {
     const folder=getUploadFolder(actor)+'/staging/cinema/'+draft.id;
     const budget=await consumeContactRateLimit({scope:'file-upload:crm',identifier:'cinema:'+draft.action+':'+actor.actorId,max:120,windowMs:3600000});
     if (!budget.allowed) return fail('Limite de dépôts atteinte. Réessaie dans une heure.',429);
-    if ((await published()).has(draft.id)) return fail('Ce titre est déjà disponible en VR.',409);
+    if (draft.action==='prepare' && (await published()).has(draft.id)) return fail('Ce titre est déjà disponible en VR.',409);
     const meta={mimeType,size:draft.size,originalName:'film.mp4'};
     if (draft.action==='prepare') {
-      const upload=await createPresignedUploadUrl(meta,{folder});
+      if (draft.multipart && draft.size > 128 * 1024 ** 2) {
+        const parts=await prepareCinemaUpload(folder,draft.size);
+        try {
+          const intent=await issueFileUploadIntent(actor,{...meta,storageKey:parts.storageKey},'cinema-upload');
+          return json({...parts,intent});
+        } catch (error) {
+          await abortCinemaUpload(parts.storageKey,parts.uploadId).catch(()=>undefined);
+          throw error;
+        }
+      }
+      const upload=await createPresignedUploadUrl(meta,{folder,expiresInSeconds:CINEMA_UPLOAD_SECONDS});
       const storageKey=upload.storageKey;
-      const intent=await issueFileUploadIntent(actor,{...meta,storageKey});
+      const intent=await issueFileUploadIntent(actor,{...meta,storageKey},'cinema-upload');
       return json({uploadUrl:upload.uploadUrl,storageKey,intent});
     }
     if (!draft.storageKey.startsWith(folder+'/')) return fail('Dépôt invalide.',400);
     const file={...meta,storageKey:draft.storageKey};
-    await claimFileUploadIntent(draft.intent,actor,file);
-    await finalizeUploadedFile(file,'nowis-cinema/public-v1/'+draft.id);
+    try {
+      await claimFileUploadIntent(draft.intent,actor,file,'cinema-upload');
+    } catch (error) {
+      // Honour single PUTs started on the previous version until their original grant expires.
+      if (!(error instanceof InvalidUploadIntent) || draft.uploadId || file.size>getMaxUploadSizeBytes()) throw error;
+      await claimFileUploadIntent(draft.intent,actor,file);
+    }
+    if (draft.action==='abort') {
+      await abortCinemaUpload(file.storageKey,draft.uploadId);
+      return json({aborted:true});
+    }
+    let pending=draft.uploadId;
+    try {
+      if ((await published()).has(draft.id)) return fail('Ce titre est déjà disponible en VR.',409);
+      if (pending) {
+        await completeCinemaUpload(file.storageKey,pending,draft.size);
+        pending=undefined;
+      }
+      await finalizeUploadedFile(file,'nowis-cinema/public-v1/'+draft.id);
+    } finally {
+      if (pending) await abortCinemaUpload(file.storageKey,pending).catch(()=>undefined);
+    }
     return json({id:draft.id},201);
   } catch(error) {
     const response=authRequestErrorResponse(error);

@@ -1,12 +1,15 @@
+import {readSources,exactMatch,duration,transfer} from './transfer.mjs'
 import {groupFiles} from './match.mjs'
 const $=id=>document.getElementById(id)
 const el=(tag,s,css='')=>{const n=document.createElement(tag);n.textContent=s;n.className=css;return n}
 const files=[[],[]],assigned=new Map(),chosen=new Map(),online=new Set()
 let videos=[],groups=new Map(),limit=0,busy=false
-const size=n=>n<1048576?Math.ceil(n/1024)+' ko':(n/1048576).toLocaleString('fr-CA',{maximumFractionDigits:1})+' Mo'
+const size=n=>n>=1073741824&&n%1073741824===0?(n/1073741824)+' Go':n<1048576?Math.ceil(n/1024)+' ko':(n/1048576).toLocaleString('fr-CA',{maximumFractionDigits:1})+' Mo'
 const path=row=>'Dossier '+(row.source+1)+' · '+(row.file.webkitRelativePath||row.file.name)+' · '+size(row.file.size)
 const usable=row=>row.file.size>=4096&&row.file.size<=limit
 function update(){
+  $('launch').disabled=busy||!limit||!window.showDirectoryPicker
+  if(!window.showDirectoryPicker)$('result').textContent='Utilise Chrome ou Edge sur ton PC pour le mode automatique. Le mode manuel reste accessible ci-dessous.'
   $('send').textContent='Publier la sélection ('+chosen.size+')'
   $('send').disabled=busy||!chosen.size||!limit
   $('unique').disabled=busy||!groups.size||!limit
@@ -108,8 +111,62 @@ async function post(body){
   const response=await fetch('/api/vr/cinema',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
   if([401,403].includes(response.status))throw Error('Ouvre Connexion administrateur, connecte-toi au CRM, puis reviens dans cet onglet.')
   const data=await response.json()
-  if(!response.ok)throw Error(data.error||'Dépôt interrompu.')
+  if(!response.ok)throw Object.assign(Error(data.error||'Dépôt interrompu.'),{status:response.status})
   return data
+}
+async function publishOne(id,file,state){
+  const report=message=>{$('current').textContent=state+' · '+size(file.size)+' · '+message}
+  report('Préparation…')
+  await transfer(id,file,post,report)
+  chosen.delete(id)
+  online.add(id)
+}
+let stop=false
+$('stop').onclick=()=>{stop=true;$('stop').disabled=true}
+$('launch').onclick=async()=>{
+  if(busy||!limit)return
+  busy=true;stop=false;render()
+  $('stop').hidden=false;$('stop').disabled=false
+  const result=$('result')
+  result.textContent=''
+  $('current').textContent=''
+  let count=0,review=0
+  try{
+    const parent=await window.showDirectoryPicker({mode:'read',id:'nowis-video',startIn:'videos'})
+    const status=await fetch('/api/vr/cinema?admin=1',{cache:'no-store'})
+    if([401,403].includes(status.status))throw Error('Connecte-toi via Connexion administrateur, puis reviens dans cet onglet.')
+    if(!status.ok)throw Error('Catalogue indisponible. Réessaie dans quelques instants.')
+    for(const id of (await status.json()).ids)online.add(id)
+    result.textContent='Lecture des deux dossiers sur ce PC…'
+    const sources=await readSources(parent,()=>stop)
+    chosen.clear();assigned.clear()
+    sources.forEach((list,i)=>{
+      files[i]=list
+      $('status'+i).textContent=list.length+' MP4'
+    })
+    render()
+    review=groupFiles(files,videos).other.length
+    const candidates=videos.filter(v=>groups.has(v.id)&&!online.has(v.id))
+    for(const [i,v] of candidates.entries()){
+      if(stop)break
+      const rows=groups.get(v.id)
+      const state=(i+1)+' / '+candidates.length+' · '+v.title
+      result.textContent=state+' · contrôle local'
+      if(rows.length!==1||!usable(rows[0])||!exactMatch(v,rows[0].file,await duration(rows[0].file))){
+        review+=rows.length
+        continue
+      }
+      if(stop)break
+      result.textContent='Publication en cours · '+v.title
+      try{await publishOne(v.id,rows[0].file,state);count++}
+      catch(e){if(e.status!==409)throw e;online.add(v.id)}
+    }
+    result.textContent=(stop?'Arrêt demandé. ':'Terminé. ')+count+(count===1?' vidéo publiée':' vidéos publiées')+' · '+review+(review===1?' fichier':' fichiers')+' à vérifier en mode manuel.'
+  }catch(e){
+    result.textContent=count+(count===1?' vidéo publiée. ':' vidéos publiées. ')+(e.name==='AbortError'?'Sélection ou analyse annulée.':e.name==='NotReadableError'?'Vérifie la disponibilité des originaux dans OneDrive.':e.message)
+  }finally{
+    $('current').textContent='';busy=false;$('stop').hidden=true;render()
+  }
 }
 $('send').onclick=async()=>{
   if(!chosen.size||busy)return
@@ -121,14 +178,8 @@ $('send').onclick=async()=>{
   try{
     for(const [id,file] of [...chosen]){
       const state=(count+1)+' / '+total+' · '+videos.find(v=>v.id===id).title
-      $('current').textContent=state+' · vérification…'
-      const draft={id,size:file.size}
-      const {uploadUrl,storageKey,intent}=await post({...draft,action:'prepare'})
-      $('current').textContent=state+' · transfert de '+size(file.size)+'…'
-      const put=await fetch(uploadUrl,{method:'PUT',credentials:'omit',headers:{'Content-Type':'video/mp4'},body:file,referrerPolicy:'no-referrer'})
-      if(!put.ok)throw Error('Transfert refusé par le stockage.')
-      await post({...draft,action:'publish',storageKey,intent})
-      chosen.delete(id);online.add(id);count++
+      await publishOne(id,file,state)
+      count++
     }
     $('current').textContent=count+(count===1?' vidéo publiée':' vidéos publiées')+'. Recharge le salon dans le casque dans une minute.'
   }catch(e){$('current').textContent=count+' sur '+total+' publiées. '+e.message}
@@ -138,7 +189,7 @@ try{
   const res=await fetch('/vr/clips.json')
   videos=(await res.json()).videos
   const status=await fetch('/api/vr/cinema',{cache:'no-store'}).catch(()=>null)
-  if(status?.ok){const data=await status.json();limit=data.limit;data.ids.forEach(id=>online.add(id))}
+  if(status?.ok){const data=await status.json();limit=data.limit;$('capacity').textContent+=' · Maximum '+size(limit)+' par vidéo';data.ids.forEach(id=>online.add(id))}
   else $('notice').textContent='Comparaison locale disponible. Publication indisponible tant que le stockage ne répond pas.'
   render()
 }catch{$('summary').textContent='Catalogue indisponible. Recharge cette page.'}
