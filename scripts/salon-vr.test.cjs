@@ -32,3 +32,23 @@ test('Les vidéos de Nowis Morin ont un titre, une durée et un identifiant YouT
     assert.match(video.duration,/^\d+(:\d{2}){1,2}$/)
   }
 })
+
+test('Une chanson avec version 360 recréée offre le choix VR 360 ou 2D originale', async () => {
+  const {collection, vr360Versions} = await import('../public/vr/library.mjs')
+  const imports = require('../src/lib/cinema-imports.json')
+  for (const [original, variant] of Object.entries(vr360Versions)) {
+    assert.ok(videos.some(v => v.id === original), original)
+    assert.ok(imports.some(v => v.id === variant), variant)
+  }
+  const catalog = [{id: 'n8LPysVfMog', title: 'Un plaster sur l’âme'},
+    {id: 'nowis360001', title: 'Un plaster sur l’âme (VR 360)'}]
+  // Before the 360 file is published, only the 2D clip is offered.
+  let clips = collection(catalog, ['n8LPysVfMog'], [])
+  assert.equal(clips.length, 1)
+  assert.equal(clips[0].vr360, undefined)
+  // Once published, it attaches to the song instead of becoming a second tile.
+  clips = collection(catalog, ['n8LPysVfMog', 'nowis360001'], [])
+  assert.equal(clips.length, 1)
+  assert.equal(clips[0].video, '/api/vr/cinema?id=n8LPysVfMog')
+  assert.equal(clips[0].vr360, '/api/vr/cinema?id=nowis360001')
+})

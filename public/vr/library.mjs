@@ -1,8 +1,19 @@
+// Recreated 360° versions, keyed by the original clip id. The 360 file is
+// published through the same cinema storage under its own id; once the server
+// confirms it, the song offers a choice: new 360 version or original 2D clip.
+// Add one line here (and the matching cinema-imports entry) per new song.
+export const vr360Versions = {
+  'n8LPysVfMog': 'nowis360001', // Un plaster sur l’âme
+}
+
 // Only server-confirmed MP4s and the original in-house films are playable.
 export function collection(catalog, ids, originals) {
   const available = new Set(ids)
-  const published = catalog.filter(v=>available.has(v.id)).map(v=>({
-    ...v, immersive:true, video:'/api/vr/cinema?id='+encodeURIComponent(v.id)
+  const variants = new Set(Object.values(vr360Versions))
+  const published = catalog.filter(v=>available.has(v.id) && !variants.has(v.id)).map(v=>({
+    ...v, immersive:true, video:'/api/vr/cinema?id='+encodeURIComponent(v.id),
+    ...(vr360Versions[v.id] && available.has(vr360Versions[v.id])
+      ? {vr360:'/api/vr/cinema?id='+encodeURIComponent(vr360Versions[v.id])} : {})
   }))
   return [...published.filter(v=>v.id.startsWith("auto-")), ...published.filter(v=>!v.id.startsWith("auto-")), ...originals.map((v,i)=>({...v, id:'nowis-film-'+i,immersive:true}))]
 }
@@ -14,13 +25,15 @@ export function sleeve(item) {
 }
 
 // The three legacy films carry their own synchronized, separate audio track.
-export function mountFilm(host,item) {
+// mode '360' plays the recreated equirectangular version when one exists;
+// the spherical metadata lets headset browsers offer their 360 player.
+export function mountFilm(host,item,mode='2d') {
   const movie=document.createElement('video')
   movie.controls=true;movie.playsInline=true;movie.preload='metadata'
   movie.setAttribute('aria-label',item.title)
-  movie.src=item.video
+  movie.src=mode==='360'&&item.vr360?item.vr360:item.video
   host.replaceChildren(movie)
-  const audio=item.audio?new Audio(item.audio):null
+  const audio=item.audio&&mode!=='360'?new Audio(item.audio):null
   let active=true
   const fail=()=>{
     if(!active)return

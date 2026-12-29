@@ -7,7 +7,7 @@ import { collection, mountFilm, sleeve } from '../../../public/vr/library.mjs';
 import { films } from '../../../public/vr/cinema.js';
 import styles from './Videotheque.module.css';
 
-type Clip = { id: string; title: string; video: string; duration?: string };
+type Clip = { id: string; title: string; video: string; duration?: string; vr360?: string };
 const batch = 16;
 const normalize = (s: string) => s.normalize('NFD').toLowerCase().replace(/œ/g, 'oe')
   .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
@@ -37,6 +37,7 @@ export function Videotheque() {
   const [alphabetical, setAlphabetical] = useState(false);
   const [limit, setLimit] = useState(batch);
   const [index, setIndex] = useState(0);
+  const [mode, setMode] = useState<'2d' | '360'>('2d');
   const dialog = useRef<HTMLDialogElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const stop = useRef<(() => void) | null>(null);
@@ -62,14 +63,15 @@ export function Videotheque() {
   if (alphabetical) results.sort((a, b) => a.title.localeCompare(b.title, 'fr-CA'));
   const count = results.length;
 
-  function play(position: number) {
+  function play(position: number, chosen: '2d' | '360' = '2d') {
     const clip = results[position];
     if (!clip || !host.current || !dialog.current) return;
     if (radio.playing || radio.loading) radio.toggle();
     stop.current?.();
     setIndex(position);
+    setMode(clip.vr360 ? chosen : '2d');
     if (!dialog.current.open) dialog.current.showModal();
-    stop.current = mountFilm(host.current, clip);
+    stop.current = mountFilm(host.current, clip, clip.vr360 ? chosen : '2d');
   }
 
   return (
@@ -119,6 +121,16 @@ export function Videotheque() {
           <h2 id="current-title" aria-live="polite">{results[index]?.title}</h2>
           <button aria-label="Fermer" onClick={() => dialog.current?.close()}><X size={24} /></button>
         </div>
+        {results[index]?.vr360 && (
+          <div className={styles.bar} role="group" aria-label="Choisir la version">
+            <button aria-pressed={mode === '360'} onClick={() => play(index, '360')}>
+              Version VR 360
+            </button>
+            <button aria-pressed={mode === '2d'} onClick={() => play(index, '2d')}>
+              Version 2D originale
+            </button>
+          </div>
+        )}
         <div ref={host} className={styles.video} />
         <div className={styles.bar}>
           <button disabled={count < 2} onClick={() => play((index + count - 1) % count)}>

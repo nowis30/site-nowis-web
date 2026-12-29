@@ -1,6 +1,6 @@
 import { enterRoom } from './room.js?v=9'
 import {reveiller} from './sons.js'
-import {collection,sleeve,mountFilm} from './library.mjs?v=11'
+import {collection,sleeve,mountFilm} from './library.mjs?v=12'
 import {films} from './cinema.js'
 const local=[]
 const requested=new URLSearchParams(location.search).get('jeu')
@@ -94,7 +94,7 @@ function tile(item) {
     frame.append(badge)
     node.href='/vr?jeu='+item.id+'#jeux'
   }
-  if (clip(item)) frame.append(make('span',item.duration?'VR · '+item.duration:'VR'))
+  if (clip(item)) frame.append(make('span',(item.vr360?'VR 360 · ':'VR · ')+(item.duration||'')))
   node.append(frame,make('strong',item.title))
   return node
 }
@@ -116,12 +116,16 @@ function play(item) {
   cursor=playing.findIndex(x=>x.id===item.id)
   showPlayer()
 }
-let stopPlayer=()=>{}
-function showPlayer() {
+let stopPlayer=()=>{},playerMode='2d'
+function showPlayer(mode='2d') {
   const item=playing[cursor]
   if(!item)return
+  playerMode=item.vr360?mode:'2d'
   stopPlayer()
-  stopPlayer=mountFilm($('player'),item)
+  stopPlayer=mountFilm($('player'),item,playerMode)
+  $('versions').hidden=!item.vr360
+  $('version360').setAttribute('aria-pressed',String(playerMode==='360'))
+  $('version2d').setAttribute('aria-pressed',String(playerMode==='2d'))
   $('song').textContent=item.title
   $('return').hidden=!supported
   $('back').disabled=$('forward').disabled=playing.length<2
@@ -129,6 +133,8 @@ function showPlayer() {
 }
 $('forward').onclick=()=>{cursor=(cursor+1)%playing.length;showPlayer()}
 $('back').onclick=()=>{cursor=(cursor+playing.length-1)%playing.length;showPlayer()}
+$('version360').onclick=()=>showPlayer('360')
+$('version2d').onclick=()=>showPlayer('2d')
 $('close').onclick=()=>$('cinema').close()
 $('cinema').onclose=()=>stopPlayer()
 $('return').onclick=()=>{
