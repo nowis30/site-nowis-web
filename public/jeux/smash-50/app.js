@@ -1,20 +1,31 @@
 // Le jeu : sauvegarde, écrans, commandes au doigt, commandes du casque et boucle principale.
 import * as T from './three.js';
 import { JOUEURS, STYLES, CIRCUITS, TOURNOIS, PALETTES, SOULIERS, TABLES, RAYONS, BALLES, BALLE, ENGINS, FOLIES, BLAGUES } from './data.js';
-import { Match, H, DL, DW, creerPyramide, monAdversaire, finDeRonde, nomRonde, cibleRonde, gainRonde } from './engine.js';
+import { Match, choc, caoutchouc, H, DL, DW, creerPyramide, monAdversaire, finDeRonde, nomRonde, cibleRonde, gainRonde } from './engine.js';
 import * as W from './monde.js';
 import { palette, engin, balle, soulier, miniTable } from './objets.js';
 import { son, reveiller, reglage } from './sons.js';
+import { Compte, partieNeuve } from './compte.js';
 import { afficher, cacher, peindre, panneau, survoler, cliquer, vignette, visage } from './menus.js';
 
 const $ = (s) => document.querySelector(s), borne = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, hasard = (l) => l[Math.floor(Math.random() * l.length)];
 const dollars = (n) => n.toLocaleString('fr-CA') + ' $';
 
-// ---------- Sauvegarde, sur l'appareil ----------
-const CLE = 'nowis-smash-50', neuf = () => ({ argent: 0, a: { pal: [0], sou: [0], tab: [0] }, eq: { pal: 0, sou: 0, tab: 0 }, battus: [], cup: null, titres: {}, arc: { diff: 0, balle: '', engin: '', victoires: 0 }, vu: {}, opt: { allure: 1, son: true, repere: true, main: 'right', aide: 0, angle: 0, vx: 0, vy: 0, vz: 0 } });
-let S = neuf();
-try { const d = JSON.parse(localStorage.getItem(CLE)); if (d && d.a) { const n = neuf(); S = { ...n, ...d, a: { ...n.a, ...d.a }, eq: { ...n.eq, ...d.eq }, arc: { ...n.arc, ...d.arc }, opt: { ...n.opt, ...d.opt } }; } } catch { /* première visite */ }
-const garder = () => { try { localStorage.setItem(CLE, JSON.stringify(S)); } catch { /* navigation privée */ } };
+// ---------- Partie et compte ----------
+// La partie (argent, achats, victoires, tournoi) suit le compte Google. Sans compte, elle repart à zéro à chaque visite.
+// Les réglages (son, main, angle de palette) restent sur l'appareil : le casque et le cellulaire n'ont pas les mêmes.
+const CLE = 'nowis-smash-50-reglages', regles = () => ({ allure: 1, son: true, repere: true, main: 'right', aide: 1, angle: 0, vx: 0, vy: 0, vz: 0, aideVue: false });
+let S = { ...partieNeuve(), opt: regles() };
+try { Object.assign(S.opt, JSON.parse(localStorage.getItem(CLE)) || {}); localStorage.removeItem('nowis-smash-50'); } catch { /* navigation privée */ }
+const compte = new Compte({
+  lire: () => { const { opt, ...partie } = S; return partie; },
+  poser: (p) => { S = { ...p, opt: S.opt }; },
+  change: () => { if (ecran?.classe === 'accueil') accueil(); else if (ecran?.compte) ecran.compte(); else if (compte.etat === 'invite') conseil('Ta session est terminée. Reconnecte-toi pour garder ta partie.', 7); },
+});
+const garderReglages = () => { try { localStorage.setItem(CLE, JSON.stringify(S.opt)); } catch { /* navigation privée */ } };
+const garder = () => { garderReglages(); compte.noter(); };
+const connecter = () => { const va = () => { location.href = '/api/ai-music/account/google/start?next=%2Fjeux%2Fsmash-50'; }; const x = R.xr.getSession(); if (x) x.end().then(va, va); else va(); };
+addEventListener('pagehide', () => { compte.envoyer(true); });
 reglage.son = S.opt.son;
 const ouvert = (id) => id === 0 || !!S.titres[id - 1] || !!S.titres[id];
 const rang = () => { let n = 0; while (S.battus.includes(n + 1)) n++; return n; };
@@ -46,11 +57,22 @@ function commencer(m) {
   if (m.type === 'demo') { document.body.dataset.jeu = ''; return; }
   document.body.dataset.jeu = m.type; fermer(); pointage(true);
   if (m.type === 'arcade') annoncer(match.balle.nom, match.balle.mot, 2.6); else annoncer(m.nomRonde || 'Défi', `${j.nom} : « ${j.phrase} »`, 2.6);
-  if (!S.vu.aide && !enVR()) { S.vu.aide = 1; garder(); conseil('Glisse ton doigt pour bouger ta palette. Balaye vers le haut pour servir et pour frapper fort.', 9); }
+  if (!S.opt.aideVue && !enVR()) { S.opt.aideVue = true; garderReglages(); conseil('Glisse pour bouger ta palette. Balaye vers le haut : lifté et fort. Vers le bas : coupé. Sur le côté : effet latéral.', 10); }
 }
 const demo = () => { if (mode.type !== 'demo' || !match) commencer({ type: 'demo', niveau: 14 + Math.floor(Math.random() * 30), cible: 11, salle: hasard(['soussol', 'gymnase', 'arena', 'stade']) }); };
 
 // ---------- Événements du match ----------
+// Chaque effet a sa couleur de traînée et son nom à l'écran.
+const EFFETS = { lifte: ['Lifté', '#ff9d1e'], coupe: ['Coupé', '#4cc9f0'], droite: ['Effet à droite', '#d68bff'], gauche: ['Effet à gauche', '#d68bff'], plat: ['', '#ffffff'] };
+const nommer = (d, c) => Math.max(Math.abs(d), Math.abs(c)) < .16 ? 'plat' : Math.abs(c) > Math.abs(d) * 1.15 ? (c > 0 ? 'droite' : 'gauche') : d > 0 ? 'lifte' : 'coupe';
+const couleurEffet = (d, c) => W.teinter(EFFETS[nommer(d, c)][1]);
+let effetT = 0;
+function direEffet(i) {
+  const k = nommer(i.dessus, i.cote), b = $('#effet'), autre = Math.min(Math.abs(i.dessus), Math.abs(i.cote)) > .22 && (k === 'droite' || k === 'gauche') ? (i.dessus > 0 ? ' + lifté' : ' + coupé') : '';
+  let t = i.smash ? 'Smash!' : EFFETS[k][0] + autre; if (i.smash && k !== 'plat') t += ` ${EFFETS[k][0]}`;
+  if (i.qui === 1 && S.opt.repere && !i.service && !i.smash) t = { coupe: 'Balle coupée : balaye vers le haut', droite: 'Dévie à droite : balaye à gauche', gauche: 'Dévie à gauche : balaye à droite', lifte: i.dessus > .4 ? 'Balle liftée : balaye vers le haut' : '', plat: '' }[k];
+  b.hidden = !t; b.textContent = t; b.style.setProperty('--c', EFFETS[k][1]); effetT = 1.1;
+}
 let annonceT = 0, conseilT = 0, vibre = 0;
 function annoncer(a, b = '', t = 1.5) {
   if (mode.type === 'demo') return; annonceT = t; const e = $('#annonce'); e.replaceChildren(Object.assign(document.createElement('b'), { textContent: a }), Object.assign(document.createElement('span'), { textContent: b })); e.classList.remove('va'); void e.offsetWidth; e.classList.add('va');
@@ -71,7 +93,9 @@ const RAISONS = { rate: ['Point!', 'Manqué!'], dehors: ['Dehors!', 'Dehors!'], 
 function evenement(e, i) {
   const muet = mode.type === 'demo', b = match.balle.id;
   if (e === 'frappe') { frappeT = i.qui === 0 ? .16 : 0; if (!muet) { son.coup((i.qui === 0 ? monEngin : sonEngin)?.son, i.force || .3, b); if (i.qui === 0 && navigator.vibrate && !enVR()) try { navigator.vibrate(12); } catch { /* rien */ } } }
+  if (e === 'frappe') couleurEffet(i.dessus, i.cote);
   if (muet) return;
+  if (e === 'frappe') direEffet(i);
   if (e === 'rebond') son.rebond(b);
   if (e === 'saut') son.coup('pop', .2, b);
   if (e === 'filet') son.filet();
@@ -92,11 +116,6 @@ function melanger() {
     if (n % 4 === 0) { if (!S.arc.engin) prendre(hasard(ENGINS.filter((x) => x !== monEngin))); donner(hasard(ENGINS)); }
   }, 1100);
 }
-let envoye = 0;
-function podium() { // le classement du site, comme les autres jeux
-  const n = S.battus.length; if (!n || n === envoye) return; envoye = n;
-  try { void fetch('/api/jeux/podium', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ action: 'score', game: 'smash-50', score: n }) }).catch(() => {}); } catch { /* hors du site */ }
-}
 function fin(gagne) {
   const { j } = mode, sc = `${match.score[0]} à ${match.score[1]}`; let gain = 0, premier = false, champion = null;
   if (gagne && mode.type !== 'arcade' && !S.battus.includes(j.niveau)) { S.battus.push(j.niveau); premier = true; }
@@ -104,7 +123,7 @@ function fin(gagne) {
   if (mode.type === 'coupe') { const t = TOURNOIS[S.cup.id], n = S.cup.rondes.at(-1).length; if (gagne) gain = gainRonde(t.bourse, n); finDeRonde(S.cup, gagne); if (S.cup.rondes.at(-1)[0] === 0 && S.cup.fini) { champion = t; mode.premierTitre = !S.titres[t.id]; S.titres[t.id] = (S.titres[t.id] || 0) + 1; } }
   if (mode.type === 'defi' && gagne) gain = premier ? 20 + j.niveau * 6 : 5 + j.niveau;
   if (mode.type === 'arcade') { gain = gagne ? [30, 90, 260, 800][S.arc.diff] : 5; if (gagne) S.arc.victoires++; }
-  gain = Math.round(gain * bonus); S.argent += gain; garder(); podium();
+  gain = Math.round(gain * bonus); S.argent += gain; garder(); compte.envoyer();
   if (gagne) { son.victoire(); son.foule(1); W.confettis(0, 1.7, -.6, 1.4); W.animer(2.5); } else son.defaite(); eux.reagir(gagne ? -3 : 4); if (gain) setTimeout(son.argent, 900);
   const items = [];
   if (champion) items.push({ l: champion.nom, s: 'Le trophée est à toi!', ton: 'or', d: '1er' });
@@ -112,7 +131,8 @@ function fin(gagne) {
   if (premier) items.push({ l: `Rayé de la liste : ${j.nom}`, s: `${S.battus.length} sur 50`, img: visage(j.niveau) });
   if (champion && mode.premierTitre && TOURNOIS[champion.id + 1]) items.push({ l: 'Nouveau tournoi ouvert', s: TOURNOIS[champion.id + 1].nom });
   if (champion?.id === 14) items.push({ l: 'Champion du monde', s: S.battus.length === 50 ? 'Et les 50 joueurs sont battus. Respect.' : `Il reste ${50 - S.battus.length} joueurs à rayer de ta liste.`, ton: 'or' });
-  if (!gagne) items.push({ l: 'Un petit truc', s: hasard(['Une palette avec plus de contrôle pardonne les coups décentrés.', 'De meilleurs souliers ralentissent la balle qui arrive.', 'Vise le côté où ton adversaire n’est pas.', 'Trop de force sans contrôle, ça sort de la table.', 'Balaye vers le bas pour couper la balle et le ralentir.']) });
+  if (!gagne) items.push({ l: 'Un petit truc', s: hasard(['Une palette avec plus de contrôle pardonne les coups décentrés.', 'De meilleurs souliers te donnent plus de temps pour répondre.', 'Vise le côté où ton adversaire n’est pas.', 'Trop de force sans contrôle, ça sort de la table.', 'Balaye vers le bas pour couper la balle et le mêler.', 'Une balle coupée se relève en balayant vers le haut.', 'Un effet latéral s’annule en balayant du côté contraire.']) });
+  if (compte.etat !== 'connecte') items.push({ l: 'Partie non sauvegardée', s: 'Sans compte, l’argent et les victoires s’effacent en quittant.' });
   const encore = { ...mode };
   if (mode.type === 'coupe') items.push({ l: S.cup.fini ? 'Voir la pyramide finale' : 'Continuer le tournoi', a: () => { quitter(); pyramide(); }, ton: 'rouge' });
   else if (mode.type === 'defi') { if (gagne && j.niveau < 50) items.push({ l: `Défier le niveau ${j.niveau + 1}`, s: JOUEURS[j.niveau].nom, a: () => defi(j.niveau + 1), ton: 'rouge' }); else items.push({ l: 'Prendre ma revanche', a: () => commencer(encore), ton: 'rouge' }); items.push({ l: 'Retour au classement', a: () => { quitter(); classement(); } }); }
@@ -132,11 +152,20 @@ function accueil() {
     { l: 'Les 50 joueurs', s: r < 50 ? `Prochain : ${JOUEURS[r].nom}` : 'Tous battus!', a: classement, d: `${S.battus.length}/50` },
     { l: 'Magasin', s: 'Palettes, souliers, tables', a: () => magasin('pal') },
   ];
-  if (S.cup && !S.cup.fini) items.splice(1, 0, { l: 'Tous les tournois', s: 'Choisir un autre circuit', a: circuits });
+  if (compte.etat === 'invite') items[enVR() ? 'push' : 'unshift']({ l: 'Se connecter avec Google', s: enVR() ? 'Sort de la VR pour ouvrir la connexion' : 'Pour garder ton argent et tes victoires. Sans compte, tu repars à zéro.', a: connecter, ton: 'or' });
+  if (compte.etat === 'panne') items.unshift({ l: 'Compte impossible à joindre', s: 'Cette partie ne sera pas gardée. Touche pour réessayer.', a: () => location.reload(), ton: 'or' });
+  if (S.cup && !S.cup.fini) items.splice(items.findIndex((i) => i.ton === 'rouge') + 1, 0, { l: 'Tous les tournois', s: 'Choisir un autre circuit', a: circuits });
   if (vrPossible && !enVR()) items.push({ l: 'Jouer en VR', s: 'Mets ton casque, prends ta palette', a: entrerVR, ton: 'or' });
   if (enVR()) items.push({ l: 'Sortir de la VR', a: () => R.xr.getSession()?.end() });
+  if (compte.etat === 'connecte') items.push({ l: 'Mon compte', s: compte.sauve ? 'Partie sauvegardée' : 'Sauvegarde en cours', d: '', a: monCompte });
   items.push({ l: 'Comment jouer', a: aide }, { l: 'Réglages', a: () => reglages(accueil) });
-  montrer({ titre: 'Smash 50', sous: 'Le circuit de ping-pong de NOWIS', argent: dollars(S.argent), items, classe: 'accueil' });
+  montrer({ titre: 'Smash 50', sous: compte.etat === 'connecte' ? `Salut ${compte.nom}!` : 'Le circuit de ping-pong de NOWIS', argent: dollars(S.argent), items, classe: 'accueil' });
+}
+function monCompte() {
+  montrer({ titre: 'Mon compte', sous: compte.nom, retour: accueil, colonnes: 1, compte: monCompte, items: [
+    { l: compte.sauve ? 'Partie sauvegardée' : 'Sauvegarde en attente', s: compte.sauve ? 'Connecte-toi avec le même compte Google sur ton cellulaire et dans ton casque pour la retrouver.' : 'La connexion est lente. Le jeu réessaie tout seul, garde la page ouverte.' },
+    { l: 'Podium public', s: compte.pseudo ? `Tu y joues sous le nom ${compte.pseudo}` : 'Choisis un pseudo sur la page Jeux pour y paraître', d: compte.pseudo ? '' : 'Choisir', a: compte.pseudo ? undefined : () => { compte.envoyer(); location.href = '/jeux#podium'; } },
+    { l: 'Se déconnecter', s: 'Ta partie reste gardée dans ton compte', a: async () => { try { await compte.sortir(); } catch { /* la page se recharge de toute façon */ } location.reload(); }, ton: 'noir' }] });
 }
 let circ = null;
 function circuits(k = circ) {
@@ -175,12 +204,12 @@ function magasin(cle, retour) {
   if (typeof retour === 'function') caisse = retour; else if (retour === undefined && ecran?.titre !== 'Magasin') caisse = accueil;
   const { liste } = RAYONS.find((r) => r.cle === cle);
   montrer({
-    titre: 'Magasin', sous: { pal: 'Vitesse, contrôle et effet', sou: 'Plus ils sont bons, plus la balle arrive lentement', tab: 'Une belle table attire les commanditaires' }[cle], argent: dollars(S.argent), retour: caisse,
+    titre: 'Magasin', sous: { pal: 'Vitesse, contrôle et effet', sou: 'Mieux placé, tu forces l’adversaire à frapper moins fort', tab: 'Une belle table attire les commanditaires' }[cle], argent: dollars(S.argent), retour: caisse,
     onglets: RAYONS.map((r) => ({ l: r.nom, on: r.cle === cle, a: () => magasin(r.cle, null) })),
     items: liste.map((o, i) => {
       const a = S.a[cle].includes(i), eq = S.eq[cle] === i;
       return {
-        l: o.nom, s: cle === 'pal' ? `Vitesse ${sur100(o.vit)}, contrôle ${sur100(o.ctl)}, effet ${sur100(o.eff)}` : cle === 'sou' ? `${o.tempo ? `Balle ralentie de ${Math.round(o.tempo * 100)} % · ` : ''}${o.mot}` : `${o.bonus ? `+${Math.round(o.bonus * 100)} % d’argent · ` : ''}${o.mot}`,
+        l: o.nom, s: cle === 'pal' ? `Vitesse ${sur100(o.vit)}, contrôle ${sur100(o.ctl)}, effet ${sur100(o.eff)}` : cle === 'sou' ? `${o.tempo ? `+${Math.round(o.tempo * 100)} % de temps · ` : ''}${o.mot}` : `${o.bonus ? `+${Math.round(o.bonus * 100)} % d’argent · ` : ''}${o.mot}`,
         d: eq ? 'En main' : a ? 'Prendre' : dollars(o.prix), ton: eq ? 'or' : a ? 'vert' : '', off: !a && S.argent < o.prix,
         img: vignette(cle + i, () => cle === 'pal' ? palette(o) : cle === 'sou' ? soulier(o.col) : miniTable(o), cle === 'pal' ? 1.75 : cle === 'sou' ? 1.4 : 1.25, cle === 'pal' ? [0, -.35, -.5] : cle === 'sou' ? [.3, 1.05, 0] : [.65, .55, 0], cle === 'pal' ? .08 : 0),
         a: () => { if (!a) { S.argent -= o.prix; S.a[cle].push(i); son.argent(); } S.eq[cle] = i; garder(); if (cle === 'tab') { W.poserTable(o); if (match) W.hauteurFilet(match.filet); } if (cle === 'pal' && match && !monEngin) prendre(null); magasin(cle, null); },
@@ -200,21 +229,22 @@ function arcade(v = coin) {
 }
 function jouerArcade() { const f = [7, 18, 30, 44][S.arc.diff]; commencer({ type: 'arcade', niveau: borne(f + Math.floor(Math.random() * 11) - 5, 1, 50), force: f, cible: 7, salle: 'arcade' }); }
 function reglages(retour) {
-  const o = S.opt, suite = (k, l) => () => { o[k] = l[(l.findIndex(([v]) => v === o[k]) + 1) % l.length][0]; garder(); reglage.son = o.son; if (match) match.allure = o.allure; reglages(retour); }, nom = (k, l) => (l.find(([v]) => v === o[k]) || l[0])[1];
-  const A = [[.85, 'Relax'], [1, 'Normale'], [1.12, 'Rapide']], B = [[true, 'Oui'], [false, 'Non']], M = [['right', 'Droite'], ['left', 'Gauche']], D = [[0, 'Facile'], [.45, 'Moyenne'], [1, 'Réaliste']], G = [[0, 'Droit'], [15, '15° vers l’avant'], [30, '30° vers l’avant'], [-15, '15° vers l’arrière'], [-30, '30° vers l’arrière']];
+  const o = S.opt, suite = (k, l) => () => { o[k] = l[(l.findIndex(([v]) => v === o[k]) + 1) % l.length][0]; garderReglages(); reglage.son = o.son; if (match) match.allure = o.allure; reglages(retour); }, nom = (k, l) => (l.find(([v]) => v === o[k]) || l[0])[1];
+  const A = [[.85, 'Relax'], [1, 'Normale'], [1.12, 'Rapide']], B = [[true, 'Oui'], [false, 'Non']], M = [['right', 'Droite'], ['left', 'Gauche']], D = [[1, 'Réaliste'], [.5, 'Coup de pouce'], [0, 'Facile']], G = [[0, 'Droit'], [15, '15° vers l’avant'], [30, '30° vers l’avant'], [-15, '15° vers l’arrière'], [-30, '30° vers l’arrière']];
   montrer({ titre: 'Réglages', retour, colonnes: 1, items: [
-    { l: 'Vitesse de la balle', s: 'Baisse-la si c’est trop vite pour toi', d: nom('allure', A), a: suite('allure', A) }, { l: 'Son', d: nom('son', B), a: suite('son', B) }, { l: 'Montrer où la balle va rebondir', d: nom('repere', B), a: suite('repere', B) },
-    { l: 'VR : main qui tient la palette', s: 'Ou serre la poignée de l’autre manette', d: nom('main', M), a: suite('main', M) }, { l: 'VR : visée', s: 'Facile aide la balle à tomber sur la table', d: nom('aide', D), a: suite('aide', D) }, { l: 'VR : angle de la palette', d: nom('angle', G), a: suite('angle', G) },
-    { l: 'Recommencer à zéro', s: 'Efface l’argent, les achats et les victoires', a: () => montrer({ titre: 'Tout effacer?', sous: 'On ne peut pas revenir en arrière', retour: () => reglages(retour), colonnes: 1, items: [{ l: 'Non, je garde tout', a: () => reglages(retour), ton: 'or' }, { l: 'Oui, tout effacer', a: () => { S = neuf(); garder(); W.poserTable(TABLES[0]); quitter(); accueil(); }, ton: 'noir' }] }) }] }, true);
+    { l: 'Rythme du jeu', s: 'En VR, la gravité reste vraie : c’est l’adversaire qui frappe moins fort', d: nom('allure', A), a: suite('allure', A) }, { l: 'Son', d: nom('son', B), a: suite('son', B) }, { l: 'Montrer où la balle va rebondir', d: nom('repere', B), a: suite('repere', B) },
+    { l: 'VR : main qui tient la palette', s: 'Ou serre la poignée de l’autre manette', d: nom('main', M), a: suite('main', M) }, { l: 'VR : physique', s: 'Réaliste : aucun coup de pouce. L’effet reste toujours vrai', d: nom('aide', D), a: suite('aide', D) }, { l: 'VR : angle de la palette', d: nom('angle', G), a: suite('angle', G) },
+    { l: 'Recommencer à zéro', s: 'Efface l’argent, les achats et les victoires, sur tous tes appareils', a: () => montrer({ titre: 'Tout effacer?', sous: 'On ne peut pas revenir en arrière', retour: () => reglages(retour), colonnes: 1, items: [{ l: 'Non, je garde tout', a: () => reglages(retour), ton: 'or' }, { l: 'Oui, tout effacer', a: () => { S = { ...partieNeuve(), opt: S.opt }; compte.recommencer(); W.poserTable(TABLES[0]); quitter(); accueil(); }, ton: 'noir' }] }) }] }, true);
 }
 function aide() {
   montrer({ titre: 'Comment jouer', retour: accueil, colonnes: 1, items: [
-    { l: 'Bouger', s: 'Sur cellulaire, glisse ton doigt : la palette suit au-dessus. À l’ordinateur, bouge la souris. En VR, c’est ta vraie main.' }, { l: 'Frapper', s: 'La balle repart toute seule si ta palette est au bon endroit. Balaye vers le haut au contact pour frapper fort, vers les côtés pour viser, vers le bas pour la couper.' }, { l: 'Servir', s: 'Balaye vers le haut ou touche l’écran. En VR, frappe la balle qui flotte devant toi.' },
-    { l: 'Gagner', s: 'Chaque tournoi est une pyramide. Tu affrontes ceux qui gagnent leur match. Deux points d’avance pour finir.' }, { l: 'En VR', s: `${vrPossible ? 'Touche « Jouer en VR » au menu.' : 'Ouvre nowis.store/jeux/smash-50 dans le navigateur de ton casque.'} Le bâton de la manette te déplace, les boutons A, B, X ou Y mettent en pause.` }] });
+    { l: 'Bouger', s: 'Sur cellulaire, glisse ton doigt : la palette suit au-dessus. À l’ordinateur, bouge la souris. En VR, c’est ta vraie main.' }, { l: 'Lifté', s: 'Balaye vers le haut au contact. La balle plonge, puis part vite vers l’avant après le rebond.' }, { l: 'Coupé', s: 'Balaye vers le bas. La balle flotte, reste basse et tombe dans le filet de celui qui répond mal.' }, { l: 'Effet latéral', s: 'Balaye vers la droite ou la gauche. La balle courbe dans l’air et dévie sur la palette adverse. En diagonale, tu mélanges deux effets.' }, { l: 'Smash', s: 'Balle haute et gros coup vers le haut. L’effet dépend de l’endroit où la balle touche ta palette.' },
+    { l: 'Répondre à un effet', s: 'Coupée : balaye vers le haut. Liftée : vers le haut aussi, sinon elle sort. Latérale : balaye du côté contraire. La traînée te le montre : orange liftée, bleue coupée, mauve latérale.' }, { l: 'Servir', s: 'Balaye ou touche l’écran, avec l’effet que tu veux. En VR, la balle est dans ton autre main : lève-la, lâche-la avec la gâchette et frappe.' },
+    { l: 'Gagner', s: 'Chaque tournoi est une pyramide. Tu affrontes ceux qui gagnent leur match. Deux points d’avance pour finir.' }, { l: 'En VR', s: `La gravité, l’air et la rotation sont réels. Ferme ta palette sur une balle liftée, ouvre-la sous une balle coupée, frotte la balle pour lui donner de l’effet. ${vrPossible ? 'Touche « Jouer en VR » au menu.' : 'Ouvre nowis.store/jeux/smash-50 dans le navigateur de ton casque.'} Le bâton de la manette te déplace, les boutons A, B, X ou Y mettent en pause.` }] });
 }
 function mettrePause() { if (!match || mode.type === 'demo' || match.phase === 'fini' || pause) return; pause = true; montrer({ titre: 'Pause', sous: `${match.score[0]} à ${match.score[1]} contre ${mode.j.nom}`, colonnes: 1, classe: 'fin', items: [{ l: 'Continuer', a: () => { pause = false; fermer(); }, ton: 'rouge' }, { l: 'Réglages', a: () => reglages(() => { pause = false; mettrePause(); }) }, { l: 'Quitter le match', s: mode.type === 'coupe' ? 'Le match sera à recommencer, ta place reste gardée' : 'Sans gain', a: () => { const c = mode.type; quitter(); (c === 'coupe' ? pyramide : c === 'defi' ? classement : arcade)(); } }] }); }
 $('#pause').onclick = mettrePause;
-document.addEventListener('visibilitychange', () => { if (document.hidden) mettrePause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { mettrePause(); compte.envoyer(true); } else if (ecran && mode.type === 'demo') compte.rafraichir(); });
 
 // ---------- Cadrage ----------
 let distance = 3, coince = false;
@@ -233,12 +263,18 @@ const suivre = (e) => { doigt.x = e.clientX / innerWidth * 2 - 1; doigt.y = 1 - 
 function geste() { const a = doigt.trace, n = a.at(-1), t = performance.now(); if (a.length < 2 || t - n.t > 110) return [0, 0]; const d = Math.max(.03, (n.t - a[0].t) / 1000), k = Math.min(innerHeight, innerWidth * 1.6); return [(n.x - a[0].x) / d / k, -(n.y - a[0].y) / d / k]; }
 vue.addEventListener('pointerdown', (e) => { reveiller(); doigt.bas = true; doigt.trace = []; suivre(e); doigt.depart = { x: e.clientX, y: e.clientY }; try { vue.setPointerCapture(e.pointerId); } catch { /* rien */ } });
 vue.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || doigt.bas) suivre(e); });
-const leve = (e) => { if (doigt.bas && doigt.depart && Math.hypot(e.clientX - doigt.depart.x, e.clientY - doigt.depart.y) < 14) servir(0, .3); doigt.bas = false; };
+const leve = (e) => { if (doigt.bas && doigt.depart) { if (Math.hypot(e.clientX - doigt.depart.x, e.clientY - doigt.depart.y) < 14) servir(0, .3); else servirGeste(.5); } doigt.bas = false; };
+const servirGeste = (seuil) => { const c = lireGeste(); if (Math.hypot(c.gx, c.gy) > seuil) servir(borne(c.gx * .5, -1, 1), c.force, c.effet, c.cote); };
 vue.addEventListener('pointerup', leve); vue.addEventListener('pointercancel', () => { doigt.bas = false; });
 addEventListener('pointerdown', reveiller); addEventListener('touchend', reveiller);
 const touches = new Set();
 addEventListener('keydown', (e) => { if (ecran) return; touches.add(e.key); if (e.key === ' ') { e.preventDefault(); servir(0, .4); } if (e.key === 'Escape' || e.key === 'p') mettrePause(); }); addEventListener('keyup', (e) => touches.delete(e.key));
-function servir(x, f) { if (match && !pause && mode.type !== 'demo' && match.phase === 'service' && match.qui === 0 && match.t > .35) match.monCoup({ x, force: f, effet: 0 }); }
+function servir(x, f, effet = 0, cote = 0) { if (match && !pause && mode.type !== 'demo' && match.phase === 'service' && match.qui === 0 && match.t > .35) match.monCoup({ x, force: f, effet, cote }); }
+// Le geste devient force et effet : haut = lifté, bas = coupé, côté = effet latéral.
+function lireGeste() {
+  const [gx, gy] = geste(), haut = Math.max(0, gy), bas = Math.max(0, -gy);
+  return { gx, gy, force: bas > .6 ? .22 : borne((Math.hypot(gx * .6, haut) - .25) / 2.6, .08, 1), effet: bas > .6 ? -borne(bas / 2, .3, 1) : borne(haut / 2.4, 0, 1) * .85, cote: Math.abs(gx) > .45 ? borne(gx / 1.8, -1, 1) : 0 };
+}
 
 const rayon = new T.Raycaster(), ndc = new T.Vector2(), but = new T.Vector3(0, 1, 1.5); let frappeT = 0, zPal = 1.5, visBot = 0;
 const rayonFrappe = () => .19 * match.palette.taille * (match.folie === 'mini' ? 1.5 : 1) + match.r * .6;
@@ -251,16 +287,17 @@ function jouerDoigt(dt) {
     ndc.set(doigt.x, borne(doigt.y + (doigt.tactile ? 120 / innerHeight : 0), -1, 1)); rayon.setFromCamera(ndc, cam); const o = rayon.ray.origin, d = rayon.ray.direction, t = (zPal - o.z) / d.z;
     let x = borne((o.x + d.x * t) * 1.3, -1.35, 1.35), y = borne(o.y + d.y * t, .8, 1.5); if (vient) y = lerp(y, a.y, .85); else if (match.phase === 'jeu') y = lerp(y, .92, .7); else if (match.phase === 'service' && match.qui === 0) { x = lerp(x, .18, .5); y = lerp(y, .95, .8); }
     but.x += (x - but.x) * Math.min(1, dt * 26); but.y += (y - but.y) * Math.min(1, dt * 18);
-    const [gx, gy] = geste(); if (gy > .75 && doigt.trace.length > 2) servir(borne(gx / gy, -1, 1), borne(gy / 3, 0, 1));
+    if (doigt.trace.length > 2 && geste()[1] > .75) servirGeste(.75);
   }
   match.moiX = but.x; const p = match.p;
   if (vient && match.attend === 'pris' && p.z >= a.z - .03 && p.z < a.z + .4) {
     const dx = p.x - but.x, dy = (p.y - but.y) * .45, r = rayonFrappe(), q = Math.hypot(dx, dy) / r;
     if (q < 1) {
-      if (bot) { match.monCoup({ x: Math.random() * 1.8 - .9, force: Math.random() * .6, effet: .3, qualite: 1 }); visBot = (Math.random() - .5) * .22; }
+      if (bot) { match.monCoup({ x: Math.random() * 1.8 - .9, force: Math.random() * .6, effet: Math.random() * 1.3 - .5, cote: Math.random() < .3 ? Math.random() * 1.6 - .8 : 0, qualite: 1 }); visBot = (Math.random() - .5) * .22; }
       else {
-        const [gx, gy] = geste(), haut = Math.max(0, gy), bas = Math.max(0, -gy), f = borne((Math.hypot(gx, haut) - .25) / 2.6, 0, 1);
-        match.monCoup({ x: borne(gx * .75 + dx / r * .5 - p.x * .35, -1, 1), force: Math.max(.1, bas > .8 ? .2 : f), effet: bas > .8 ? -borne(bas / 2.2, .3, 1) : f * .9, cote: Math.abs(gx) > .7 ? borne(gx * .4, -1, 1) : 0, qualite: 1 - q * q * .8 });
+        const c = lireGeste(), smash = c.force > .6 && p.y > 1.12;
+        // Sur un smash, l'effet vient de l'endroit où la balle touche la palette.
+        match.monCoup({ x: borne(c.gx * .5 + dx / r * .5 - p.x * .35, -1, 1), force: c.force, effet: c.effet, cote: borne(c.cote + (smash ? dx / r * .7 : 0), -1, 1), qualite: 1 - q * q * .8 });
       }
     }
   }
@@ -274,8 +311,8 @@ const manettes = [0, 1].map((i) => {
   const l = new T.Mesh(new T.CylinderGeometry(.003, .003, 1, 6), new T.MeshBasicMaterial({ color: '#ffd23f' })); l.geometry.translate(0, .5, 0); l.rotation.x = -Math.PI / 2; l.visible = false; c.add(l);
   const m = { c, g, l, cote: '', source: null, bouton: false };
   c.addEventListener('connected', (e) => { m.source = e.data; m.cote = e.data.handedness; }); c.addEventListener('disconnected', () => { m.source = null; });
-  c.addEventListener('selectstart', () => { reveiller(); const uv = pointer(m); if (uv) cliquer(uv); });
-  c.addEventListener('squeezestart', () => { if (m.cote && m.cote !== 'none' && m.cote !== S.opt.main) { S.opt.main = m.cote; garder(); frais = false; } });
+  c.addEventListener('selectstart', () => { reveiller(); const uv = pointer(m); if (uv) cliquer(uv); else lancerBalle(m); });
+  c.addEventListener('squeezestart', () => { if (m.cote && m.cote !== 'none' && m.cote !== S.opt.main) { S.opt.main = m.cote; garderReglages(); frais = false; } });
   return m;
 });
 const rm = new T.Matrix4(), base = new T.Matrix4().makeBasis(new T.Vector3(0, -1, 0), new T.Vector3(0, 0, -1), new T.Vector3(1, 0, 0)), inc = new T.Matrix4();
@@ -286,41 +323,57 @@ async function entrerVR() {
 }
 R.xr.addEventListener('sessionstart', () => { W.ombres(false); R.xr.setFoveation?.(.8); cam.clearViewOffset(); reveiller(); if (match) match.vr = true; frais = false; tailles(); if (ecran) (ecran.classe === 'accueil' ? accueil() : montrer(ecran)); });
 R.xr.addEventListener('sessionend', () => { W.ombres(true); session = null; socle.position.set(0, 0, 0); if (match) match.vr = false; manettes.forEach((m) => { m.l.visible = false; }); annonce3d.visible = false; tailles(); if (mode.type !== 'demo' && !ecran) { cadrer(); mettrePause(); } else if (ecran?.classe === 'accueil') accueil(); else if (ecran) montrer(ecran); });
-const pm = new T.Vector3(), n0 = new T.Vector3(), vp = new T.Vector3(), av = new T.Vector3(), avB = new T.Vector3(), loc = new T.Vector3(), qm = new T.Quaternion(), hist = []; let frais = false, avN = 0, delaiVR = 0;
+const pm = new T.Vector3(), n0 = new T.Vector3(), vp = new T.Vector3(), loc = new T.Vector3(), qm = new T.Quaternion(), qi = new T.Quaternion(), pa = new T.Vector3(), qa = new T.Quaternion(), bA = new T.Vector3(), tp = new T.Vector3();
+// Les dernières positions de la palette et de la main libre : la vitesse du point touché vient de là, poignet compris.
+const passePal = [], passeMain = []; let frais = false, delaiVR = 0, horlogeVR = 0;
+const libre = () => manettes.find((m) => m.source && m.cote !== S.opt.main && m.source.gripSpace);
+function lancerBalle(m) {
+  if (!match || pause || panneau.visible || m !== libre() || match.phase !== 'service' || match.qui !== 0 || match.lance || S.opt.aide === 0) return;
+  const a = passeMain[0], b = passeMain.at(-1), t = b && a ? b.t - a.t : 0; // un lancer d'au moins 25 cm, comme au vrai jeu
+  match.lancer(t > 0 ? { x: borne((b.p.x - a.p.x) / t, -1, 1), y: borne((b.p.y - a.p.y) / t, 2.3, 5), z: borne((b.p.z - a.p.z) / t, -1, 1) } : { x: 0, y: 2.3, z: 0 }); pulse(m, .3);
+}
 function jouerVR(dt) {
-  const o = S.opt; socle.position.set(o.vx, o.vy, DL + .62 + o.vz);
+  const o = S.opt; horlogeVR += dt; socle.position.set(o.vx, o.vy, DL + .62 + o.vz);
   for (const m of manettes) {
-    const gp = m.source?.gamepad; if (gp) { const ax = gp.axes, x = ax[2] ?? ax[0] ?? 0, y = ax[3] ?? ax[1] ?? 0; if (Math.abs(x) > .25) o.vx = borne(o.vx + x * dt * .7, -1.2, 1.2); if (Math.abs(y) > .25) o.vz = borne(o.vz + y * dt * .7, -.5, 1.5); const b = !!(gp.buttons[4]?.pressed || gp.buttons[5]?.pressed); if (b && !m.bouton) { garder(); mettrePause(); } m.bouton = b; }
+    const gp = m.source?.gamepad; if (gp) { const ax = gp.axes, x = ax[2] ?? ax[0] ?? 0, y = ax[3] ?? ax[1] ?? 0; if (Math.abs(x) > .25) o.vx = borne(o.vx + x * dt * .7, -1.2, 1.2); if (Math.abs(y) > .25) o.vz = borne(o.vz + y * dt * .7, -.5, 1.5); const b = !!(gp.buttons[4]?.pressed || gp.buttons[5]?.pressed); if (b && !m.bouton) { garderReglages(); mettrePause(); } m.bouton = b; }
     m.l.visible = panneau.visible && !!m.source;
   }
   if (panneau.visible) { let uv = null; for (const m of manettes) uv = pointer(m) || uv; survoler(uv); }
+  // La balle attend dans la main libre pour le service.
+  const ml = libre(); match.enMain = !!ml && o.aide > 0;
+  if (ml) { ml.g.updateWorldMatrix(true, false); tp.setFromMatrixPosition(ml.g.matrixWorld); passeMain.push({ p: tp.clone(), t: horlogeVR }); while (passeMain.length > 6) passeMain.shift(); if (match.enMain) match.tenir({ x: tp.x, y: tp.y + .06, z: tp.z - .03 }); }
   const mt = manettes.find((m) => m.source && m.cote === o.main) || manettes.find((m) => m.source); if (!mt) { frais = false; return; }
-  mt.g.updateWorldMatrix(true, false); main.matrixAutoUpdate = true;
+  mt.g.updateWorldMatrix(true, false);
   inc.makeRotationY(-o.angle * Math.PI / 180); rm.copy(mt.g.matrixWorld).multiply(inc).multiply(base); rm.decompose(pm, qm, vp); n0.set(0, 0, 1).applyQuaternion(qm);
   pm.add(vp.set(0, .135 * main.scale.x, 0).applyQuaternion(qm)); main.position.copy(pm); main.quaternion.copy(qm);
-  hist.push(pm.x, pm.y, pm.z, dt); if (hist.length > 16) hist.splice(0, 4);
-  if (!frais) { hist.length = 0; hist.push(pm.x, pm.y, pm.z, dt); frais = true; avB.copy(match.p); av.copy(pm); return; }
-  let som = 0; for (let i = 4; i < hist.length; i += 4) som += hist[i + 3]; vp.set(pm.x - hist[0], pm.y - hist[1], pm.z - hist[2]).divideScalar(som || 1);
-  match.moiX = pm.x; delaiVR -= dt;
-  // La balle a-t-elle traversé la palette depuis la dernière image?
-  loc.copy(match.p).sub(pm); const d1 = loc.dot(n0), plan = loc.addScaledVector(n0, -d1).length(); const rel = av.sub(avB).multiplyScalar(-1), d0 = rel.dot(n0);
-  const A = 1 - o.aide, zone = (.085 * match.palette.taille * main.scale.x / 1.12 + match.r + .035 * A), touche = plan < zone && (d0 * d1 < 0 || Math.abs(d1) < match.r + .02 + .02 * A);
-  av.copy(pm); avB.copy(match.p); if (!touche || delaiVR > 0 || pause) return;
-  const force = borne((vp.length() - .5) / 5, 0, 1), mienne = match.phase === 'service' && match.qui === 0;
-  if (mienne) { if (vp.z > -.35 || match.t < .3) return; match.monCoup({ x: borne(vp.x / -vp.z, -1, 1), force, effet: 0 }); return pulse(mt, .5); }
-  if (match.phase !== 'jeu' || !match.versMoi || match.attend !== 'pris') return;
-  if (d1 < 0 ? true : false) n0.negate(); const vb = match.v, k = (1 + .8) * ((vb.x - vp.x) * n0.x + (vb.y - vp.y) * n0.y + (vb.z - vp.z) * n0.z);
-  const brut = { x: vb.x - k * n0.x, y: vb.y - k * n0.y, z: vb.z - k * n0.z }; delaiVR = .25; pulse(mt, .4 + force * .6);
-  const top = borne(vp.y / 3.2, -1, 1) * lerp(.35, 1, match.palette.eff), cote = borne(vp.x / 5, -1, 1) * match.palette.eff;
-  if (brut.z > -.5 && A < .9) return match.coupLibre(brut, 0, 0, force);
-  const pente = borne(brut.x / Math.max(.8, -brut.z), -2, 2); let tx = match.p.x + pente * (match.p.z + .95); tx = Math.abs(tx) < 1.25 ? tx * .52 : Math.sign(tx) * (Math.abs(tx) < 1.8 ? .66 : .95);
-  const T0 = lerp(.64, lerp(.46, .3, match.palette.vit), force), v = match.viser(tx, -lerp(.72, 1.08, force), T0, top, cote), g = o.aide;
-  match.coupLibre({ x: lerp(v.x, brut.x, g), y: lerp(v.y, brut.y, g), z: lerp(v.z, brut.z, g) }, top, cote, force);
+  if (!frais) { passePal.length = 0; frais = true; bA.copy(match.p); }
+  const avant = passePal.at(-1); passePal.push({ p: pm.clone(), q: qm.clone(), t: horlogeVR }); while (passePal.length > 5) passePal.shift();
+  match.moiX = pm.x; delaiVR -= dt; const b0 = loc.copy(bA); bA.copy(match.p); if (!avant || pause || delaiVR > 0) return;
+  // La balle a-t-elle traversé la palette depuis la dernière image? On compare dans le repère de la palette.
+  const d0 = tp.copy(b0).sub(avant.p).dot(vp.set(0, 0, 1).applyQuaternion(avant.q)); loc.copy(match.p).sub(pm); const d1 = loc.dot(n0);
+  const pointX = loc.addScaledVector(n0, -d1), R0 = match.r, zone = .085 * match.palette.taille * main.scale.x / 1.12 + R0 * .6 + .035 * (1 - o.aide);
+  if (pointX.length() > zone || !(d0 * d1 < 0 || Math.abs(d1) < R0 + .004)) return;
+  const cote = d0 * d1 < 0 ? Math.sign(d0) : Math.sign(d1) || 1; n0.multiplyScalar(cote);
+  // Vitesse du point exact du caoutchouc touché, avec le coup de poignet.
+  const vieux = passePal[0], ecoule = horlogeVR - vieux.t; if (ecoule <= 0) return;
+  pa.copy(pointX).applyQuaternion(qi.copy(qm).invert()); tp.copy(pa).applyQuaternion(qa.copy(vieux.q)).add(vieux.p); vp.copy(pointX).add(pm).sub(tp).divideScalar(ecoule);
+  const force = borne((vp.length() - .5) / 6, 0, 1), service = match.phase === 'service' && match.qui === 0;
+  if (service && o.aide === 0) { if (vp.z > -.35 || match.t < .3) return; match.monCoup({ x: borne(vp.x / -vp.z, -1, 1), force, effet: borne(vp.y / 4, -1, 1), cote: borne(vp.x / 5, -1, 1) }); delaiVR = .25; return pulse(mt, .5); }
+  if (service ? match.t < .3 || (match.enMain && !match.lance) : match.phase !== 'jeu' || !match.versMoi || match.attend !== 'pris') return;
+  // Contact réel : la balle repart selon l'angle, la vitesse et le frottement du caoutchouc, avec la rotation qu'elle avait déjà.
+  const c = caoutchouc(match.palette), v = { ...match.v }, w = { ...match.w }; if (!choc(v, w, n0, vp, R0, c.e, c.mu, c.grip)) return;
+  tp.copy(pm).add(pointX).addScaledVector(n0, R0 + .006); match.p.x = tp.x; match.p.y = tp.y; match.p.z = tp.z; bA.copy(match.p); delaiVR = .25; pulse(mt, .3 + force * .7);
+  const A = service ? 0 : 1 - o.aide;
+  if (A > 0 && v.z < -.8) { // coup de pouce : on rapproche la trajectoire de la table, sans toucher à la rotation
+    const pente = borne(v.x / -v.z, -2, 2); let tx = match.p.x + pente * (match.p.z + .95); tx = Math.abs(tx) < 1.25 ? tx * .52 : Math.sign(tx) * (Math.abs(tx) < 1.8 ? .66 : .95);
+    const u = match.viser(tx, -lerp(.72, 1.08, force), borne((match.p.z + .95) / Math.hypot(v.x, v.z), .24, .66), w); for (const k of ['x', 'y', 'z']) v[k] = lerp(v[k], u[k], A);
+  }
+  match.coupLibre(v, w, force);
 }
 function pulse(m, f) { try { m.source?.gamepad?.hapticActuators?.[0]?.pulse(f, 45); } catch { /* rien */ } }
 
 // ---------- Boucle ----------
-let avant = 0, tourne = 0; const oeil = new T.Vector3();
+let avant = 0, tourne = 0; const oeil = new T.Vector3(), qRot = new T.Quaternion(), axe = new T.Vector3();
 function image(t) {
   const dt = Math.min(.05, (t - avant) / 1000 || .016); avant = t; const vr = enVR(); tourne += dt;
   if (match) {
@@ -328,15 +381,18 @@ function image(t) {
   }
   if (match) {
     const { p, lui } = match, vis = match.phase !== 'fini' && p.y > -1; laBalle.visible = vis; laBalle.position.set(p.x, p.y, p.z);
-    const s = match.balle.id === 'ping' ? 1 : 1; laBalle.scale.setScalar(s); if (match.phase === 'jeu' || match.phase === 'point') { laBalle.rotation.x += match.v.z * dt * 2.2; laBalle.rotation.y += match.v.x * dt * 2 + dt * match.cote * 4; } else laBalle.rotation.set(0, tourne, 0);
-    if (match.meche && match.phase === 'jeu') { laBalle.scale.setScalar(1 + Math.max(0, Math.sin(tourne * (match.meche < 2 ? 34 : 12))) * .22); vibre -= dt; if (vibre <= 0) { son.tic(); vibre = match.meche < 2 ? .13 : .45; } }
+    const gros = match.balle.id === 'ping' && !vr ? 1.35 : 1; laBalle.scale.setScalar(gros);
+    // La vraie rotation, ralentie à l'affichage : à 60 tours par seconde, l'œil n'y verrait rien.
+    if (match.phase !== 'service' || match.lance) { const { w } = match, k = Math.hypot(w.x, w.y, w.z); if (k > .1) laBalle.quaternion.premultiply(qRot.setFromAxisAngle(axe.set(w.x / k, w.y / k, w.z / k), Math.min(k * .11, 34) * dt)); }
+    else laBalle.quaternion.setFromAxisAngle(axe.set(0, 1, 0), tourne);
+    if (match.meche && match.phase === 'jeu') { laBalle.scale.setScalar(gros + Math.max(0, Math.sin(tourne * (match.meche < 2 ? 34 : 12))) * .22); vibre -= dt; if (vibre <= 0) { son.tic(); vibre = match.meche < 2 ? .13 : .45; } }
     W.tracer(p, match.r, match.phase === 'jeu'); const sur = Math.abs(p.x) < DW && Math.abs(p.z) < DL && p.y > H - .05; W.ombreBalle.visible = vis; W.ombreBalle.position.set(p.x, sur ? H + .003 : .006, p.z); W.ombreBalle.scale.setScalar(match.r * (1.15 + Math.max(0, p.y - (sur ? H : 0)) * .5));
     const rb = match.arrivee?.rebond; W.cible.visible = !!(S.opt.repere && mode.type !== 'demo' && match.versMoi && rb && match.attend !== 'pris'); if (rb) { W.cible.position.x = rb.x; W.cible.position.z = rb.z; }
     if (match.folie === 'filet') W.hauteurFilet(match.filet);
     eux.maj(dt, lui.x, lui.vx, lui.mx, lui.my, lui.mz); main.visible = !(vr && panneau.visible);
     W.tableau.visible = vr && mode.type !== 'demo' && !ecran;
   }
-  annonceT -= dt; if (annonceT < 0) $('#annonce').classList.remove('va'); annonce3d.visible = vr && annonceT > 0 && !panneau.visible; if (conseilT > 0 && (conseilT -= dt) <= 0) $('#conseil').hidden = true;
+  annonceT -= dt; if (annonceT < 0) $('#annonce').classList.remove('va'); annonce3d.visible = vr && annonceT > 0 && !panneau.visible; if (effetT > 0 && (effetT -= dt) <= 0) $('#effet').hidden = true; if (conseilT > 0 && (conseilT -= dt) <= 0) $('#conseil').hidden = true;
   W.majMonde(dt);
   if (!vr) {
     if (ecran && mode.type === 'demo') { const a = Math.sin(tourne * .13) * .75 + .55, d = innerWidth < innerHeight ? 5 : 4.1; cam.position.set(Math.sin(a) * d * .62, 2.15, Math.cos(a) * d * .8); cam.lookAt(0, .95, -.35); }
@@ -347,8 +403,9 @@ function image(t) {
 }
 function autoVR() { const a = match.arrivee; if (match.phase === 'service' && match.qui === 0 && match.t > .9) match.monCoup({ x: Math.random() - .5, force: .3, effet: 0 }); if (match.versMoi && a && match.attend === 'pris' && match.p.z >= a.z - .03) match.monCoup({ x: Math.random() * 1.6 - .8, force: .3, effet: .2 }); }
 
+let demarre = false; const compteLu = compte.ouvrir().then(() => { if (demarre && ecran?.classe === 'accueil') accueil(); });
 const polices = Promise.all(['40px "Bowlby One"', '600 20px Barlow', '700 20px Barlow'].map((f) => document.fonts.load(f, 'Aé50$'))).catch(() => {});
-Promise.race([polices, new Promise((r) => setTimeout(r, 2500))]).then(() => { W.poserTable(TABLES[S.eq.tab] || TABLES[0]); accueil(); $('#charge')?.remove(); R.setAnimationLoop(image); podium(); });
+Promise.all([Promise.race([polices, new Promise((r) => setTimeout(r, 2500))]), Promise.race([compteLu, new Promise((r) => setTimeout(r, 6000))])]).then(() => { demarre = true; W.poserTable(TABLES[S.eq.tab] || TABLES[0]); accueil(); $('#charge')?.remove(); R.setAnimationLoop(image); });
 navigator.xr?.isSessionSupported?.('immersive-vr').then((ok) => { vrPossible = ok; if (ok && ecran?.classe === 'accueil') accueil(); }).catch(() => {});
 // Petite porte pour les essais automatiques.
-window.smash50 = { get match() { return match; }, get S() { return S; }, get mode() { return mode; }, get ecran() { return ecran; }, commencer, montrer, accueil, circuits, classement, magasin, arcade, reglages, aide, defi, jouerArcade, main, R, scene: W.scene, peindre, panneau, monde: W, cam };
+window.smash50 = { compte, get match() { return match; }, get S() { return S; }, get mode() { return mode; }, get ecran() { return ecran; }, commencer, montrer, accueil, circuits, classement, magasin, arcade, reglages, aide, defi, jouerArcade, main, R, scene: W.scene, peindre, panneau, monde: W, cam };

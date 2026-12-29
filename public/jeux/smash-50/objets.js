@@ -37,7 +37,7 @@ export const engin = (id) => piece(ENGIN3D[id](), true);
 const lignes = (col, n = 3, ep = .035) => cercle(n, (a) => [anneau(1, ep), col, [0, 0, 0], [0, a / 2, 0]]);
 const oeil = (x, y, z, s = 1) => [[boule(.2 * s, 12, 8), '#fff', [x, y, z]], [boule(.11 * s, 10, 8), '#111', [x * 1.08, y * 1.04, z * 1.14]]];
 const BALLE3D = {
-  ping: () => [[boule(1, 24, 16), '#ff9d1e']],
+  ping: () => [[boule(1, 24, 16), '#ff9d1e'], [anneau(.965, .07), '#fff6e0'], [anneau(.965, .07), '#fff6e0', [0, 0, 0], [0, PI / 2, 0]]], // deux lignes pour voir tourner la balle
   volley: () => [[boule(1, 26, 18), '#f8f4e6'], [anneau(1, .03), '#2456c7', [0, 0, 0], [PI / 2, 0, 0]], ...[-.45, .45].flatMap((y) => [[anneau(.895, .03), '#2456c7', [0, y, 0], [PI / 2, 0, 0]], [anneau(.895, .03), '#f2b51d', [y, 0, 0], [0, PI / 2, 0]]]), [anneau(1, .03), '#f2b51d', [0, 0, 0], [0, PI / 2, 0]]],
   plage: () => cercle(6, (a, i) => [new T.SphereGeometry(1, 8, 18, a, PI / 3), ['#e63946', '#fff', '#ffd23f', '#fff', '#2374e1', '#fff'][i]]).concat([[boule(.2), '#fff', [0, .84, 0]], [boule(.2), '#fff', [0, -.84, 0]]]),
   super: () => [[boule(1), '#ff2d95'], ...lignes('#7df9ff', 2, .12), [anneau(.8, .1), '#fff34d', [0, .6, 0], [PI / 2, 0, 0]]],

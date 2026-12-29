@@ -39,13 +39,14 @@ export function hauteurFilet(h) { if (filet) { filet.scale.y = h; filet.position
 const rond = (r, c, o) => { const m = new T.Mesh(new T.CircleGeometry(r, 24), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })); m.rotation.x = -PI / 2; scene.add(m); return m; };
 export const ombreBalle = rond(1, '#000000', .38);
 export const cible = new T.Mesh(new T.RingGeometry(.075, .1, 32), new T.MeshBasicMaterial({ color: '#ffe14d', transparent: true, opacity: .85, depthWrite: false })); cible.rotation.x = -PI / 2; cible.position.y = H + .004; scene.add(cible);
-const NT = 14, trainee = new T.InstancedMesh(boule(1, 8, 6), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .28, depthWrite: false }), NT); trainee.frustumCulled = false; scene.add(trainee);
+const NT = 14, trainee = new T.InstancedMesh(boule(1, 8, 6), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .42, depthWrite: false }), NT); trainee.frustumCulled = false; scene.add(trainee);
 const passe = [], M4 = new T.Matrix4();
 export function tracer(p, r, vif) {
   passe.unshift(p.x, p.y, p.z); passe.length = Math.min(passe.length, NT * 3);
   for (let i = 0; i < NT; i++) { const k = i * 3, s = vif && passe[k] !== undefined ? r * .9 * (1 - i / NT) : 0; M4.makeScale(s, s, s).setPosition(passe[k] || 0, passe[k + 1] || 0, passe[k + 2] || 0); trainee.setMatrixAt(i, M4); }
   trainee.instanceMatrix.needsUpdate = true;
 }
+export const teinter = (c) => trainee.material.color.set(c);
 export const couperTrainee = () => { passe.length = 0; };
 
 // ---------- Confettis ----------

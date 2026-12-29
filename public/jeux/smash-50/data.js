@@ -143,22 +143,22 @@ export const RAYONS = [
   { cle: 'tab', nom: 'Tables', liste: TABLES },
 ];
 
-// r : rayon en mètres · e : rebond · g : gravité · fou : rebond imprévisible · saut : petit bond de plus
-const O = (id, nom, r, e, g, fou, mot, plus = {}) => ({ id, nom, r, e, g, fou, mot, ...plus });
+// r : rayon en mètres · e : rebond · air : combien l'air la freine et la fait courber (1 = balle de ping-pong) · fou : rebond imprévisible · saut : petit bond de plus
+const O = (id, nom, r, e, air, fou, mot, plus = {}) => ({ id, nom, r, e, air, fou, mot, ...plus });
 export const BALLES = [
-  O('volley', 'Ballon de volleyball', .085, .86, .85, 0, 'Trois touches permises. Non, une.'),
-  O('plage', 'Ballon de plage', .12, .84, .5, .15, 'Sent la crème solaire.'),
-  O('super', 'Superballe', .032, .97, 1.05, .1, 'Elle prend de la vitesse à chaque coup. Bonne chance.', { accel: 1 }),
-  O('canard', 'Canard de bain', .06, .84, .95, .6, 'Coin. Coin coin.'),
-  O('poulet', 'Poulet en caoutchouc', .06, .82, 1, .8, 'Aucun vrai poulet n’a été servi.'),
-  O('football', 'Ballon de football', .065, .84, 1, 1.1, 'Personne sait où il va. Lui non plus.'),
-  O('grenouille', 'Grenouille en caoutchouc', .055, .84, 1, .3, 'Elle saute quand ça lui tente.', { saut: 1 }),
-  O('gelatine', 'Cube de gélatine', .06, .86, .9, .4, 'Aux fraises. Touche pas avec tes doigts.'),
-  O('pneu', 'Pneu de tondeuse', .07, .85, 1.1, .35, 'Pose incluse, balancement en sus.'),
-  O('basket', 'Ballon de basket', .09, .88, 1.05, 0, 'Deux points si ça rentre dans le col du chandail.'),
-  O('bombe', 'Bombe à confettis', .06, .86, 1, .1, 'Quand ça pète de ton côté, tu perds le point.', { meche: 1 }),
+  O('volley', 'Ballon de volleyball', .085, .86, .7, 0, 'Trois touches permises. Non, une.'),
+  O('plage', 'Ballon de plage', .12, .84, 1.3, .15, 'Sent la crème solaire.'),
+  O('super', 'Superballe', .032, .97, .3, .1, 'Elle prend de la vitesse à chaque coup. Bonne chance.', { accel: 1 }),
+  O('canard', 'Canard de bain', .06, .84, .6, .6, 'Coin. Coin coin.'),
+  O('poulet', 'Poulet en caoutchouc', .06, .82, .6, .8, 'Aucun vrai poulet n’a été servi.'),
+  O('football', 'Ballon de football', .065, .84, .4, 1.1, 'Personne sait où il va. Lui non plus.'),
+  O('grenouille', 'Grenouille en caoutchouc', .055, .84, .5, .3, 'Elle saute quand ça lui tente.', { saut: 1 }),
+  O('gelatine', 'Cube de gélatine', .06, .86, .4, .4, 'Aux fraises. Touche pas avec tes doigts.'),
+  O('pneu', 'Pneu de tondeuse', .07, .85, .3, .35, 'Pose incluse, balancement en sus.'),
+  O('basket', 'Ballon de basket', .09, .88, .3, 0, 'Deux points si ça rentre dans le col du chandail.'),
+  O('bombe', 'Bombe à confettis', .06, .86, .3, .1, 'Quand ça pète de ton côté, tu perds le point.', { meche: 1 }),
 ];
-export const BALLE = { id: 'ping', nom: 'Balle de ping-pong', r: .026, e: .9, g: 1, fou: 0 };
+export const BALLE = { id: 'ping', nom: 'Balle de ping-pong', r: .02, e: .9, air: 1, fou: 0 }; // 40 mm, 2,7 g
 // rayon : taille de frappe · vit/ctl/eff comme les palettes · son : voir audio.js
 const Q = (id, nom, rayon, vit, ctl, eff, son, mot) => ({ id, nom, taille: rayon, vit, ctl, eff, son, mot });
 export const ENGINS = [
