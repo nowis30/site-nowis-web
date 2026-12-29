@@ -190,7 +190,7 @@ export async function enterRoom(session,state,data) {
         state.page=T.MathUtils.clamp(state.page,0,lastPage)
         state.items.slice(state.page*8,state.page*8+8).forEach((item,i)=>{
           const w=clips?.85:.62
-          poster((i%4-1.5)*(w+.065),.34-Math.floor(i/4)*.755,w,.70,clips?item.title:display(item),data.thumbnail(item),()=>enter(()=>clips?stage.web(item):stage.launch(item)),clips?.65:.73)
+          poster((i%4-1.5)*(w+.065),.34-Math.floor(i/4)*.755,w,.70,clips?(item.immersive?'VR · ':'')+item.title:display(item),data.thumbnail(item),()=>enter(()=>clips?stage.web(item):stage.launch(item)),clips?.65:.73)
         })
         if (!state.items.length)label('Aucun résultat. Sélectionne la salle pour tout voir.',0,3.1)
         button(-1.12,-.965,.76,'← Avant',()=>move(-1))

@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { S3Client, PutObjectCommand, CopyObjectCommand, DeleteObjectCommand, HeadObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, ListObjectsV2Command, PutObjectCommand, CopyObjectCommand, DeleteObjectCommand, HeadObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { sanitizeFileBaseName } from '@/lib/file-documents';
 import { assertFileContentSignature } from '@/lib/file-content-signature';
@@ -249,4 +249,13 @@ export function tryExtractStorageKeyFromUrl(url: string) {
   const base = getPublicBaseUrl();
   if (!url.startsWith(`${base}/`)) return null;
   return decodeURI(url.slice(base.length + 1));
+}
+
+// Only finalized, explicitly published films live here. No access to the CRM namespace.
+export async function listCinemaObjects() {
+  const response = await getS3Client().send(new ListObjectsV2Command({
+    Bucket: requireEnv('S3_BUCKET'), Prefix: 'nowis-cinema/public-v1/', MaxKeys: 500,
+  }), { abortSignal: AbortSignal.timeout(5000) });
+  if (response.IsTruncated) throw new Error('CINEMA_CATALOG_FULL');
+  return (response.Contents || []).map(item => item.Key || '');
 }

@@ -21,7 +21,7 @@ const names={'pac-man':'Orbite · Chasseur de cristaux','candy-crush':'Accords d
 export const display=item=>names[item.id]||item.title
 export function studio(T,rig,data,update,leave,recenter,screen){
   let active,game,helper,theme=0,old,paused=false
-  const sources=[...films,...data.local]
+  const sources=[...(data.publicFilms||[]),...films,...data.local]
   const bot=robot(T,rig,talk)
   const light=new T.HemisphereLight(0xfff6ef,0xb3adff,1.84)
   const sun=new T.DirectionalLight(0xffe7cd,2.46);sun.position.set(-2,4,2)
@@ -119,7 +119,8 @@ export function studio(T,rig,data,update,leave,recenter,screen){
   }
   function web(item){
     const key=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')
-    const index=sources.findIndex(s=>s.title.includes(item.id)||key(s.title.replace(/\.[a-z0-9]{2,5}$/i,''))===key(item.title))
+    let index=sources.findIndex(s=>s.id===item.id)
+    if(index<0)index=sources.findIndex(s=>!s.id&&(s.title.includes(item.id)||key(s.title.replace(/\.[a-z0-9]{2,5}$/i,''))===key(item.title)))
     if(index>=0)return film(index)
     const k=begin()
     k.msg(item.title)

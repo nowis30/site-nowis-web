@@ -1,6 +1,6 @@
 import { enterRoom } from './room.js'
 import {films} from './cinema.js'
-const local=[]
+const local=[],publicFilms=[]
 const requested=new URLSearchParams(location.search).get('jeu')
 
 const $ = id => document.getElementById(id)
@@ -92,7 +92,7 @@ function tile(item) {
     frame.append(badge)
     node.href='/vr?jeu='+item.id+'#jeux'
   }
-  if (clip(item)) frame.append(make('span',(item.short?'Short · ':'')+item.duration))
+  if (clip(item)) frame.append(make('span',(item.immersive?'VR · ':item.short?'Short · ':'')+item.duration))
   node.append(frame,make('strong',item.title))
   return node
 }
@@ -202,7 +202,7 @@ async function start(initial='') {
     const state={room,page:xrPage,items:filtered(),filter}
     session.addEventListener('end',()=>{immersive=false},{once:true})
     const destination=await enterRoom(session,state,{
-      games,videos,icons,thumbnail,names,cards,turn,shuffle,initial,local
+      games,videos,icons,thumbnail,names,cards,turn,shuffle,initial,local,publicFilms
     })
     xrPage=state.page
     if (room!==state.room||state.reset) {
@@ -230,6 +230,19 @@ try {
   games=catalog
   videos=library.videos
   supported=!!canEnter
+  // Independent, optional catalogue. Keep the rest of the salon available during an outage.
+  fetch('/api/vr/cinema',{signal:AbortSignal.timeout(7000)})
+    .then(r=>r.ok?r.json():{ids:[]}).then(({ids})=>{
+      for(const v of videos)if(ids.includes(v.id)){
+        v.immersive=true
+        publicFilms.push({id:v.id,title:v.title,video:'/api/vr/cinema?id='+encodeURIComponent(v.id)})
+      }
+      if(publicFilms.length){
+        $('features').textContent=(publicFilms.length+films.length)+' films disponibles en immersion'
+        $('latest').replaceChildren(...videos.slice(0,4).map(tile))
+        if(room==='clips'&&!immersive)render()
+      }
+    }).catch(()=>{})
   $('support').textContent=supported?'Ton casque est compatible. Sélectionne « Entrer en VR » pour ouvrir le salon.':'Pour entrer en immersion, ouvre nowis.store/vr dans un navigateur de casque compatible WebXR. Toutes les salles sont aussi accessibles sur cet écran.'
   if(!supported)$('xr').lastChild.textContent=' Mode VR'
   if(requested&&games.some(g=>g.id===requested)&&supported){
