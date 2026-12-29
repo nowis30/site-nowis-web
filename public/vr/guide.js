@@ -40,6 +40,7 @@ export function guide(k,context,back){
     if(context.includes('Échecs'))return 'Serre la poignée près d’une pièce ou vise-la avec la gâchette. Relâche sur une case turquoise. Tu peux aussi sélectionner la case en deux temps.'
     if(context.includes('Parchési'))return 'Touche un dé pour lancer. Un cinq fait sortir un pion. Prends le pion et dépose-le sur le halo rose, ou touche la valeur du déplacement.'
     if(context.includes('Orbite'))return 'Pointe les cristaux turquoise voisins ou utilise le manche. Les bleus indiquent un chemin déjà parcouru. Évite le cristal rouge.'
+    if(context.startsWith('jeu'))return 'Approche la main d’un objet : il grossit un peu. Ferme la main pour le prendre, ouvre-la pour le lâcher ou le lancer. Presse les boutons du bout du doigt. De loin, vise et presse la gâchette. Y recentre la vue.'
     return 'Pointe et presse la gâchette. Y recentre la vue. Dans la galerie, le manche change de page. Dans les jeux, utilise aussi les flèches et le manche. Galerie te ramène aux jeux.'
   }
   async function ask(q){

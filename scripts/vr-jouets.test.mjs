@@ -1,0 +1,60 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import * as T from '../public/jeux/mecafab/three.js'
+import {AIRS,composer} from '../public/vr/musique.js'
+import {kit} from '../public/vr/kit.js'
+import {jouets} from '../public/vr/jouets.js'
+import {bruits} from '../public/vr/sons.js'
+globalThis.document??={createElement:()=>({getContext:()=>({beginPath(){},roundRect(){},fill(){},fillText(){}})})}
+const jeux=JSON.parse(readFileSync('public/vr/games.json')).map(g=>g.id)
+
+test('Chaque jeu du salon a son propre air, dans un registre doux',()=>{
+  const sansAir=['riposte','terre','village'] // musique, ambiance ou page à part
+  for(const id of jeux)if(!sansAir.includes(id))assert.ok(AIRS[id],id+' n’a pas de musique')
+  const vus=new Set(),titres=new Set()
+  for(const id in AIRS){
+    const a=composer(id),motif=a.melodie.slice(0,24).map(([,d,h],i,l)=>d+':'+(i?h-l[i-1][2]:0)).join()
+    assert.ok(!vus.has(motif),id+' ressemble à un autre air');vus.add(motif)
+    assert.ok(!titres.has(a.titre),a.titre);titres.add(a.titre)
+    assert.ok(a.tempo>=66&&a.tempo<=114,id)
+    for(const [t,d,h] of [...a.melodie,...a.fond]){assert.ok(t>=0&&t<a.total&&d>0,id);assert.ok(h>=36&&h<=93,id+' '+h)}
+    assert.deepEqual(composer(id).melodie,a.melodie)
+  }
+})
+const main=cote=>({cote,p:new T.Vector3(0,0,-.4),q:new T.Quaternion(),v:new T.Vector3(),w:new T.Vector3(),vue:true,ferme:false,plis:[0,0,0,0,0]})
+function salle(){
+  const cotes=[main(0),main(1)],k=kit(T,new T.Group(),{cotes,sentir(){},vibrer(){}}),j=jouets(k)
+  const avancer=s=>{for(let t=0;t<s;t+=1/72)j.tick(1/72)}
+  return {k,j,cotes,avancer}
+}
+test('Une main fermée près d’un jouet le prend, le garde, puis le lance',()=>{
+  const {k,j,cotes,avancer}=salle(),g=k.group(k.props,.03,0,-.4),o=j.jouet(g,{demi:[.04,.04,.04]}),h=cotes[1]
+  avancer(.02);assert.equal(h.pres,o)
+  h.ferme=true;avancer(.05);assert.equal(h.tient,o)
+  for(let i=0;i<30;i++){h.p.y+=.01;h.v.set(0,.7,-2);avancer(1/72)}
+  avancer(.2);assert.ok(o.g.position.distanceTo(h.p)<.06,'le jouet suit la main')
+  h.ferme=false;avancer(.02);assert.equal(h.tient,null)
+  assert.ok(o.corps.velocity.z<-1.8,'le lancer garde la vitesse de la main')
+})
+test('Le poing fermé d’avance n’aspire rien au passage',()=>{
+  const {k,j,cotes,avancer}=salle(),h=cotes[0];j.jouet(k.group(k.props,0,0,-.4),{demi:[.04,.04,.04]})
+  h.p.set(1,0,0);h.ferme=true;avancer(1);h.p.set(0,-.02,-.4);avancer(.1);assert.ok(!h.tient)
+})
+test('Trois blocs empilés tiennent debout',()=>{
+  const {k,j,avancer}=salle();j.table({y:-.5,z:-.5})
+  const b=[0,1,2].map(i=>j.jouet(k.group(k.props,0,-.45+i*.085,-.5),{demi:[.05,.04,.05]}))
+  avancer(4);b.forEach((o,i)=>{assert.ok(Math.abs(o.g.position.y-(-.46+i*.08))<.02,'bloc '+i+' '+o.g.position.y);assert.ok(Math.hypot(o.g.position.x,o.g.position.z+.5)<.02)})
+})
+test('Un jouet tombé par terre revient à sa place',()=>{
+  const {k,j,avancer}=salle(),o=j.jouet(k.group(k.props,0,-.4,-.5),{demi:[.03,.03,.03]});j.table({y:-.5,z:-.5})
+  j.poser(o,new T.Vector3(2,-1.4,0));avancer(3.2);assert.ok(o.g.position.distanceTo(o.maison)<.12)
+})
+test('L’aide au lancer ramène une balle trop forte dans la cible',()=>{
+  const {k,j}=salle(),o=j.jouet(k.group(k.props,0,0,-.5),{type:'boule',demi:[.05]});o.corps.velocity.set(1.4,3,-6)
+  j.aider(o,{z:-1.6,min:{x:-.4,y:-.6},max:{x:.4,y:-.2},force:1});const t=1.1/6
+  assert.ok(Math.abs(o.corps.velocity.x*t)<=.41);assert.ok(o.corps.velocity.y*t-9.82*t*t/2<=-.19)
+})
+test('Tous les bruits demandés par les jeux existent',()=>{
+  for(const f of ['atelier','adresse','studio','jouets'])for(const [,n] of readFileSync('public/vr/'+f+'.js','utf8').matchAll(/bruit\('([a-z0-9]+)'\s*[,)]/g))assert.ok(bruits.includes(n),f+' : '+n)
+})

@@ -1,12 +1,14 @@
-import {studio,display,supports} from './studio.js?v=6'
+import {studio,display,supports} from './studio.js?v=8'
+import {mains} from './mains.js'
 // Les textures et objets des pages précédentes sont libérés à chaque changement.
 export async function enterRoom(session,state,data) {
-  let stage, renderer, scene, rig, panels, controllers=[], lastPage, result, leaving=false, ended=false
+  let stage, gants, renderer, scene, rig, panels, controllers=[], lastPage, result, leaving=false, ended=false
   let delayed, recenter=true, pending=false, resetStick=true
   const closed=new Promise(resolve=>session.addEventListener('end',()=>{
     ended=true
     renderer?.setAnimationLoop(null)
     stage?.dispose()
+    gants?.fermer()
     if (scene) free(scene)
     renderer?.dispose()
     resolve(result)
@@ -49,16 +51,18 @@ export async function enterRoom(session,state,data) {
       parent.add(object)
       return object
     }
-    const floor=add(rig,new T.CircleGeometry(8,64),{color:baseColor,depthWrite:false})
+    const salle=new T.Group()
+    rig.add(salle)
+    const floor=add(salle,new T.CircleGeometry(8,64),{color:baseColor,depthWrite:false})
     floor.renderOrder=-2
     floor.rotation.x=-Math.PI/2
     floor.position.y=-1.65
     for(const [i,r] of [1.65,2.7,4.9,6.7].entries()){
-      const ring=add(rig,new T.RingGeometry(r,r+.018,100),{color:[0x374286,0xdb367e,0x7444ad,0x65e2e4][i]})
+      const ring=add(salle,new T.RingGeometry(r,r+.018,100),{color:[0x374286,0xdb367e,0x7444ad,0x65e2e4][i]})
       ring.position.y=-1.646;ring.rotation.x=-Math.PI/2
     }
     for(const [i,color] of [0x5b36aa,0x41b4d3,0xf15193].entries()){
-      const loop=add(rig,new T.TorusGeometry(3.35+i*.12,.023,6,92),{color})
+      const loop=add(salle,new T.TorusGeometry(3.35+i*.12,.023,6,92),{color})
       loop.position.set(0,-1.1,-3.6-i*.22)
     }
     const stars=new T.BufferGeometry()
@@ -68,7 +72,7 @@ export async function enterRoom(session,state,data) {
       points.push(Math.cos(t)*r,Math.random()*22-2,Math.sin(t)*r)
     }
     stars.setAttribute('position',new T.Float32BufferAttribute(points,3))
-    rig.add(new T.Points(stars,new T.PointsMaterial({color:0xc2cffc,size:.036})))
+    salle.add(new T.Points(stars,new T.PointsMaterial({color:0xc2cffc,size:.036})))
     const panorama=new T.TextureLoader().load('/vr/scene.webp')
     panorama.colorSpace=T.SRGBColorSpace
     const screen=add(rig,new T.PlaneGeometry(26,10.4),{map:panorama,color:0x8b85ab})
@@ -247,7 +251,8 @@ export async function enterRoom(session,state,data) {
       controllers.push(controller)
       scene.add(controller)
     }
-    stage=studio(T,rig,data,update,leave,()=>{recenter=true},screen)
+    gants=mains(T,rig)
+    stage=studio(T,rig,data,update,leave,()=>{recenter=true},screen,gants,salle)
     update()
     const initial=data.games.find(x=>x.id===data.initial&&supports(x.id))
     if(initial)enter(()=>stage.launch(initial))
@@ -286,6 +291,7 @@ export async function enterRoom(session,state,data) {
         const next=T.MathUtils.clamp(advance-walk*Math.min(.035,(t-previous)/1000)*.63,-.65,.66)
         rig.translateZ(next-advance);advance=next
       }
+      stage.mains(fr,space,session.inputSources,Math.min(.05,Math.max(0,(t-previous)/1000)))
       previous=t
       stage.tick(t,session.inputSources)
       scene.updateMatrixWorld(true)
@@ -299,8 +305,11 @@ export async function enterRoom(session,state,data) {
         const grip=c.userData.grip
         stage.point(c,ray.ray,grip.visible?new T.Vector3().setFromMatrixPosition(grip.matrixWorld):null)
         c.userData.focus=hit?.object
+        // Le rayon s'efface dès que la main s'occupe d'un objet, ou quand rien n'est à viser.
+        const h=gants.cotes[c.userData.side==='left'?0:1],libre=!gants.occupee(h.cote)
         line.scale.z=hit?.distance||2.8
-        dot.visible=!!hit
+        line.visible=libre&&(!stage.busy||!!hit)
+        dot.visible=!!hit&&libre
         if(hit){dot.position.z=-hit.distance+.012;if(!hit.physical)hit.object.scale.setScalar(1.035)}
       }
       gaze.visible=!tracked

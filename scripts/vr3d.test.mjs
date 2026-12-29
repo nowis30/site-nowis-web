@@ -13,7 +13,7 @@ for(const game of games){
  if(own.includes(game.id))continue
  test(game.id+' · scène 3D, actions, manche, sortie',()=>{
   assert.ok(supports(game.id))
-  const rig=new T.Group(),app=studio(T,rig,{local:[]},()=>{},()=>{},()=>{},{})
+  const rig=new T.Group(),app=studio(T,rig,{local:[],videos:[]},()=>{},()=>{},()=>{},{})
   app.launch(game)
   const activity=rig.children.at(-1)
   let peak=0

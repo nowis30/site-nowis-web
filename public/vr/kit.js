@@ -1,5 +1,17 @@
+// Formes ajoutées pour les jouets : bouches, moitiés de fruits, saucisses, anneaux dodus.
+const FORMES={
+  capsule:T=>new T.CapsuleGeometry(1,2,4,12),
+  sourire:T=>new T.TorusGeometry(1,.17,6,18,Math.PI),
+  rond:T=>new T.CircleGeometry(1,28),
+  demi:T=>new T.SphereGeometry(1,20,12,0,Math.PI),
+  bol:T=>new T.SphereGeometry(1,22,10,0,Math.PI*2,Math.PI/2,Math.PI/2),
+  beigne:T=>new T.TorusGeometry(1,.42,10,24),
+  cerceau:T=>new T.TorusGeometry(1,.11,8,32),
+  grain:T=>new T.IcosahedronGeometry(1,1),
+  tube:T=>new T.CylinderGeometry(1,1,1,24,1,true)
+}
 // All dimensions in metres. One geometry and material cache per activity.
-export function kit(T,rig) {
+export function kit(T,rig,mains) {
   const root=new T.Group(), props=new T.Group(), ui=new T.Group()
   rig.add(root);root.add(props,ui)
   const shapes=new Map(), mats=new Map(), labels=new Map()
@@ -9,8 +21,8 @@ export function kit(T,rig) {
     const a=new T.Group();p.add(a);a.position.set(x,y,z);return a
   }
   function body(p,kind,color,x,y,z,w,h,d,action) {
-    if(!shapes.has(kind))shapes.set(kind,kind==='orb'?new T.SphereGeometry(1,18,12):kind==='disc'?new T.CylinderGeometry(1,1,1,20):kind==='gem'?new T.OctahedronGeometry(1):kind==='cone'?new T.ConeGeometry(1,1,16):kind==='ring'?new T.TorusGeometry(1,.055,6,36):new T.BoxGeometry())
-    if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color,roughness:.42,metalness:.22}))
+    if(!shapes.has(kind))shapes.set(kind,kind==='orb'?new T.SphereGeometry(1,18,12):kind==='disc'?new T.CylinderGeometry(1,1,1,20):kind==='gem'?new T.OctahedronGeometry(1):kind==='cone'?new T.ConeGeometry(1,1,16):kind==='ring'?new T.TorusGeometry(1,.055,6,36):FORMES[kind]?FORMES[kind](T):new T.BoxGeometry())
+    if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color,roughness:.5,metalness:.03}))
     const m=new T.Mesh(shapes.get(kind),mats.get(color))
     p.add(m);m.position.set(x,y,z);m.scale.set(w,h,d)
     if(action)m.userData.action=action
@@ -23,8 +35,10 @@ export function kit(T,rig) {
     const key=[str,bg,w,h,fg].join('|')
     if(!labels.has(key)){
       const cv=document.createElement('canvas'),g=cv.getContext('2d')
-      cv.width=Math.min(1024,Math.max(96,Math.ceil(w/h*120)));cv.height=120
-      const W=cv.width
+      const W=Math.max(96,Math.ceil(w/h*120))
+      cv.width=Math.min(1024,W);cv.height=120
+      // Les longs messages gardent leurs proportions même si l'image est limitée.
+      g.scale?.(cv.width/W,1)
       g.fillStyle=bg;g.beginPath();g.roundRect(0,0,W,120,18);g.fill()
       g.textAlign='center';g.textBaseline='middle';g.fillStyle=fg
       const lines=String(str).split('\n')
@@ -69,27 +83,61 @@ export function kit(T,rig) {
     })
     for(const [shape,objects] of byShape){
       if(objects.length<4)continue
-      if(!mats.has('ivory'))mats.set('ivory',new T.MeshStandardMaterial({color:0xffffff,roughness:.42,metalness:.22}))
+      if(!mats.has('ivory'))mats.set('ivory',new T.MeshStandardMaterial({color:0xffffff,roughness:.5,metalness:.03}))
       const mesh=new T.InstancedMesh(shape,mats.get('ivory'),objects.length)
       mesh.userData.targets=objects
       objects.forEach((o,i)=>{
         mesh.setMatrixAt(i,new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld))
-        mesh.setColorAt(i,o.material.color);o.visible=false
+        mesh.setColorAt(i,o.material.color);o.visible=false;o.userData.cible=true
         o.raycast=()=>{}
       })
       parent.add(mesh);batches.push(mesh)
     }
   }
+  // Fond les morceaux immobiles d'un jouet en un seul maillage coloré : un appel de dessin au lieu de dix.
+  // Un groupe ou un maillage marqué « libre » (visage, partie animée) reste à part.
+  const fondus=[]
+  function fondre(g,cle){
+    const pieces=[]
+    const voir=(o,m)=>{for(const f of [...o.children]){
+      if(f.userData.libre)continue
+      f.updateMatrix();const mm=new T.Matrix4().multiplyMatrices(m,f.matrix)
+      if(f.isMesh){if(!f.material.map&&!f.material.transparent&&!f.isInstancedMesh)pieces.push([f,mm])}else voir(f,mm)
+    }}
+    voir(g,new T.Matrix4())
+    if(pieces.length<2)return g
+    let geo=cle&&shapes.get(cle)
+    if(!geo){
+      let nv=0,ni=0
+      for(const [f] of pieces){nv+=f.geometry.attributes.position.count;ni+=f.geometry.index?.count??f.geometry.attributes.position.count}
+      const P=new Float32Array(nv*3),N=new Float32Array(nv*3),C=new Float32Array(nv*3),I=new Uint32Array(ni),v=new T.Vector3(),nm=new T.Matrix3()
+      let a=0,b=0
+      for(const [f,m] of pieces){
+        const {position:p,normal:n}=f.geometry.attributes,c=f.material.color,ix=f.geometry.index;nm.getNormalMatrix(m)
+        for(let i=0;i<p.count;i++){
+          v.fromBufferAttribute(p,i).applyMatrix4(m).toArray(P,(a+i)*3);v.fromBufferAttribute(n,i).applyMatrix3(nm).normalize().toArray(N,(a+i)*3)
+          C[(a+i)*3]=c.r;C[(a+i)*3+1]=c.g;C[(a+i)*3+2]=c.b
+        }
+        const q=ix?.count??p.count;for(let i=0;i<q;i++)I[b+i]=a+(ix?ix.getX(i):i)
+        a+=p.count;b+=q
+      }
+      geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(P,3));geo.setAttribute('normal',new T.BufferAttribute(N,3));geo.setAttribute('color',new T.BufferAttribute(C,3));geo.setIndex(new T.BufferAttribute(I,1))
+      if(cle)shapes.set(cle,geo);else fondus.push(geo)
+    }
+    if(!mats.has('fondu'))mats.set('fondu',new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.5,metalness:.03}))
+    for(const [f] of pieces)f.removeFromParent()
+    const m=new T.Mesh(geo,mats.get('fondu'));g.add(m);return g
+  }
   function draw(f=redraw){if(dead)return;redraw=f;clear();f();trim()}
   function table(w=1,d=w){
     const p=group(props,0,-.415,-.825)
-    box(p,0x1a1535,0,-.05,0,w+.07,.077,d+.07)
-    box(p,0xe8ac60,0,-.023,0,w+.085,.011,d+.085)
-    box(p,0x176168,0,-.007,0,w+.03,.014,d+.03)
+    box(p,0xff7a59,0,-.05,0,w+.07,.077,d+.07)
+    box(p,0xffd166,0,-.023,0,w+.085,.011,d+.085)
+    box(p,0x2fae93,0,-.007,0,w+.03,.014,d+.03)
     return p
   }
-  const k={T,rig,props,root,ui,group,body,box,disc,orb,tag,btn,msg,draw,table,
-    batch,clear,
+  const k={T,rig,props,root,ui,mains,group,body,box,disc,orb,tag,btn,msg,draw,table,
+    batch,clear,fondre,
     get time(){return clock},get alive(){return !dead},
     step(dt,sources){
       clock+=dt
@@ -102,9 +150,9 @@ export function kit(T,rig) {
       if(stickReady&&Math.max(Math.abs(x),Math.abs(y))>.65){stickReady=false;k.dir?.(Math.abs(x)>Math.abs(y)?(x>0?1:3):(y>0?2:0))}
       k.tick?.(dt,x,y)
     },
-    close(){dead=true;k.dispose?.();clear();root.removeFromParent()
+    close(){dead=true;k.dispose?.();for(const f of k.jeter||[])f();clear();root.removeFromParent()
       for(const m of labels.values()){m.map.dispose();m.dispose()}
-      for(const m of [...shapes.values(),...mats.values()])m.dispose()
+      for(const m of [...shapes.values(),...mats.values(),...fondus])m.dispose()
     }}
   return k
 }

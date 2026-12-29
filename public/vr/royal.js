@@ -13,7 +13,9 @@ function hold(k,p,options){
   k.handle=(ray,grip,who,start,end)=>{
     const q=grip?p.worldToLocal(grip.clone()):null
     if(start&&!hand){
-      const nearby=q&&options().find(a=>a.mesh.position.distanceTo(q)<a.r)
+      // On saisit la pièce par la tête comme par le pied : seule la distance au sol du plateau est large.
+      const ecart=a=>Math.hypot(a.x-q.x,a.z-q.z)
+      const nearby=q&&q.y>-.04&&q.y<.21&&options().filter(a=>ecart(a)<a.r*1.2).sort((a,b)=>ecart(a)-ecart(b))[0]
       const loc=project(ray)
       const item=nearby||options().find(a=>loc&&Math.hypot(a.x-loc.x,a.z-loc.z)<a.r)
       if(!item||!item.choose())return false
@@ -23,7 +25,7 @@ function hold(k,p,options){
     }
     if(!hand||hand.who!==who)return false
     const pos=project(ray,hand.near?q:null)
-    if(pos&&pos.length()<1.6)hand.mesh.position.set(pos.x,Math.max(.08,Math.min(.45,pos.y)),pos.z)
+    if(pos&&pos.length()<1.6)hand.mesh.position.set(pos.x,Math.max(hand.near?.012:.08,Math.min(.45,pos.y-(hand.near?.075:0))),pos.z)
     if(end){
       const h=hand;hand=null
       h.mesh.position.set(h.x,.003,h.z)
@@ -60,7 +62,7 @@ function piece(k,p,type,c,x,z,b,s,fn) {
       k.box(a,c,0,.151,0,.013,.049,.014);k.box(a,c,0,.154,0,.042,.012,.014)
     }else for(let i=0;i<6;i++)k.orb(a,c,.026*Math.cos(i*1.047),.137,.026*Math.sin(i*1.047),.009)
   }
-  return a
+  return k.fondre(a,'piece'+type+c+b)
 }
 export function chess(k){
   let g=C.newState(),selected=-1,targets=[],bot=true,deadline=0,history=[],promotion=null

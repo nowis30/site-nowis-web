@@ -1,4 +1,5 @@
-import { enterRoom } from './room.js?v=6'
+import { enterRoom } from './room.js?v=8'
+import {reveiller} from './sons.js'
 import {collection,sleeve,mountFilm} from './library.mjs'
 import {films} from './cinema.js'
 const local=[]
@@ -193,6 +194,7 @@ async function start(initial='') {
   if(!supported){$('instructions').showModal();return}
   if(!ready||immersive)return
   immersive=true
+  reveiller()
   notify('')
   try {
     const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking']})

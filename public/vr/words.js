@@ -102,7 +102,7 @@ export function trivia(k,id){
         k.box(p,colors[i%6],x,.088,z,.165,.16,.15);k.body(p,'cone',0xffa539,x,.206,z,.14,.107,.14)
         k.box(p,0x10293f,x,.042,z+.077,.05,.08,.009)
       }
-      k.tag(p,note||'Objectif · un million en 18 mois',0,.07,-1.35,1.28,.105)
+      k.tag(k.props,note||'Objectif · un million en 18 mois',0,.03,-1.35,1.28,.105)
       const value=cash+rent*130000
       if(round===18||value>=1e6){k.msg((value>=1e6?'Millionnaire ! ':'Bilan · ')+value+' $');return}
       ;['Acheter · 130 k','Vendre · 120 k','Percevoir'].forEach((s,i)=>k.btn(s,(i-1)*.46,-.114,.42,()=>{
@@ -116,11 +116,11 @@ export function trivia(k,id){
       if(round>=questions.length){k.msg('Fin · '+score+' bonnes prévisions');return}
       k.msg(questions[round])
       if(guess===null){
-        k.tag(p,note||'Passe le casque · 3 joueurs',0,.13,-1.29,1.17,.115)
-        k.tag(p,'Combien de oui ?',0,-.04,-1.29,.88,.107)
+        k.tag(k.props,note||'Passe le casque · 3 joueurs',0,.13,-1.29,1.17,.115)
+        k.tag(k.props,'Combien de oui ?',0,-.04,-1.29,.88,.107)
         for(let i=0;i<=people;i++)k.btn(String(i),(i-1.5)*.23,-.24,.21,()=>{guess=i;k.draw()})
       }else{
-        k.tag(p,'Joueur '+(votes.length+1)+' · Réponds puis passe le casque',0,.106,-1.32,1.25,.1)
+        k.tag(k.props,'Joueur '+(votes.length+1)+' · Réponds puis passe le casque',0,.106,-1.32,1.25,.1)
         ;['Non','Oui'].forEach((v,i)=>k.btn(v,i-.5,-.1,.48,()=>{
           votes.push(i)
           if(votes.length===people){
@@ -142,8 +142,8 @@ export function trivia(k,id){
       k.box(p,colors[j],x,y,z,.59,.17,.085,fn)
       k.tag(p,s,x,y,z+.045,.56,.15,'#192239',fn)
     })
-    if(note)k.btn(note+' · Suite',0,-.32,1.2,()=>{note='';round++;k.draw()})
-    else k.btn('Question '+(round+1)+' / 12 · '+score+' points',0,-.32,.9)
+    if(note)k.btn(note+' · Suite',0,-.7,1.2,()=>{note='';round++;k.draw()})
+    else k.btn('Question '+(round+1)+' / 12 · '+score+' points',0,-.7,.9)
   })
 }
 // Five-card solo bluff duel. The opponent decides before seeing the exchanged cards.
