@@ -19,7 +19,7 @@ function loginUi(replies) {
       return { ok: reply.status < 400, json: async () => reply.body };
     },
     require: name => {
-      if (name === 'react') return { useState: initial => {
+      if (name === 'react') return { useEffect: () => {}, useState: initial => {
         const index = cursor++;
         if (!(index in states)) states[index] = initial;
         return [states[index], value => { states[index] = value; }];

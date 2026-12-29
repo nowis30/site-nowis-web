@@ -5,8 +5,8 @@ import { Prisma } from '@prisma/client';
 import { buildErrorPayload, ensureAuthConfig, logApiDiagnostic } from '@/lib/api-diagnostics';
 import { prisma } from '@/lib/prisma';
 import { createCrmOtpCookie, createCrmSessionCookie, signCrmOtpToken, signCrmToken } from '@/features/crm/auth/session';
-import { generateSmsOtpCode, getCrmOtpTargetPhone, isCrmSmsConfigured, sendSmsMessage } from '@/lib/sms';
-import { sendEmail } from '@/lib/email-service';
+import { isCrmSmsConfigured } from '@/lib/sms';
+import { deliverCrmCode } from '@/features/crm/auth/deliver-code';
 import { consumeContactRateLimit } from '@/lib/contact-rate-limit';
 import { getTrustedClientIp } from '@/lib/trusted-client-ip';
 import { readAuthJson, authRequestErrorResponse } from '@/lib/auth-request-security';
@@ -17,20 +17,6 @@ function errorResponse(
   status: number,
 ) {
   return NextResponse.json(buildErrorPayload(code, message), { status, headers: { 'Cache-Control': 'no-store' } });
-}
-
-async function sendCrmOtpEmail(email: string, code: string) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const result = await Promise.race([
-      sendEmail({ to: email, subject: 'Code de vérification CRM Nowis', html:
-        `<p>Votre code de vérification CRM est <strong>${code}</strong>.</p><p>Il expire dans 10 minutes. Ne le partagez avec personne.</p>` }),
-      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('CRM_OTP_DELIVERY_TIMEOUT')), 15_000); }),
-    ]);
-    if (!result.success) throw new Error('CRM_OTP_DELIVERY_FAILED');
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
 }
 
 export async function POST(request: NextRequest) {
@@ -95,7 +81,6 @@ export async function POST(request: NextRequest) {
       return errorResponse('AUTH_FAIL', 'Invalid credentials', 401);
     }
 
-    const otpTargetPhone = getCrmOtpTargetPhone();
     const smsConfigured = isCrmSmsConfigured();
 
     // Password-only access is limited to explicitly identified local development.
@@ -110,20 +95,15 @@ export async function POST(request: NextRequest) {
       return response;
     }
 
-    const otpCode = generateSmsOtpCode();
-    const otpChannel = smsConfigured ? 'sms' : 'email';
+    let delivery;
     try {
-      if (smsConfigured) {
-        await sendSmsMessage(otpTargetPhone, `Code de vérification CRM: ${otpCode}. Ce code expire dans 10 minutes.`);
-      } else {
-        // Use the persisted staff account identity after password verification.
-        await sendCrmOtpEmail(user.email, otpCode);
-      }
+      delivery = await deliverCrmCode(user.email);
     } catch (error) {
       logApiDiagnostic('[CRM_AUTH_LOGIN]', 'CONFIG_MISSING', 'CRM OTP delivery unavailable', error);
       return errorResponse('CONFIG_MISSING', 'L’envoi du code de vérification est momentanément indisponible. Réessayez plus tard.', 503);
     }
 
+    const { otpCode, otpChannel } = delivery;
     const otpToken = await signCrmOtpToken({
       sub: user.id,
       role: user.role,

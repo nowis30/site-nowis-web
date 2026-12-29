@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getApiErrorMessage, readApiJson } from '@/lib/api-client';
 
@@ -13,6 +13,25 @@ export default function CrmLoginPage() {
   const [otpChannel, setOtpChannel] = useState<'sms' | 'email'>('email');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const outcome = new URLSearchParams(window.location.search).get('google');
+    if (!outcome) return;
+    window.history.replaceState(window.history.state, '', '/crm/login');
+    if (outcome === 'sms' || outcome === 'email') {
+      setOtpChannel(outcome);
+      setOtpStep(true);
+      return;
+    }
+    const messages: Record<string, string> = {
+      denied: 'Ce compte Google ne correspond pas au compte administrateur autorisé. Choisis le bon compte Google.',
+      cancelled: 'Connexion Google annulée. Tu peux recommencer.',
+      expired: 'La demande Google a expiré. Recommence dans ce navigateur.',
+      delivery: 'Le code de vérification n’a pas pu être envoyé. Réessaie plus tard.',
+      limited: 'Trop de tentatives. Attends 15 minutes avant de réessayer.',
+    };
+    setError(Object.hasOwn(messages, outcome) ? messages[outcome] : 'Connexion Google indisponible. Réessaie plus tard.');
+  }, []);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -75,6 +94,17 @@ export default function CrmLoginPage() {
           Cet accès est réservé aux utilisateurs internes autorisés.
         </p>
 
+        {!otpStep && (
+          <div className="mt-5">
+            <a href="/api/crm/auth/google/start"
+              className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-slate-100">
+              Continuer avec Google
+            </a>
+            <p className="mt-2 text-center text-xs text-slate-300">Un code à six chiffres sera aussi demandé.</p>
+            <p className="mt-5 border-t border-slate-700 pt-4 text-center text-sm text-slate-400">Ou avec le mot de passe du CRM</p>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           {!otpStep ? (
             <>
@@ -85,7 +115,8 @@ export default function CrmLoginPage() {
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
-                  placeholder="simonmorin30@gmail.com"
+                  autoComplete="username"
+                  placeholder="Adresse du compte CRM"
                   required
                 />
               </label>
@@ -94,6 +125,7 @@ export default function CrmLoginPage() {
                 <span className="mb-1 block text-xs uppercase tracking-wide text-slate-400">Mot de passe</span>
                 <input
                   type="password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
@@ -130,7 +162,7 @@ export default function CrmLoginPage() {
             </>
           )}
 
-          {error ? <p className="text-sm text-red-300">{error}</p> : null}
+          {error ? <p role="alert" className="text-sm text-red-300">{error}</p> : null}
 
           <button
             type="submit"
