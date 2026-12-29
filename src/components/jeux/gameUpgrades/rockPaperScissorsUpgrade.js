@@ -343,7 +343,7 @@ export function upgradeRockPaperScissors(doc, win) {
 
     if (outcome === 'win') {
       playerScore++;
-      streak++;
+      streak++;doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: streak }));
       stats.wins++;
       if (streak > bestStreak) {
         bestStreak = streak;

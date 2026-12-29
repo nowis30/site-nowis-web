@@ -474,7 +474,7 @@ export function upgradeSnake(doc, win) {
     state.running = false;
     state.paused = false;
     const record = records[state.mode];
-    record.best = Math.max(record.best, state.score);
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: state.score }));record.best = Math.max(record.best, state.score);
     record.longest = Math.max(record.longest, state.snake.length);
     record.level = Math.max(record.level, state.level);
     record.games += 1;

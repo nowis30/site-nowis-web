@@ -463,7 +463,7 @@ export function upgradeHangman(doc, win) {
       stats.bestStreak = Math.max(stats.bestStreak, stats.currentStreak);
       score = scoreRound(settings.mode, mistakes, hints, elapsedMs(), stats.currentStreak);
       stats.totalScore += score;
-      stats.bestScore = Math.max(stats.bestScore, score);
+      doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: score }));stats.bestScore = Math.max(stats.bestScore, score);
       level = Math.min(9, level + 1);
       app.classList.add('is-win');
       setMessage(`Bravo ! ${current.word} trouvé — ${score} points.`, 'good');

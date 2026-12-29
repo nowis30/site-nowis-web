@@ -480,7 +480,7 @@ export function upgradeFruitSlicer(doc, win) {
     running = false;
     paused = false;
     win.cancelAnimationFrame(frame);
-    const previous = records[mode] || 0;
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: score }));const previous = records[mode] || 0;
     records[mode] = Math.max(previous, score);
     stats.games += 1;
     stats.slices += slices;

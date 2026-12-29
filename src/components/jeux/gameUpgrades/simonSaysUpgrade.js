@@ -347,7 +347,7 @@ export function upgradeSimonSays(doc, win) {
     state.phase = 'over';
     state.paused = false;
     setPadsEnabled(false);
-    const wasRecord = state.score > (records[state.mode] || 0);
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: state.score }));const wasRecord = state.score > (records[state.mode] || 0);
     records[state.mode] = Math.max(records[state.mode] || 0, state.score);
     bestRounds[state.mode] = Math.max(bestRounds[state.mode] || 0, state.round);
     save(win.localStorage, `${STORE}records`, records);

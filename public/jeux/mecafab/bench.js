@@ -220,6 +220,7 @@ export function workbench(scene,{db,save,tone,redraw,finish}){
    db.counts[index]++
    if(db.counts[index]===ps.length){
     if(!db.won.includes(index))db.won.push(index)
+    void fetch('/api/jeux/podium',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({action:'score',game:'mecafab',score:db.won.length})}).catch(()=>{});
     mode='complete';save();rebuild();showMotion=!['decor','structure'].includes(plans[index][2]);finish();return
    }
   }

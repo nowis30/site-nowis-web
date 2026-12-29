@@ -344,7 +344,7 @@ export function upgradeTypingChallenge(doc, win) {
     buzz(win, [28, 45, 28], state.vibration);
     const m = currentMetrics();
     const stats = loadStats();
-    const next = {
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: state.score }));const next = {
       bestScore: Math.max(stats.bestScore || 0, state.score),
       bestWpm: Math.max(stats.bestWpm || 0, m.wpm),
       bestAccuracy: Math.max(stats.bestAccuracy || 0, m.accuracy),

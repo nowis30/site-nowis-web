@@ -305,7 +305,7 @@ export function upgradeEmojiCatcher(doc, win) {
     paused = false;
     win.cancelAnimationFrame(raf);
     clearEntities();
-    const oldRecord = records[mode] || 0;
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: score }));const oldRecord = records[mode] || 0;
     records[mode] = Math.max(oldRecord, score);
     stats.games += 1;
     stats.catches += caught;

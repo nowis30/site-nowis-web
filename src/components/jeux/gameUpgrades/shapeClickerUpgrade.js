@@ -355,7 +355,7 @@ export function upgradeShapeClicker(doc, win) {
     paused = false;
     win.cancelAnimationFrame(raf);
     audio.end();
-    buzz(win, [28, 50, 28], vibrationOn);
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: score }));buzz(win, [28, 50, 28], vibrationOn);
     const previous = modeStats();
     stats[mode] = {
       ...previous,

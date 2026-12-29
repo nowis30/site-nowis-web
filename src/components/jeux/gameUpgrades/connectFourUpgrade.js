@@ -368,7 +368,7 @@ export function upgradeConnectFour(doc, win) {
       audio.lose();
       if (vibeOn) vibrate(win, [70, 40, 70]);
     }
-    record.best = Math.max(record.best, Math.round(score));
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: score }));record.best = Math.max(record.best, Math.round(score));
     record.maxLevel = Math.max(record.maxLevel, level);
     save(win.localStorage, `${STORE}${mode}`, record);
     updateHud();

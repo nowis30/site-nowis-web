@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { reportResult } from '../reportResult';
 import Link from 'next/link';
 import QRCode from 'qrcode';
 import { ArrowLeft, Check, Copy, Crown, LogOut, MessageSquarePlus, RefreshCw, Share2, SkipForward, Trophy, UserMinus, Users, X } from 'lucide-react';
@@ -590,6 +591,10 @@ function RevealScreen({ room, act, onSuggest }: { room: RoomView; act: (action: 
 
 function FinishedScreen({ room, act, onLeave }: { room: RoomView; act: (action: Record<string, unknown>) => Promise<boolean>; onLeave: () => void }) {
   const isHost = Boolean(room.you?.isHost);
+  const myScore = room.players.find(player => player.id === room.you?.id)?.score;
+  useEffect(() => {
+    if (myScore) reportResult('combien-de-oui', myScore);
+  }, [myScore]);
   const [first, second, third] = room.players;
   const podium = [second, first, third];
   const heights = ['h-24', 'h-32', 'h-16'];

@@ -247,7 +247,7 @@ export function upgradeSpeedTyping(doc, win) {
     const mpm = currentWpm();
     const accuracy = currentAccuracy();
     const old = records[selectedMode] || { score: 0, wpm: 0, accuracy: 0 };
-    const scoreRecord = score > (old.score || 0);
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: score }));const scoreRecord = score > (old.score || 0);
     const wpmRecord = mpm > (old.wpm || 0);
     records[selectedMode] = {
       score: Math.max(old.score || 0, score),

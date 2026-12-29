@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from 'react';
+import { reportResult } from './reportResult';
 import Link from 'next/link';
 import { ArrowLeft, House } from 'lucide-react';
 import type { GameEntry } from './gameCatalog';
@@ -56,6 +57,9 @@ export function GameDetailScreen({ game }: GameDetailScreenProps) {
         if (!doc || !win || doc.URL !== 'about:srcdoc' || !doc.body || doc.readyState === 'loading') return;
         if (!initializedDocuments.current.has(doc)) {
           if (!upgradeEmbeddedGame(doc, win, game.slug)) throw new Error('Game initialization failed');
+          doc.addEventListener('nowis:score', (event) => {
+            if (iframeRef.current?.contentDocument === doc) reportResult(game.slug, (event as CustomEvent<number>).detail);
+          });
           initializedDocuments.current.add(doc);
         }
         finished = true;

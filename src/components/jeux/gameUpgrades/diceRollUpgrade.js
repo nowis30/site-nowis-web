@@ -241,7 +241,7 @@ export function upgradeDiceRollSimulator(doc, win) {
     paused = false;
     win.cancelAnimationFrame(raf);
     audio.end();
-    buzz(win, [35, 55, 35], vibrationOn);
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: score }));buzz(win, [35, 55, 35], vibrationOn);
     const previous = modeStats();
     stats[mode] = {
       bestScore: Math.max(previous.bestScore || 0, score),

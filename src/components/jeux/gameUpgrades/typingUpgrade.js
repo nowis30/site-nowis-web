@@ -241,7 +241,7 @@ export function upgradeTyping(doc, win) {
     win.cancelAnimationFrame(raf);
     input.disabled = true;
     clearWords();
-    const oldRecord = records[mode] || 0;
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: score }));const oldRecord = records[mode] || 0;
     records[mode] = Math.max(oldRecord, score);
     stats.games += 1;
     stats.words += caught;

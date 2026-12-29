@@ -463,7 +463,7 @@ export function upgrade2048(doc: Document, win: Window) {
   }
 
   function showResult() {
-    finalScore.textContent = score.toLocaleString('fr-CA');
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: score }));finalScore.textContent = score.toLocaleString('fr-CA');
     finalTile.textContent = maxTile(board).toLocaleString('fr-CA');
     finalTime.textContent = formatTime(elapsedBase || elapsedMs());
     resultOverlay.classList.remove('hidden');

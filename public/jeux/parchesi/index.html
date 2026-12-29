@@ -1713,6 +1713,9 @@ async function playEvents(ev, id) {
 let confettiOn = false;
 async function victory(pi) {
   finished = true; const pl = P(pi);
+  if(isMine(pl) && (mode!=='local' || game.players.filter(x=>x.type==='humain').length===1)) {
+    void fetch('/api/jeux/podium',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({action:'score',game:'parchesi',score:game.turn})}).catch(()=>{});
+  }
   Sound.victory();
   for (let k = 0; k < 4; k++) setTimeout(() => firework(new THREE.Vector3((Math.random() - .5) * 8, 0, (Math.random() - .5) * 8), [COL[pl.color], 0xffe08a, 0xffffff, 0xb98cff]), k * 700);
   log(`👑 ${pname(pi)} remporte la partie!`); banner(`👑 ${pname(pi)} remporte la partie!`);

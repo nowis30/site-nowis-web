@@ -22,6 +22,10 @@ export async function getCommunityIdentity(token: string | undefined) {
     include: { user: { include: { contact: { select: { deletedAt: true } } } } },
   });
   if (!session || session.expiresAt <= new Date()) return null;
+  return activeCommunityUser(session);
+}
+
+export function activeCommunityUser(session: { user: User & { contact: { deletedAt: Date | null } | null }; identityHash: string }) {
   const user = session.user;
   if (!user.isActive || user.contact?.deletedAt) return null;
   const google = session.identityHash === googlePublicIdentityHash(user);

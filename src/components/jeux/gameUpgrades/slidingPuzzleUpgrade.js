@@ -269,7 +269,7 @@ export function upgradeSlidingPuzzle(doc, win) {
     won = true;
     running = false;
     stopTimer();
-    const score = scoreFor(mode, moves, elapsed);
+    const score = scoreFor(mode, moves, elapsed);doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: score }));
     const current = recordFor();
     const isRecord = !current || score > current.score || (score === current.score && moves < current.moves);
     if (isRecord) {

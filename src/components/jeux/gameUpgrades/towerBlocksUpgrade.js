@@ -482,7 +482,7 @@ export function upgradeTowerBlocks(doc, win) {
     if (!running) return;
     running = false; paused = false;
     const floor = currentFloor();
-    const oldBest = stats.bestScore || 0;
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: score }));const oldBest = stats.bestScore || 0;
     const oldHeight = stats.bestHeight || 0;
     stats.games = (stats.games || 0) + 1;
     stats.bestScore = Math.max(oldBest, score);

@@ -278,7 +278,7 @@ export function upgradeSpeakNumberGuessing(doc, win) {
   }
   function updateRecord(isWin = false) {
     const record = recordsFor(state.mode);
-    record.score = Math.max(record.score, state.score);
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: state.score }));record.score = Math.max(record.score, state.score);
     record.bestLevel = Math.max(record.bestLevel, state.level);
     if (isWin) record.wins += 1;
     save(storage, `${STORE}record:${state.mode}`, record);
@@ -356,7 +356,7 @@ export function upgradeSpeakNumberGuessing(doc, win) {
     state.active = false;
     state.paused = false;
     const record = recordsFor(state.mode);
-    record.score = Math.max(record.score, state.score);
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: state.score }));record.score = Math.max(record.score, state.score);
     record.bestLevel = Math.max(record.bestLevel, state.level);
     record.games += 1;
     save(storage, `${STORE}record:${state.mode}`, record);

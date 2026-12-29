@@ -1,5 +1,6 @@
 'use client';
 
+import { Podium } from './Podiums';
 import Link from 'next/link';
 import { Play, Smartphone } from 'lucide-react';
 import type { GameEntry } from './gameCatalog';
@@ -65,6 +66,7 @@ export function GameCard({ index, slug, name, icon, description, interaction }: 
 
         <div className="relative mt-4 flex-1">
           <h3 className="text-[1.3rem] font-black leading-tight tracking-tight text-white sm:text-[1.4rem]">{name}</h3>
+          <Podium game={slug} />
           <p className="mt-2 line-clamp-2 text-sm leading-5 text-slate-300/85">{description}</p>
         </div>
 

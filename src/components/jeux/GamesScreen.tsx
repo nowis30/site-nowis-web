@@ -1,3 +1,4 @@
+import { Podium, Podiums } from './Podiums';
 import type { ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -19,6 +20,7 @@ import { gameCatalog } from './gameCatalog';
 import { GamesGrid } from './GamesGrid';
 
 type FeaturedGame = {
+  slug: string;
   name: string;
   eyebrow: string;
   description: string;
@@ -37,6 +39,7 @@ type FeaturedGame = {
 
 const featuredGames: FeaturedGame[] = [
   {
+    slug: 'terre',
     name: 'La Terre',
     eyebrow: 'Monde 3D partagé · Casque VR',
     description:
@@ -52,6 +55,7 @@ const featuredGames: FeaturedGame[] = [
     buttonStyle: 'bg-green-300 text-green-950 hover:bg-green-200',
   },
   {
+    slug: 'mecafab',
     name: 'MécaFab',
     eyebrow: 'Construction 3D · 1 à 4',
     description:
@@ -67,6 +71,7 @@ const featuredGames: FeaturedGame[] = [
     buttonStyle: 'bg-amber-300 text-amber-950 hover:bg-amber-200',
   },
   {
+    slug: 'riposte',
     name: 'Riposte',
     eyebrow: 'Musique · 1 à 4 joueurs',
     description:
@@ -82,6 +87,7 @@ const featuredGames: FeaturedGame[] = [
     buttonStyle: 'bg-lime-300 text-lime-950 hover:bg-lime-200',
   },
   {
+    slug: 'snatcher',
     name: 'Snatcher 3D',
     eyebrow: 'Aventure familiale · 1 joueur',
     description:
@@ -97,6 +103,7 @@ const featuredGames: FeaturedGame[] = [
     buttonStyle: 'bg-teal-300 text-teal-950 hover:bg-teal-200',
   },
   {
+    slug: 'combien-de-oui',
     name: 'Combien de Oui?',
     eyebrow: 'Party · Cellulaires',
     description:
@@ -111,6 +118,7 @@ const featuredGames: FeaturedGame[] = [
     buttonStyle: 'bg-cyan-300 text-cyan-950 hover:bg-cyan-200',
   },
   {
+    slug: 'village',
     name: 'Village IA',
     eyebrow: 'Univers social',
     description:
@@ -126,6 +134,7 @@ const featuredGames: FeaturedGame[] = [
     buttonStyle: 'bg-emerald-300 text-emerald-950 hover:bg-emerald-200',
   },
   {
+    slug: 'poker',
     name: 'Poker Menteur',
     eyebrow: 'Jeu multijoueur',
     description:
@@ -141,6 +150,7 @@ const featuredGames: FeaturedGame[] = [
     buttonStyle: 'bg-fuchsia-300 text-fuchsia-950 hover:bg-fuchsia-200',
   },
   {
+    slug: 'heritier',
     name: 'Héritier Millionnaire',
     eyebrow: 'Grande aventure',
     description:
@@ -156,6 +166,7 @@ const featuredGames: FeaturedGame[] = [
     buttonStyle: 'bg-amber-300 text-amber-950 hover:bg-amber-200',
   },
   {
+    slug: 'parchesi',
     name: 'Parchési des Arcanes',
     eyebrow: 'Parchési 3D',
     description:
@@ -206,6 +217,7 @@ function FeaturedGameCard({ game }: { game: FeaturedGame }) {
 
         <div className="mt-7 flex-1">
           <h3 className="text-2xl font-black tracking-tight text-white sm:text-3xl">{game.name}</h3>
+          <Podium game={game.slug} />
           <p className="mt-3 max-w-md text-sm leading-6 text-slate-300">{game.description}</p>
         </div>
 
@@ -222,8 +234,8 @@ function FeaturedGameCard({ game }: { game: FeaturedGame }) {
   if (game.external || game.staticDocument) {
     return (
       <a
-        href={game.href}
-        {...(game.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+        href={game.external ? '/api/jeux/lancer?jeu=' + game.slug : game.href}
+        {...(game.external ? { target: '_blank', rel: 'noopener' } : {})}
         className={className}
       >
         {content}
@@ -290,6 +302,7 @@ export function GamesScreen() {
           </div>
         </section>
 
+        <Podiums>
         <section className="relative mb-14 sm:mb-16">
           <div className="mb-6 flex items-end justify-between gap-4 border-b border-white/10 pb-4 sm:mb-8">
             <div>
@@ -323,6 +336,7 @@ export function GamesScreen() {
 
           <GamesGrid />
         </section>
+        </Podiums>
       </div>
     </div>
   );

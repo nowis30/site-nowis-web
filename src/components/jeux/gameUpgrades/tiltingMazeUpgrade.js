@@ -318,7 +318,7 @@ export function upgradeTiltingMaze(doc, win) {
     if (finished) return;
     finished = true; running = false; paused = false;
     const final = Math.round(score);
-    const wasBest = final > stats.best;
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: final }));const wasBest = final > stats.best;
     stats.best = Math.max(stats.best, final);
     stats.runs += 1;
     storageSave();

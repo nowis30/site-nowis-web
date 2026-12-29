@@ -511,7 +511,7 @@ export function upgradeCandyCrush(doc: Document, win: Window) {
   function finish(success = true) {
     running = false;
     if (timer !== null) { win.clearInterval(timer); timer = null; }
-    resultEyebrow.textContent = success ? 'Partie terminée' : 'Plus de coups';
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: score }));resultEyebrow.textContent = success ? 'Partie terminée' : 'Plus de coups';
     resultTitle.textContent = score >= best && score > 0 ? 'Nouveau record !' : 'Bien joué !';
     resultText.textContent = `Score : ${score.toLocaleString('fr-CA')} · Niveau : ${level} · Record : ${best.toLocaleString('fr-CA')}`;
     resultOverlay.classList.remove('hidden');

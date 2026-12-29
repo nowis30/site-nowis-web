@@ -336,7 +336,7 @@ export function upgradeTypeNumberGuessing(doc, win) {
       const gain = scoreForRound(state);
       state.score += gain;
       stats.wins += 1;
-      stats.bestScore = Math.max(stats.bestScore || 0, state.score);
+      doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: state.score }));stats.bestScore = Math.max(stats.bestScore || 0, state.score);
       stats.bestLevel = Math.max(stats.bestLevel || 1, state.level);
       stats.bestStreak = Math.max(stats.bestStreak || 0, state.streak);
       save(storage, STORE + 'stats', stats);
@@ -394,7 +394,7 @@ export function upgradeTypeNumberGuessing(doc, win) {
     if (state.ended) return;
     state.ended = true;
     state.started = false;
-    stats.bestScore = Math.max(stats.bestScore || 0, state.score);
+    doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: state.score }));stats.bestScore = Math.max(stats.bestScore || 0, state.score);
     stats.bestLevel = Math.max(stats.bestLevel || 1, state.level);
     stats.bestStreak = Math.max(stats.bestStreak || 0, state.streak);
     save(storage, STORE + 'stats', stats);

@@ -524,7 +524,7 @@ export function upgradeWordle(doc: Document, win: Window) {
       const bucket = Math.min(5, Math.max(0, history.length - 1));
       stats.distribution[bucket] += 1;
       score = scoreGame(history.length, elapsedMs(), mode, hintsUsed);
-      stats.bestScore = Math.max(stats.bestScore, score);
+      doc.dispatchEvent?.(new CustomEvent('nowis:score', { detail: score }));stats.bestScore = Math.max(stats.bestScore, score);
       tone(880, 0.11, 0.05);
       win.setTimeout(() => tone(1174, 0.13, 0.045), 110);
       vibrate([45, 30, 80]);

@@ -310,6 +310,7 @@ function advance(){
  db.counts[plan]++;picked=null
  if(n()===steps().length){
  if(!db.won.includes(plan))db.won.push(plan)
+    void fetch('/api/jeux/podium',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({action:'score',game:'mecafab',score:db.won.length})}).catch(()=>{});
  switchMode('preview')
  let el=sheet('Bravo !','<img class="particon" src="'+preview(plan)+'" alt=""><h3>'+design()[0]+' terminé !</h3><p>'+steps().length+' pièces assemblées. Tu as gagné une étoile !</p>')
  if(decor())action(el,'grid','Placer dans mon monde',placeDecor,'blue wide')
