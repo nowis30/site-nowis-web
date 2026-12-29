@@ -2,7 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {
   ArrowRight, ArrowUpRight, Building2, CodeXml, Database,
-  Gamepad2, Glasses, Headphones, MoonStar, Radio, Users,
+  Film, Gamepad2, Glasses, Headphones, MoonStar, Radio, Users,
 } from 'lucide-react';
 import { FaSpotify } from 'react-icons/fa';
 import { socialLinks } from '@/config/socialLinks';
@@ -52,6 +52,7 @@ export function HomeScreen() {
           <div className={styles.intro}>
             <div className={styles.vrEntry}>
               <p className={styles.label}>Nowis Morin · Drummondville, Québec</p>
+              <Link href="/videotheque" className={styles.library}><Film aria-hidden="true" size={20} /> Vidéothèque</Link>
               <a href="/vr"><Glasses aria-hidden="true" size={21} /> Salon VR <ArrowUpRight aria-hidden="true" size={16} /></a>
             </div>
             <h1 id="home-title">Jeux, musique<br /><em>et applis IA.</em></h1>

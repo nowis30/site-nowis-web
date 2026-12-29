@@ -187,3 +187,14 @@
 .vrEntry a:hover { color:white; background:#441e77; }
 .gameCover { width:clamp(88px,9vw,120px); height:auto; aspect-ratio:1; border-radius:21%; box-shadow:0 8px 23px #31162021; }
 @media(max-width:760px){.gameCover{float:left;width:72px;margin:0 16px 10px 0}.vrEntry{justify-content:space-between}}
+.vrEntry .label { flex-basis: 100%; }
+.vrEntry a.library { background: var(--rust); color: white; }
+.vrEntry a.library:hover { background: #842807; }
+@media(max-width:760px) {
+  .hero .vrEntry { justify-content:flex-start; gap:10px; }
+  .vrEntry a { padding-inline:13px; gap:7px; }
+}
+@media(max-width:390px) {
+  .vrEntry a { font-size:.84rem; padding-inline:11px; gap:5px; }
+  .vrEntry a[href="/vr"] svg:last-child { display:none; }
+}
