@@ -47,3 +47,46 @@ test('La vidéothèque ne montre que les films internes ou confirmés en ligne',
     assert.doesNotMatch(readFileSync(new URL('../public/vr/'+f,import.meta.url),'utf8'),/youtube|youtu\.be|ytimg|<iframe/i)
   }
 })
+
+const imports=JSON.parse(readFileSync(new URL('../src/lib/cinema-imports.json',import.meta.url)))
+const listed=({name,mib})=>({name,size:Math.round(mib*1048576)})
+test('Numéro suivi d’une espace, sans confondre le nombre dans un titre',()=>{
+  const examples=['12 marraine','1 de-la-guitare-a-lia','15 pardon-mman','17 je-vais-taimer-pour-toujours (1)','47 ans plus tard (1)','17 août 2025']
+  const plan=prepareBatch(videos,[examples.map(n=>file(n))],new Set())
+  assert.equal(plan.groups.size,6)
+  assert.ok(plan.groups.has('ZVlARuYnYuA'))
+  assert.ok(plan.groups.has('ZHUz7QiEAig'))
+  assert.equal(plan.unknown.length,0)
+})
+test('Les ajouts sont limités aux exports autorisés, avec une seule copie par chanson',async()=>{
+  const ids=new Set(videos.map(v=>v.id))
+  for(const v of imports){
+    assert.match(v.id,/^[\w-]{11}$/)
+    assert.ok(!ids.has(v.id))
+    assert.ok(v.matches.every(id=>videos.some(w=>w.id===id)))
+    ids.add(v.id)
+  }
+  const list=imports.flatMap(song=>song.files.map(listed))
+  const other=[file('Événement privé'),{...list[0],size:list[0].size+200000}]
+  assert.equal(prepareBatch(videos,[[list[0]]],new Set()).groups.size,0)
+  const plan=prepareBatch(videos,[list,other],new Set(),imports)
+  assert.deepEqual(plan.unknown.map(r=>r.file),other)
+  assert.equal(plan.groups.size,imports.length)
+  const online=new Set()
+  for(const {video,rows} of plan.groups.values()){
+    const inspect=f=>({pixels:f.size,duration:rows[0].seconds||175})
+    const {choice}=await bestCopy(rows,inspect,2**32)
+    assert.equal(choice.file.size,Math.max(...rows.map(r=>r.file.size)))
+    assert.equal(!!choice.standalone,!choice.extra.matches.length)
+    online.add((choice.standalone||video).id)
+  }
+  assert.equal(prepareBatch(videos,[list],online,imports).groups.size,0)
+})
+test('Un nom alternatif requiert aussi la bonne durée, sinon le clip autorisé garde son nom',async()=>{
+  const alt=imports.find(v=>v.matches.length)
+  const {rows}=prepareBatch(videos,[[listed(alt.files[0])]],new Set(),imports).groups.get(alt.matches[0])
+  const check=duration=>bestCopy(rows,()=>({pixels:720,duration}),2**32)
+  assert.equal((await check(rows[0].seconds+12)).choice.standalone.id,alt.id)
+  assert.equal((await check(NaN)).choice,undefined)
+  assert.equal((await check(rows[0].seconds)).choice.standalone,undefined)
+})

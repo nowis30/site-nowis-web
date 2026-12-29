@@ -232,8 +232,8 @@ try {
     try{
       const res=await fetch('/api/vr/cinema',{cache:'no-store',signal:AbortSignal.timeout(10000)})
       if(!res.ok)throw Error()
-      const {ids}=await res.json()
-      videos=collection(library.videos,ids,films)
+      const {ids,extras=[]}=await res.json()
+      videos=collection([...library.videos,...extras],ids,films)
       $('clipCount').textContent=videos.length+' vidéos'
       $('features').textContent=videos.length+' films disponibles en immersion'
       $('latest').replaceChildren(...videos.slice(0,4).map(tile))

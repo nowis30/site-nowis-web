@@ -1,7 +1,7 @@
 <!doctype html><html lang="fr-CA"><head>
 <meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>NOWIS · Import du cinéma 3D</title>
-<link rel="stylesheet" href="/vr/club.css"><script type="module" src="/vr/import.js?v=6"></script>
+<link rel="stylesheet" href="/vr/club.css"><script type="module" src="/vr/import.js?v=7"></script>
 <style>
 .wrap{max-width:1030px;padding-bottom:60px}header{padding:22px 0}header .wrap{padding:0;min-height:0!important}
 header a{color:#8dffea}main h1{font-size:clamp(2.2rem,6vw,4.3rem);letter-spacing:-.05em;margin:32px 0 12px;line-height:1.1}
@@ -42,7 +42,7 @@ article label{cursor:pointer}
 <fieldset id="auto"><small>TRANSFERT AUTOMATIQUE</small>
 <h3 id="pending">Les deux dossiers en un seul passage</h3>
 <p>Sur le PC, connecte-toi comme administrateur et sélectionne le dossier <strong>Vidéos</strong> de OneDrive. Seuls <strong>USB_16GB → vidéo</strong> et <strong>vidéo</strong> seront analysés.</p>
-<p>Les MP4 reconnus par titre ou identifiant et par durée seront <strong>publiés automatiquement</strong>. Les vidéos en ligne sont conservées. Pour les copies, la durée la plus proche puis la meilleure résolution sont privilégiées.</p>
+<p>Les titres numérotés et les noms d’export reconnus sont associés automatiquement, puis vérifiés par durée avant publication. Les chansons autorisées hors catalogue sont ajoutées sous leur nom de fichier si leur taille correspond à la liste approuvée. Les vidéos en ligne sont conservées. Pour les copies, la durée la plus proche puis la meilleure résolution sont privilégiées.</p>
 <button id="launch" class="primary" disabled>Choisir Vidéos et publier automatiquement</button>
 <button id="loaded" class="outline" hidden>Publier automatiquement les dossiers chargés</button>
 <button id="stop" class="outline" hidden>Arrêter après le fichier en cours</button>
@@ -50,8 +50,8 @@ article label{cursor:pointer}
 <p>Garde l’onglet ouvert. Après une interruption, relance l’import pour reprendre les titres restants.</p>
 <p id="result" role="status"></p>
 <details id="report" hidden><summary>Bilan des fichiers et titres écartés</summary><div></div></details></fieldset>
-<h2 style="margin-top:28px">Publier les autres vidéos</h2>
-<p>Coche un titre pour choisir son MP4, même si le fichier porte un autre nom. Tu peux aussi charger un ou deux dossiers. Vérifie les aperçus avant de publier ta sélection.</p>
+<h2 style="margin-top:28px">Vérification manuelle facultative</h2>
+<p>Le transfert automatique ci-dessus ne demande aucune case à cocher. Pour corriger une association, choisis le MP4 correspondant au titre. Tu peux aussi charger un ou deux dossiers. Vérifie les aperçus avant de publier ta sélection.</p>
 <details id="folders"><summary>Charger des dossiers sans publier</summary>
 <div id="sources">
 <fieldset><small>SOURCE 01</small><h3>Premier dossier</h3><button class="outline" id="pick0" disabled>Choisir le dossier 1</button><input type="file" id="files0" webkitdirectory multiple hidden><p id="status0">Aucun dossier choisi</p></fieldset>

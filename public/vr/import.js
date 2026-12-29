@@ -1,10 +1,10 @@
 import {readSources,metadata,transfer} from './transfer.mjs?v=6'
-import {prepareBatch,bestCopy} from './batch.mjs'
-import {groupFiles,normalize} from './match.mjs'
+import {prepareBatch,bestCopy} from './batch.mjs?v=7'
+import {normalize} from './match.mjs'
 const $=id=>document.getElementById(id)
 const el=(tag,s,css='')=>{const n=document.createElement(tag);n.textContent=s;n.className=css;return n}
 const files=[[],[]],assigned=new Map(),chosen=new Map(),online=new Set()
-let videos=[],groups=new Map(),limit=0,busy=false
+let imports=[],videos=[],groups=new Map(),limit=0,busy=false
 const size=n=>n>=1073741824&&n%1073741824===0?(n/1073741824)+' Go':n<1048576?Math.ceil(n/1024)+' ko':(n/1048576).toLocaleString('fr-CA',{maximumFractionDigits:1})+' Mo'
 const path=row=>(row.source===-1?'MP4 choisi · ':'Dossier '+(row.source+1)+' · ')+(row.file.webkitRelativePath||row.file.name)+' · '+size(row.file.size)
 const usable=row=>!issue(row)
@@ -15,7 +15,7 @@ function update(){
   $('fallback').hidden=!!window.showDirectoryPicker
   $('send').textContent='Publier la sélection ('+chosen.size+')'
   $('send').disabled=busy||!chosen.size||!limit
-  $('unique').disabled=busy||![...groups].some(([id,rows])=>!online.has(id)&&rows.length===1&&usable(rows[0]))
+  $('unique').disabled=busy||![...groups].some(([id,rows])=>videos.some(v=>v.id===id)&&!online.has(id)&&rows.length===1&&usable(rows[0]))
   $('none').disabled=busy||!chosen.size
   $('actions').hidden=!chosen.size&&$('unique').disabled
   for(let i=0;i<2;i++)$('pick'+i).disabled=busy
@@ -45,6 +45,11 @@ hints.forEach((value,i)=>{
 const direct=new Map(),reviewNotes=new Map()
 let target=null,unmatched=[]
 const searchKey=s=>normalize(s.replace(/œ/gi,'oe'))
+const stats=()=>{
+  const base=videos.filter(v=>online.has(v.id)).length
+  const extra=online.size-base
+  return {base,extra,summary:base+' en ligne sur '+videos.length+(extra?' + '+extra+' hors catalogue':'')}
+}
 const caption=v=>v.title+' · '+v.duration+(videos.some(w=>w.id!==v.id&&searchKey(w.title)===searchKey(v.title))?' · '+v.id:'')
 function issue(row){
   if(row.file.size<4096)return 'Fichier vide ou incomplet. Choisis un autre MP4.'
@@ -114,7 +119,13 @@ function choose(v){
   $('choose').showModal()
 }
 function render(){
-  const {groups:found,other}=groupFiles(files,videos)
+  const plan=prepareBatch(videos,files,online,imports)
+  const found=new Map(),other=[...plan.unknown]
+  for(const [id,{rows}] of plan.groups){
+    const eligible=rows.filter(row=>!reviewNotes.has(row.file))
+    if(eligible.length)found.set(id,eligible)
+    other.push(...rows.filter(row=>reviewNotes.has(row.file)))
+  }
   for(const row of other){
     const id=assigned.get(row.file)
     if(!id)continue
@@ -131,15 +142,16 @@ function render(){
     if(online.has(id)||!groups.get(id)?.some(row=>row.file===file&&!issue(row)))chosen.delete(id)
   }
   const pending=videos.filter(v=>!online.has(v.id))
-  const ready=pending.filter(v=>groups.get(v.id)?.some(row=>!issue(row)))
+  const ready=[...groups].filter(([id,rows])=>!online.has(id)&&rows.some(row=>!issue(row)))
   const published=videos.filter(v=>online.has(v.id))
-  if(limit)$('pending').textContent=pending.length+' entrées restantes sur '+videos.length
-  $('summary').textContent=published.length+' en ligne sur '+videos.length+' · '+pending.length+' à publier · '+ready.length+' avec un MP4 associé'
-  $('done').hidden=!published.length
-  $('done').querySelector('summary').textContent='Déjà en ligne ('+published.length+') · aucun remplacement'
-  $('done').querySelector('div').replaceChildren(...published.map(v=>el('p','✓ '+caption(v),'mint')))
+  if(limit)$('pending').textContent=pending.length+' entrées restantes sur '+videos.length+(stats().extra?' · '+stats().extra+' hors catalogue en ligne':'')
+  $('summary').textContent=stats().summary+' · '+pending.length+' à publier · '+ready.length+' MP4 associés, ajouts inclus · '+plan.skipped.length+' fichiers déjà en ligne'
+  const additional=imports.filter(v=>online.has(v.id))
+  $('done').hidden=!online.size
+  $('done').querySelector('summary').textContent='Déjà en ligne ('+online.size+') · aucun remplacement'
+  $('done').querySelector('div').replaceChildren(...published.map(v=>el('p','✓ '+caption(v),'mint')),...additional.map(v=>el('p','✓ '+v.title+' · hors catalogue','mint')))
   $('help').textContent=busy?'Transfert en cours. Les cases seront disponibles à la fin de l’opération.':
-    unmatched.length?unmatched.length+' MP4 sans titre associé. Coche un titre pour choisir le bon fichier.':''
+    unmatched.length?unmatched.length+' MP4 à vérifier. Les autres titres reconnus sont traités automatiquement.':''
   $('matches').replaceChildren()
   for(const v of [...pending].sort((a,b)=>Number(groups.has(b.id))-Number(groups.has(a.id)))){
     const rows=groups.get(v.id)||[]
@@ -194,7 +206,8 @@ function render(){
     for(const v of pending)select.add(new Option(caption(v),v.id))
     select.onchange=()=>{if(select.value)attach(videos.find(v=>v.id===select.value),row)}
     box.append(el('p',path(row),'file'),select,button('Aperçu',()=>preview(row)))
-    if(issue(row))box.append(el('p',issue(row),'bad'))
+    const msg=issue(row)||reviewNotes.get(row.file)
+    if(msg)box.append(el('p',msg,'bad'))
   }
   applyFilter()
   update()
@@ -212,11 +225,11 @@ for(let i=0;i<2;i++){
 }
 $('none').onclick=()=>{chosen.clear();render()}
 $('unique').onclick=()=>{
-  for(const [id,rows] of groups)if(!online.has(id)&&rows.length===1&&usable(rows[0])&&!document.getElementById('song-'+id)?.hidden)chosen.set(id,rows[0].file)
+  for(const [id,rows] of groups)if(videos.some(v=>v.id===id)&&!online.has(id)&&rows.length===1&&usable(rows[0])&&!document.getElementById('song-'+id)?.hidden)chosen.set(id,rows[0].file)
   render()
 }
 async function post(body){
-  const response=await fetch('/api/vr/cinema',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  const response=await fetch('/api/vr/cinema',{method:'POST',signal:AbortSignal.timeout(150000),headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
   if([401,403].includes(response.status))throw Object.assign(Error('Ouvre Connexion administrateur, connecte-toi au CRM, puis reviens dans cet onglet.'),{status:response.status})
   const data=await response.json()
   if(!response.ok)throw Object.assign(Error(data.error||'Dépôt interrompu.'),{status:response.status})
@@ -251,7 +264,9 @@ async function batch(reuse){
     const status=await fetch('/api/vr/cinema?admin=1',{cache:'no-store'})
     if([401,403].includes(status.status))throw Error('Connecte-toi via Connexion administrateur, puis reviens dans cet onglet.')
     if(!status.ok)throw Error('Catalogue indisponible. Réessaie dans quelques instants.')
-    for(const id of (await status.json()).ids)online.add(id)
+    const data=await status.json()
+    imports=data.imports||[]
+    for(const id of data.ids)online.add(id)
     result.textContent='Lecture des dossiers sur ce PC…'
     const sources=reuse?files:await readSources(parent,()=>stop,name=>{review++;note(name,'Fichier OneDrive inaccessible')})
     chosen.clear();assigned.clear();direct.clear();reviewNotes.clear()
@@ -260,9 +275,13 @@ async function batch(reuse){
       files[i]=list
       $('status'+i).textContent=list.length+' MP4'
     })
-    const plan=prepareBatch(videos,files,online)
+    const plan=prepareBatch(videos,files,online,imports)
     const missing=videos.filter(v=>!online.has(v.id)&&!plan.groups.has(v.id)&&!plan.duplicates.has(v.id))
-    for(const {file} of plan.unknown)note(file.name,'Titre non reconnu ou ambigu, conservé sur le PC')
+    const total=files[0].length+files[1].length
+    const summary=el('p',total+' MP4 trouvés · '+plan.groups.size+' titres reconnus à vérifier par durée · '+plan.skipped.length+' fichiers déjà en ligne · '+plan.unknown.length+' non associés','mint')
+    details.prepend(summary)
+    report.hidden=false
+    for(const {file,reason} of plan.unknown)note(file.name,reason||'Titre non reconnu ou ambigu, conservé sur le PC')
     review+=plan.unknown.length
     for(const id of plan.duplicates)if(!plan.groups.has(id))note(videos.find(v=>v.id===id).title,'Deux entrées du même titre, une seule publication sans identifiant distinct')
     for(const v of missing)note(v.title,'Aucun MP4 reconnu')
@@ -281,20 +300,27 @@ async function batch(reuse){
         continue
       }
       copies+=rows.length-1
-      result.textContent='Publication en cours · '+v.title
+      const destination=choice.standalone||v
+      if(online.has(destination.id))continue
+      result.textContent='Publication en cours · '+destination.title
       try{
-        await publishOne(v.id,choice.file,state)
+        await publishOne(destination.id,choice.file,i+' / '+plan.groups.size+' · '+destination.title)
+        if(choice.standalone)note(destination.title,'Ajout hors catalogue')
+        else if(choice.extra)note(choice.extra.title,'Associé à « '+v.title+' » selon le nom et la durée')
         count++
+        $('pending').textContent=stats().summary+' · '+(videos.length-stats().base)+' entrées restantes'
       }catch(e){
-        if(e.status===409){online.add(v.id);continue}
+        if(e.status===409){online.add(destination.id);continue}
         if([401,403,429].includes(e.status)||!navigator.onLine)throw e
         errors++
-        note(v.title,'Échec de l’envoi. '+e.message)
+        note(destination.title,'Échec de l’envoi. '+e.message)
       }
     }
     result.textContent=(stop?'Arrêt demandé. ':'Terminé. ')+count+(count===1?' vidéo publiée':' vidéos publiées')+
       ' · '+online.size+' en ligne · '+copies+(copies===1?' copie écartée':' copies écartées')+
       ' · '+review+(review===1?' fichier à vérifier':' fichiers à vérifier')+' · '+errors+(errors===1?' échec.':' échecs.')
+    result.textContent+=' '+(videos.length-stats().base)+' entrées restantes dans le catalogue initial.'
+    if(stop)result.textContent+=' Reprends avec « Publier automatiquement les dossiers chargés ».'
     if(errors)result.textContent+=' Relance le transfert pour reprendre les titres manquants.'
   }catch(e){
     result.textContent=count+(count===1?' vidéo publiée. ':' vidéos publiées. ')+(e.name==='AbortError'?'Sélection ou analyse annulée.':e.name==='NotReadableError'?'Vérifie la disponibilité des originaux dans OneDrive.':e.message)
@@ -334,6 +360,7 @@ async function loadCatalog(){
     if(!status.ok)throw Error()
     const data=await status.json()
     limit=data.limit
+    imports=data.extras?.map(v=>({...v,files:[]}))||[]
     data.ids.forEach(id=>online.add(id))
     $('capacity').textContent='MP4 avec son intégré · H.264 et AAC recommandés · Maximum '+size(limit)+' par vidéo'
     $('notice').textContent=''

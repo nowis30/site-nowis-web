@@ -1,6 +1,7 @@
 import { CINEMA_MAX_BYTES, CINEMA_UPLOAD_SECONDS } from '@/lib/cinema-limits';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import imports from '@/lib/cinema-imports.json';
 import catalog from '../../../../../public/vr/clips.json';
 import { requireApiPermission } from '@/features/crm/auth/api-guard';
 import { authRequestErrorResponse, readAuthJson } from '@/lib/auth-request-security';
@@ -13,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const maxDuration = 120;
 const mimeType = 'video/mp4';
-const valid = new Set(catalog.videos.map(v => v.id));
+const valid = new Set([...catalog.videos, ...imports].map(v => v.id));
 const video = z.string().length(11).refine(id => valid.has(id));
 const fields = { id: video, size: z.number().int().min(4096).max(CINEMA_MAX_BYTES) };
 const receipt = { ...fields, storageKey:z.string().max(500), intent:z.string().max(4096) };
@@ -41,12 +42,13 @@ export async function GET(request: NextRequest) {
       const guard=await requireApiPermission(request,'documents','create');
       if (guard.error) return guard.error;
       if (guard.session.role !== 'ADMIN') return fail('Accès administrateur requis.',403);
-      return json({ids:[...(await published()).keys()]});
+      return json({ids:[...(await published()).keys()],imports});
     }
     const id = request.nextUrl.searchParams.get('id');
     if (id !== null && !valid.has(id)) return fail('Titre inconnu.',404);
     const available = await published();
-    if (id === null) return NextResponse.json({ids:[...available.keys()],limit:CINEMA_MAX_BYTES},{
+    if (id === null) return NextResponse.json({ids:[...available.keys()],limit:CINEMA_MAX_BYTES,
+      extras:imports.filter(song => available.has(song.id)).map(({id,title}) => ({id,title}))},{
       headers:{'Cache-Control':'public, max-age=0, s-maxage=30, stale-while-revalidate=30'}
     });
     const key=available.get(id);
