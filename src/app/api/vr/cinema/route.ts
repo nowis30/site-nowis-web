@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
     const draft=requestSchema.parse(await readAuthJson(request));
     const actor={actorType:'crm' as const,actorId:guard.session.sub};
     const folder=getUploadFolder(actor)+'/staging/cinema/'+draft.id;
-    const budget=await consumeContactRateLimit({scope:'cinema:'+draft.action,identifier:actor.actorId,max:150,windowMs:3600000});
+    const budget=await consumeContactRateLimit({scope:'file-upload:crm',identifier:'cinema:'+draft.action+':'+actor.actorId,max:120,windowMs:3600000});
     if (!budget.allowed) return fail('Limite de dépôts atteinte. Réessaie dans une heure.',429);
     if ((await published()).has(draft.id)) return fail('Ce titre est déjà disponible en VR.',409);
     const meta={mimeType,size:draft.size,originalName:'film.mp4'};
