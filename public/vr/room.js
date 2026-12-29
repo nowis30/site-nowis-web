@@ -1,4 +1,4 @@
-import {studio,display,supports} from './studio.js'
+import {studio,display,supports} from './studio.js?v=6'
 // Les textures et objets des pages précédentes sont libérés à chaque changement.
 export async function enterRoom(session,state,data) {
   let stage, renderer, scene, rig, panels, controllers=[], lastPage, result, leaving=false, ended=false
@@ -194,7 +194,7 @@ export async function enterRoom(session,state,data) {
         })
         if (!state.items.length)label('Aucun résultat. Sélectionne la salle pour tout voir.',0,3.1)
         button(-1.12,-.965,.76,'← Avant',()=>move(-1))
-        label((clips?'YouTube':'Arcade')+'   '+(state.page+1)+' / '+(lastPage+1),-.965,1.24)
+        label((clips?'Cinéma NOWIS':'Arcade')+'   '+(state.page+1)+' / '+(lastPage+1),-.965,1.24)
         button(1.12,-.965,.76,'Après →',()=>move(1))
         if(clips){
           button(-.68,-1.23,1.29,'Cinéma 3D',()=>enter(()=>stage.cinemaList()))

@@ -8,9 +8,9 @@
 <meta name="description" content="Explore les jeux de NOWIS, les vidéoclips de Nowis Morin et les 22 arcanes du tarot sur écran ou en réalité virtuelle.">
 <link rel="canonical" href="https://nowis.store/vr">
 <meta property="og:image" content="https://nowis.store/vr/scene.webp">
-<link rel="stylesheet" href="/vr/club.css">
+<link rel="stylesheet" href="/vr/club.css?v=6">
 <link rel="preload" as="image" href="/vr/scene.webp">
-<script type="module" src="/vr/club.js"></script>
+<script type="module" src="/vr/club.js?v=6"></script>
 </head>
 <body>
 <header><div class="wrap row">
@@ -37,7 +37,7 @@
 <div><small>STUDIO IMMERSIF</small><h2>Cinéma 3D</h2><p id="features"></p>
 <div class="row actions"><button id="cinemaVR" class="primary">Entrer au cinéma</button>
 <label class="outline" for="files">Ajouter mes vidéos</label><input id="files" type="file" accept="video/*" multiple>
-</div><p id="imported">Tes vidéos restent sur ton appareil. Si le nom du fichier correspond au titre YouTube ou contient son identifiant, la galerie l’ouvre en VR. Les autres liens YouTube utilisent le navigateur après confirmation.</p></div>
+</div><p id="imported">Les films de la vidéothèque sont lus directement chez NOWIS. Les vidéos que tu ajoutes ici restent sur ton appareil pour cette séance VR.</p></div>
 <div><small>TON GUIDE</small><h2>Boulon</h2><p><a href="/connexion?next=%2Fvr" class="text">Connecte-toi</a> avant d’entrer pour interroger Qwen. Les conseils de jeu restent accessibles à tous. La dictée dépend du navigateur.</p><button id="assistantVR" class="outline">Parler à Boulon</button></div>
 </section>
 <section class="shelf"><div class="row heading"><h2>Les derniers clips</h2><a class="text" href="#clips">Tout voir →</a></div><div id="latest" class="grid clips"></div></section>
@@ -54,13 +54,13 @@
 <div id="spread"></div>
 <div class="row actions"><button id="shuffle" class="primary">Nouveau tirage</button><a href="/tarot" class="outline">Ouvrir l’Oracle complet →</a></div>
 </section>
-<footer class="row"><a href="/">← nowis.store</a><a href="/musique">Discographie</a><a href="https://www.youtube.com/@nowis30/videos" rel="noopener">Chaîne YouTube →</a></footer>
+<footer class="row"><a href="/">← nowis.store</a><a href="/musique">Discographie</a><a href="#clips">Vidéothèque →</a></footer>
 </main>
 <dialog id="cinema" aria-labelledby="song">
 <div class="row"><strong id="song"></strong><button id="close">Fermer ×</button></div>
 <div id="player"></div>
-<div class="row controls"><button id="back">← Précédent</button><button id="forward">Suivant →</button><button id="return" class="primary" hidden>Retour en VR</button><a id="youtube" target="_blank" rel="noopener">Ouvrir sur YouTube →</a></div>
+<div class="row controls"><button id="back">← Précédent</button><button id="forward">Suivant →</button><button id="return" class="primary" hidden>Retour en VR</button></div>
 </dialog>
-<dialog id="instructions"><h2>Jouer au casque</h2><p id="support"></p><p>Pointe une carte et presse la gâchette pour la choisir. Passe d’une page à l’autre avec le manche horizontal. Appuie sur Y pour recentrer.</p><p>Choisis une édition 3D pour jouer directement dans le salon. Le bouton Original ouvre la version complète dans sa propre page. Les défis VR en solo ne modifient pas les classements. Cinéma 3D projette les fichiers compatibles dans la salle. Les vidéos YouTube seules demandent une confirmation avant de quitter l’immersion. Le bouton « Retour en VR » te ramène à la galerie.</p><form method="dialog"><button class="primary">Compris</button></form></dialog>
+<dialog id="instructions"><h2>Jouer au casque</h2><p id="support"></p><p>Pointe une carte et presse la gâchette pour la choisir. Passe d’une page à l’autre avec le manche horizontal. Appuie sur Y pour recentrer.</p><p>Choisis une édition 3D pour jouer directement dans le salon. Le bouton Original ouvre la version complète dans sa propre page. Les défis VR en solo ne modifient pas les classements. Cinéma 3D projette les fichiers compatibles dans la salle. Choisis un clip dans la vidéothèque pour rester en immersion. Le bouton « Retour en VR » te ramène à la galerie.</p><form method="dialog"><button class="primary">Compris</button></form></dialog>
 <noscript>Active JavaScript pour parcourir les salles. <a href="/jeux">Jeux</a> · <a href="/musique">Chansons</a> · <a href="/tarot">Tarot</a></noscript>
 </body></html>

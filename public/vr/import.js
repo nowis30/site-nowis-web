@@ -1,4 +1,5 @@
-import {readSources,exactMatch,duration,transfer} from './transfer.mjs'
+import {readSources,metadata,transfer} from './transfer.mjs?v=6'
+import {prepareBatch,bestCopy} from './batch.mjs'
 import {groupFiles,normalize} from './match.mjs'
 const $=id=>document.getElementById(id)
 const el=(tag,s,css='')=>{const n=document.createElement(tag);n.textContent=s;n.className=css;return n}
@@ -9,7 +10,9 @@ const path=row=>(row.source===-1?'MP4 choisi · ':'Dossier '+(row.source+1)+' ·
 const usable=row=>!issue(row)
 function update(){
   $('launch').disabled=busy||!limit||!window.showDirectoryPicker
-  if(!window.showDirectoryPicker)$('result').textContent='Utilise Chrome ou Edge sur ton PC pour le mode automatique. Le mode manuel reste accessible ci-dessous.'
+  $('loaded').hidden=!files.some(list=>list.length)
+  $('loaded').disabled=busy||!limit
+  $('fallback').hidden=!!window.showDirectoryPicker
   $('send').textContent='Publier la sélection ('+chosen.size+')'
   $('send').disabled=busy||!chosen.size||!limit
   $('unique').disabled=busy||![...groups].some(([id,rows])=>!online.has(id)&&rows.length===1&&usable(rows[0]))
@@ -130,6 +133,7 @@ function render(){
   const pending=videos.filter(v=>!online.has(v.id))
   const ready=pending.filter(v=>groups.get(v.id)?.some(row=>!issue(row)))
   const published=videos.filter(v=>online.has(v.id))
+  if(limit)$('pending').textContent=pending.length+' entrées restantes sur '+videos.length
   $('summary').textContent=published.length+' en ligne sur '+videos.length+' · '+pending.length+' à publier · '+ready.length+' avec un MP4 associé'
   $('done').hidden=!published.length
   $('done').querySelector('summary').textContent='Déjà en ligne ('+published.length+') · aucun remplacement'
@@ -213,7 +217,7 @@ $('unique').onclick=()=>{
 }
 async function post(body){
   const response=await fetch('/api/vr/cinema',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-  if([401,403].includes(response.status))throw Error('Ouvre Connexion administrateur, connecte-toi au CRM, puis reviens dans cet onglet.')
+  if([401,403].includes(response.status))throw Object.assign(Error('Ouvre Connexion administrateur, connecte-toi au CRM, puis reviens dans cet onglet.'),{status:response.status})
   const data=await response.json()
   if(!response.ok)throw Object.assign(Error(data.error||'Dépôt interrompu.'),{status:response.status})
   return data
@@ -227,55 +231,71 @@ async function publishOne(id,file,state){
 }
 let stop=false
 $('stop').onclick=()=>{stop=true;$('stop').disabled=true}
-$('launch').onclick=async()=>{
+$('launch').onclick=()=>batch(false)
+$('loaded').onclick=()=>batch(true)
+async function batch(reuse){
   if(busy||!limit)return
-  if(chosen.size&&!confirm('Recommencer l’analyse automatique effacera la sélection manuelle. Continuer ?'))return
+  if(chosen.size&&!confirm('La reprise automatique effacera ta sélection manuelle. Continuer ?'))return
   busy=true;stop=false;render()
   $('stop').hidden=false;$('stop').disabled=false
-  const result=$('result')
-  result.textContent=''
-  $('current').textContent=''
-  let count=0,review=0
+  const result=$('result'),report=$('report'),details=report.querySelector('div')
+  details.replaceChildren();report.hidden=true
+  function note(name,reason){
+    details.append(el('p',name+' · '+reason,'file'))
+    report.hidden=false
+  }
+  result.textContent='';$('current').textContent=''
+  let count=0,errors=0,review=0,copies=0
   try{
-    const parent=await window.showDirectoryPicker({mode:'read',id:'nowis-video',startIn:'videos'})
+    const parent=reuse?null:await window.showDirectoryPicker({mode:'read',id:'nowis-video',startIn:'videos'})
     const status=await fetch('/api/vr/cinema?admin=1',{cache:'no-store'})
     if([401,403].includes(status.status))throw Error('Connecte-toi via Connexion administrateur, puis reviens dans cet onglet.')
     if(!status.ok)throw Error('Catalogue indisponible. Réessaie dans quelques instants.')
     for(const id of (await status.json()).ids)online.add(id)
-    result.textContent='Lecture des deux dossiers sur ce PC…'
-    const sources=await readSources(parent,()=>stop)
+    result.textContent='Lecture des dossiers sur ce PC…'
+    const sources=reuse?files:await readSources(parent,()=>stop,name=>{review++;note(name,'Fichier OneDrive inaccessible')})
     chosen.clear();assigned.clear();direct.clear();reviewNotes.clear()
     $('search').value=''
     sources.forEach((list,i)=>{
       files[i]=list
       $('status'+i).textContent=list.length+' MP4'
     })
+    const plan=prepareBatch(videos,files,online)
+    const missing=videos.filter(v=>!online.has(v.id)&&!plan.groups.has(v.id)&&!plan.duplicates.has(v.id))
+    for(const {file} of plan.unknown)note(file.name,'Titre non reconnu ou ambigu, conservé sur le PC')
+    review+=plan.unknown.length
+    for(const id of plan.duplicates)if(!plan.groups.has(id))note(videos.find(v=>v.id===id).title,'Deux entrées du même titre, une seule publication sans identifiant distinct')
+    for(const v of missing)note(v.title,'Aucun MP4 reconnu')
     render()
-    review=groupFiles(files,videos).other.length
-    const candidates=videos.filter(v=>groups.has(v.id)&&!online.has(v.id))
-    for(const [i,v] of candidates.entries()){
+    let i=0
+    for(const {video:v,rows} of plan.groups.values()){
       if(stop)break
-      const rows=groups.get(v.id)
-      const state=(i+1)+' / '+candidates.length+' · '+v.title
-      result.textContent=state+' · contrôle local'
-      if(rows.length!==1||!usable(rows[0])){
+      const state=(++i)+' / '+plan.groups.size+' · '+v.title
+      result.textContent=state+' · comparaison des fichiers…'
+      const {choice,notes}=await bestCopy(rows,metadata,limit,()=>stop)
+      if(stop)break
+      for(const [file,msg] of notes)reviewNotes.set(file,msg)
+      if(!choice){
         review+=rows.length
+        for(const [file,msg] of notes)note(file.name,msg)
         continue
       }
-      const seconds=await duration(rows[0].file)
-      if(!exactMatch(v,rows[0].file,seconds)){
-        reviewNotes.set(rows[0].file,Number.isFinite(seconds)?
-          'Titre ou durée à vérifier. Vidéo de '+Math.round(seconds)+' s. Vérifie l’aperçu puis coche le fichier si c’est la bonne version.':
-          'Durée illisible. Vérifie que la vidéo est disponible sur ce PC et lisible dans l’aperçu.')
-        review+=rows.length
-        continue
-      }
-      if(stop)break
+      copies+=rows.length-1
       result.textContent='Publication en cours · '+v.title
-      try{await publishOne(v.id,rows[0].file,state);count++}
-      catch(e){if(e.status!==409)throw e;online.add(v.id)}
+      try{
+        await publishOne(v.id,choice.file,state)
+        count++
+      }catch(e){
+        if(e.status===409){online.add(v.id);continue}
+        if([401,403,429].includes(e.status)||!navigator.onLine)throw e
+        errors++
+        note(v.title,'Échec de l’envoi. '+e.message)
+      }
     }
-    result.textContent=(stop?'Arrêt demandé. ':'Terminé. ')+count+(count===1?' vidéo publiée':' vidéos publiées')+' · '+review+(review===1?' fichier':' fichiers')+' à vérifier en mode manuel.'
+    result.textContent=(stop?'Arrêt demandé. ':'Terminé. ')+count+(count===1?' vidéo publiée':' vidéos publiées')+
+      ' · '+online.size+' en ligne · '+copies+(copies===1?' copie écartée':' copies écartées')+
+      ' · '+review+(review===1?' fichier à vérifier':' fichiers à vérifier')+' · '+errors+(errors===1?' échec.':' échecs.')
+    if(errors)result.textContent+=' Relance le transfert pour reprendre les titres manquants.'
   }catch(e){
     result.textContent=count+(count===1?' vidéo publiée. ':' vidéos publiées. ')+(e.name==='AbortError'?'Sélection ou analyse annulée.':e.name==='NotReadableError'?'Vérifie la disponibilité des originaux dans OneDrive.':e.message)
   }finally{

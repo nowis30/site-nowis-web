@@ -5,7 +5,7 @@ import {boards} from './boards.js'
 import {orbit,targets,pathGame} from './motion.js'
 import {rally,stacks,flight,toys} from './arcade.js'
 import {wordsGame,trivia,bluff} from './words.js'
-import {cinema,films} from './cinema.js'
+import {cinema} from './cinema.js'
 const modes=new Map()
 for(const [fn,ids] of [
   [chess,'chess'],[parch,'parchesi'],[orbit,'pac-man'],
@@ -21,7 +21,7 @@ const names={'pac-man':'Orbite · Chasseur de cristaux','candy-crush':'Accords d
 export const display=item=>names[item.id]||item.title
 export function studio(T,rig,data,update,leave,recenter,screen){
   let active,game,helper,theme=0,old,paused=false
-  const sources=[...(data.publicFilms||[]),...films,...data.local]
+  const sources=[...data.videos,...data.local]
   const bot=robot(T,rig,talk)
   const light=new T.HemisphereLight(0xfff6ef,0xb3adff,1.84)
   const sun=new T.DirectionalLight(0xffe7cd,2.46);sun.position.set(-2,4,2)
@@ -118,16 +118,9 @@ export function studio(T,rig,data,update,leave,recenter,screen){
     if(page*6+6<sources.length)k.btn('Suite',.5,-.601,.4,()=>cinemaList(page+1))
   }
   function web(item){
-    const key=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')
-    let index=sources.findIndex(s=>s.id===item.id)
-    if(index<0)index=sources.findIndex(s=>!s.id&&(s.title.includes(item.id)||key(s.title.replace(/\.[a-z0-9]{2,5}$/i,''))===key(item.title)))
+    const index=sources.findIndex(s=>s.id===item.id)
     if(index>=0)return film(index)
-    const k=begin()
-    k.msg(item.title)
-    k.tag(k.props,'Cette vidéo est disponible sur YouTube.\nSa lecture ouvre le navigateur du casque.',0,.03,-1.43,1.54,.25)
-    k.btn('Rester en VR',-.51,-.217,.47,update)
-    k.btn('Cinéma 3D',0,-.217,.47,()=>cinemaList())
-    k.btn('YouTube →',.51,-.217,.47,()=>leave(item))
+    cinemaList()
   }
   function press(c,start,ray,point){
     if(!helper&&active?.handle?.(ray,point,c,start,!start))return

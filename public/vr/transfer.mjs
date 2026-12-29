@@ -1,6 +1,6 @@
 import {normalize} from './match.mjs'
 
-export async function readSources(parent, stopped) {
+export async function readSources(parent, stopped, unreadable=()=>{}) {
   const roots = []
   try {
     const usb = await parent.getDirectoryHandle('USB_16GB')
@@ -13,7 +13,9 @@ export async function readSources(parent, stopped) {
     for await (const item of dir.values()) {
       if (stopped()) throw new DOMException('Arrêt', 'AbortError')
       if (item.kind === 'directory') await visit(item, files)
-      else if (/\.mp4$/i.test(item.name)) files.push(await item.getFile())
+      else if (/\.mp4$/i.test(item.name)) {
+        try { files.push(await item.getFile()) } catch { unreadable(item.name) }
+      }
     }
   }
   // Finish both scans before allowing any public uploads.
@@ -31,7 +33,8 @@ export function exactMatch(video, file, seconds) {
   return Number.isFinite(seconds) && seconds > 0 && Math.abs(seconds - expected) <= 3
 }
 
-export function duration(file) {
+export const duration=async file=>(await metadata(file)).duration
+export function metadata(file) {
   return new Promise(resolve => {
     const video = document.createElement('video')
     const url = URL.createObjectURL(file)
@@ -39,10 +42,11 @@ export function duration(file) {
     function finish(seconds) {
       clearTimeout(timer)
       video.onloadedmetadata = video.onerror = null
+      const pixels=video.videoWidth*video.videoHeight
       video.removeAttribute('src')
       video.load()
       URL.revokeObjectURL(url)
-      resolve(seconds)
+      resolve({duration:seconds,pixels})
     }
     video.preload = 'metadata'
     video.onloadedmetadata = () => finish(video.videoWidth && video.videoHeight ? video.duration : NaN)

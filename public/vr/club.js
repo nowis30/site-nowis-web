@@ -1,6 +1,7 @@
-import { enterRoom } from './room.js'
+import { enterRoom } from './room.js?v=6'
+import {collection,sleeve,mountFilm} from './library.mjs'
 import {films} from './cinema.js'
-const local=[],publicFilms=[]
+const local=[]
 const requested=new URLSearchParams(location.search).get('jeu')
 
 const $ = id => document.getElementById(id)
@@ -10,7 +11,7 @@ const get = async name => {
   return response.json()
 }
 const icons = id => '/vr/art/' + id + '.webp'
-const thumbnail = item => item.duration ? 'https://i.ytimg.com/vi/' + item.id + (item.posterFrame===2?'/mq2.jpg':'/mqdefault.jpg') : icons(item.id)
+const thumbnail = item => item.video ? sleeve(item) : icons(item.id)
 const gameURL = id => {
   if (id==='terre') return '/terre'
   if (['village','poker','heritier','riposte'].includes(id)) return '/api/jeux/lancer?jeu='+id
@@ -76,7 +77,7 @@ const notify=message=>{ $('status').hidden=!message; $('status').textContent=mes
 const match=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'').toLowerCase()
 let games=[],videos=[],page=0,room='accueil',filter='Tous',playing=[],cursor=0, immersive=false,ready=false, supported=false
 const names={accueil:'Accueil',jeux:'Jeux',clips:'Vidéothèque',tarot:'Tarot'}
-function clip(item) {return !!item.duration}
+function clip(item) {return !!item.video}
 function tile(item) {
   const node=make(clip(item)?'button':'a')
   node.className='tile'
@@ -92,7 +93,7 @@ function tile(item) {
     frame.append(badge)
     node.href='/vr?jeu='+item.id+'#jeux'
   }
-  if (clip(item)) frame.append(make('span',(item.immersive?'VR · ':item.short?'Short · ':'')+item.duration))
+  if (clip(item)) frame.append(make('span',item.duration?'VR · '+item.duration:'VR'))
   node.append(frame,make('strong',item.title))
   return node
 }
@@ -114,17 +115,13 @@ function play(item) {
   cursor=playing.findIndex(x=>x.id===item.id)
   showPlayer()
 }
+let stopPlayer=()=>{}
 function showPlayer() {
   const item=playing[cursor]
   if(!item)return
-  const frame=make('iframe')
-  frame.title=item.title+' · Nowis Morin'
-  frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen'
-  frame.referrerPolicy='strict-origin-when-cross-origin'
-  frame.src='https://www.youtube-nocookie.com/embed/'+item.id+'?playsinline=1&rel=0&autoplay=1'
-  $('player').replaceChildren(frame)
+  stopPlayer()
+  stopPlayer=mountFilm($('player'),item)
   $('song').textContent=item.title
-  $('youtube').href='https://www.youtube.com/watch?v='+item.id
   $('return').hidden=!supported
   $('back').disabled=$('forward').disabled=playing.length<2
   if (!$('cinema').open) $('cinema').showModal()
@@ -132,7 +129,7 @@ function showPlayer() {
 $('forward').onclick=()=>{cursor=(cursor+1)%playing.length;showPlayer()}
 $('back').onclick=()=>{cursor=(cursor+playing.length-1)%playing.length;showPlayer()}
 $('close').onclick=()=>$('cinema').close()
-$('cinema').onclose=()=>$('player').replaceChildren()
+$('cinema').onclose=()=>stopPlayer()
 $('return').onclick=()=>{
   const index=cursor
   if(room!=='clips'){history.replaceState(null,'','#clips');change('clips')}
@@ -158,7 +155,7 @@ function render() {
   $('next').disabled=page+1>=count
   $('list').classList.toggle('clips',isVideo)
   $('list').replaceChildren(...list.slice(page*n,page*n+n).map(tile))
-  const options=isVideo?['Tous','A à Z','Shorts']:['Tous','Vedettes','Mini-jeux','A à Z']
+  const options=isVideo?['Tous','A à Z',...(videos.some(v=>v.short)?['Shorts']:[])]:['Tous','Vedettes','Mini-jeux','A à Z']
   $('options').replaceChildren(...options.map(label=>{
     const button=make('button',label)
     button.setAttribute('aria-pressed',String(label===filter))
@@ -166,7 +163,7 @@ function render() {
     return button
   }))
   if(isVideo) {
-    for(const [text,href] of [['Discographie →','/musique'],['L’amour de Nowis →','/album'],['La chaîne →','https://www.youtube.com/@nowis30/videos']]){
+    for(const [text,href] of [['Discographie →','/musique'],['L’amour de Nowis →','/album']]){
       const a=make('a',text);a.href=href;a.className='outline';$('options').append(a)
     }
   }
@@ -182,8 +179,8 @@ $('find').oninput=()=>{page=0;render()}
 $('prev').onclick=()=>{page--;render();scrollTo(0,0)}
 $('next').onclick=()=>{page++;render();scrollTo(0,0)}
 addEventListener('hashchange',()=>change(location.hash.slice(1)))
-let xrPage=0
-$('cinemaVR').onclick=()=>start('cinema')
+let xrPage=0,loadingFilms=Promise.resolve()
+$('cinemaVR').onclick=()=>{if(supported)start('cinema');else location.hash='clips'}
 $('assistantVR').onclick=()=>start('boulon')
 $('files').onchange=()=>{
   for(const film of local)URL.revokeObjectURL(film.video)
@@ -199,10 +196,11 @@ async function start(initial='') {
   notify('')
   try {
     const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking']})
+    if(initial==='cinema'||room==='clips')await loadingFilms
     const state={room,page:xrPage,items:filtered(),filter}
     session.addEventListener('end',()=>{immersive=false},{once:true})
     const destination=await enterRoom(session,state,{
-      games,videos,icons,thumbnail,names,cards,turn,shuffle,initial,local,publicFilms
+      games,videos,icons,thumbnail,names,cards,turn,shuffle,initial,local
     })
     xrPage=state.page
     if (room!==state.room||state.reset) {
@@ -228,21 +226,24 @@ try {
     get('games'),get('clips'),navigator.xr?.isSessionSupported('immersive-vr').catch(()=>false)
   ])
   games=catalog
-  videos=library.videos
   supported=!!canEnter
-  // Independent, optional catalogue. Keep the rest of the salon available during an outage.
-  fetch('/api/vr/cinema',{signal:AbortSignal.timeout(7000)})
-    .then(r=>r.ok?r.json():{ids:[]}).then(({ids})=>{
-      for(const v of videos)if(ids.includes(v.id)){
-        v.immersive=true
-        publicFilms.push({id:v.id,title:v.title,video:'/api/vr/cinema?id='+encodeURIComponent(v.id)})
-      }
-      if(publicFilms.length){
-        $('features').textContent=(publicFilms.length+films.length)+' films disponibles en immersion'
-        $('latest').replaceChildren(...videos.slice(0,4).map(tile))
-        if(room==='clips'&&!immersive)render()
-      }
-    }).catch(()=>{})
+  videos=collection(library.videos,[],films)
+  const refreshLibrary=async()=>{
+    try{
+      const res=await fetch('/api/vr/cinema',{cache:'no-store',signal:AbortSignal.timeout(10000)})
+      if(!res.ok)throw Error()
+      const {ids}=await res.json()
+      videos=collection(library.videos,ids,films)
+      $('clipCount').textContent=videos.length+' vidéos'
+      $('features').textContent=videos.length+' films disponibles en immersion'
+      $('latest').replaceChildren(...videos.slice(0,4).map(tile))
+      if(room==='clips'&&!immersive)render()
+    }catch{
+      $('features').textContent='Catalogue temporairement incomplet. Les films déjà chargés restent accessibles.'
+    }
+  }
+  loadingFilms=refreshLibrary()
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!immersive)loadingFilms=refreshLibrary()})
   $('support').textContent=supported?'Ton casque est compatible. Sélectionne « Entrer en VR » pour ouvrir le salon.':'Pour entrer en immersion, ouvre nowis.store/vr dans un navigateur de casque compatible WebXR. Toutes les salles sont aussi accessibles sur cet écran.'
   if(!supported)$('xr').lastChild.textContent=' Mode VR'
   if(requested&&games.some(g=>g.id===requested)&&supported){
