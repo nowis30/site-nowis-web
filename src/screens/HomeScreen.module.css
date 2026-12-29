@@ -181,3 +181,9 @@
   .actions svg { display: none; }
   .label { letter-spacing: .06em; }
 }
+
+.vrEntry { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+.vrEntry a { display:inline-flex; gap:9px; align-items:center; color:#affff4; font-weight:750; font-size:.94rem; background:linear-gradient(115deg,#13162e,#482879); border-radius:30px; padding:10px 17px; min-height:46px; }
+.vrEntry a:hover { color:white; background:#441e77; }
+.gameCover { width:clamp(88px,9vw,120px); height:auto; aspect-ratio:1; border-radius:21%; box-shadow:0 8px 23px #31162021; }
+@media(max-width:760px){.gameCover{float:left;width:72px;margin:0 16px 10px 0}.vrEntry{justify-content:space-between}}

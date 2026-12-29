@@ -1,0 +1,190 @@
+[
+  {
+    "id": "smash-50",
+    "title": "Smash 50"
+  },
+  {
+    "id": "terre",
+    "title": "La Terre"
+  },
+  {
+    "id": "mecafab",
+    "title": "MécaFab"
+  },
+  {
+    "id": "riposte",
+    "title": "Riposte"
+  },
+  {
+    "id": "snatcher",
+    "title": "Snatcher 3D"
+  },
+  {
+    "id": "combien-de-oui",
+    "title": "Combien de Oui?"
+  },
+  {
+    "id": "village",
+    "title": "Village IA"
+  },
+  {
+    "id": "poker",
+    "title": "Poker Menteur"
+  },
+  {
+    "id": "heritier",
+    "title": "Héritier Millionnaire"
+  },
+  {
+    "id": "parchesi",
+    "title": "Parchési des Arcanes"
+  },
+  {
+    "id": "candy-crush",
+    "title": "Candy Crush"
+  },
+  {
+    "id": "pac-man",
+    "title": "Pac-Man"
+  },
+  {
+    "id": "chess",
+    "title": "Échecs"
+  },
+  {
+    "id": "doodle-jump",
+    "title": "Doodle Jump"
+  },
+  {
+    "id": "solitaire",
+    "title": "Solitaire"
+  },
+  {
+    "id": "sudoku",
+    "title": "Sudoku"
+  },
+  {
+    "id": "crossy-road",
+    "title": "Crossy Road"
+  },
+  {
+    "id": "rock-paper-scissors",
+    "title": "Pierre, papier, ciseaux"
+  },
+  {
+    "id": "flappy-bird",
+    "title": "Flappy Bird"
+  },
+  {
+    "id": "2048",
+    "title": "2048"
+  },
+  {
+    "id": "wordle",
+    "title": "Wordle"
+  },
+  {
+    "id": "hangman",
+    "title": "Le pendu"
+  },
+  {
+    "id": "tower-blocks",
+    "title": "Tour de blocs"
+  },
+  {
+    "id": "archery",
+    "title": "Tir à l’arc"
+  },
+  {
+    "id": "tic-tac-toe",
+    "title": "Morpion"
+  },
+  {
+    "id": "minesweeper",
+    "title": "Démineur"
+  },
+  {
+    "id": "speed-typing",
+    "title": "Frappe rapide"
+  },
+  {
+    "id": "breakout",
+    "title": "Casse-briques"
+  },
+  {
+    "id": "ping-pong",
+    "title": "Ping-pong"
+  },
+  {
+    "id": "tetris",
+    "title": "Tetris"
+  },
+  {
+    "id": "tilting-maze",
+    "title": "Labyrinthe inclinable"
+  },
+  {
+    "id": "memory-card",
+    "title": "Jeu de mémoire"
+  },
+  {
+    "id": "type-number-guessing",
+    "title": "Devine le nombre"
+  },
+  {
+    "id": "snake",
+    "title": "Serpent"
+  },
+  {
+    "id": "connect-four",
+    "title": "Puissance 4"
+  },
+  {
+    "id": "insect-catch",
+    "title": "Attrape-insectes"
+  },
+  {
+    "id": "typing",
+    "title": "Jeu de frappe"
+  },
+  {
+    "id": "dice-roll-simulator",
+    "title": "Simulateur de dés"
+  },
+  {
+    "id": "shape-clicker",
+    "title": "Clique-formes"
+  },
+  {
+    "id": "typing-challenge",
+    "title": "Défi de frappe"
+  },
+  {
+    "id": "speak-number-guessing",
+    "title": "Devine le nombre à voix haute"
+  },
+  {
+    "id": "fruit-slicer",
+    "title": "Coupe-fruits"
+  },
+  {
+    "id": "quiz",
+    "title": "Quiz"
+  },
+  {
+    "id": "emoji-catcher",
+    "title": "Attrape-émojis"
+  },
+  {
+    "id": "whack-a-mole",
+    "title": "Tape-taupe"
+  },
+  {
+    "id": "simon-says",
+    "title": "Jacques a dit"
+  },
+  {
+    "id": "sliding-puzzle",
+    "title": "Puzzle coulissant"
+  }
+]

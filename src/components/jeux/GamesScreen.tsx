@@ -213,19 +213,14 @@ function FeaturedGameCard({ game }: { game: FeaturedGame }) {
 
       <div className="relative flex h-full flex-col p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
-          {game.image ? (
-            <Image
-              src={game.image}
-              alt=""
-              width={64}
-              height={64}
-              className={`h-16 w-16 rounded-2xl border object-cover shadow-lg ${game.iconStyle}`}
-            />
-          ) : (
-            <div className={`flex h-14 w-14 items-center justify-center rounded-2xl border shadow-lg ${game.iconStyle}`}>
-              {game.icon}
-            </div>
-          )}
+          <Image
+            src={`/vr/art/${game.slug}.webp`}
+            alt=""
+            width={144}
+            height={144}
+            unoptimized
+            className={`h-24 w-24 shrink-0 rounded-3xl border object-cover shadow-lg transition-transform group-hover:scale-105 sm:h-28 sm:w-28 ${game.iconStyle}`}
+          />
           <span className={`rounded-full border px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.15em] ${game.badgeStyle}`}>
             {game.eyebrow}
           </span>
@@ -316,6 +311,9 @@ export function GamesScreen() {
             <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-2">🥽 Mode VR</span>
             <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-2">⚡ {gameCatalog.length} mini-jeux instantanés</span>
           </div>
+          <a href="/vr#jeux" className="mt-6 inline-flex min-h-12 items-center gap-3 rounded-full bg-cyan-200 px-6 py-3 font-bold text-slate-950 hover:bg-white">
+            Explorer le salon VR <ArrowRight size={19} aria-hidden="true" />
+          </a>
           <details className="mx-auto mt-5 max-w-2xl rounded-2xl border border-cyan-300/20 bg-cyan-950/30 px-5 text-left text-sm leading-6 text-cyan-50">
             <summary className="cursor-pointer py-3 font-bold text-cyan-200">Comment jouer avec mon casque VR ?</summary>
             <div className="space-y-2 pb-4">

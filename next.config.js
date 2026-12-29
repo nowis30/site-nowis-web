@@ -87,6 +87,7 @@ const nextConfig = {
   // Proxy /games/* and /audio/* vers S3 (évite les problèmes cross-origin dans les iframes)
   rewrites: async () => {
     return [
+      { source: '/vr', destination: '/vr/index.html' },
       { source: '/jeux/mecafab', destination: '/jeux/mecafab/index.html' },
       { source: '/jeux/snatcher', destination: '/jeux/snatcher/index.html' },
       { source: '/jeux/smash-50', destination: '/jeux/smash-50/index.html' },

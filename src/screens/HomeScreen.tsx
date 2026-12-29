@@ -1,8 +1,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import {
-  ArrowRight, ArrowUpRight, Building2, CodeXml, Database, Drum,
-  Gamepad2, Globe, Headphones, MoonStar, Radio, Users, Wrench,
+  ArrowRight, ArrowUpRight, Building2, CodeXml, Database,
+  Gamepad2, Glasses, Headphones, MoonStar, Radio, Users,
 } from 'lucide-react';
 import { FaSpotify } from 'react-icons/fa';
 import { socialLinks } from '@/config/socialLinks';
@@ -24,11 +24,11 @@ const destinations = [
 ];
 
 const games = [
-  { title: 'MécaFab', href: '/jeux/mecafab', icon: Wrench,
+  { title: 'MécaFab', href: '/jeux/mecafab', art: 'mecafab',
     copy: 'Vissez des plaquettes, assemblez des engrenages et pilotez vos créations entre amis.' },
-  { title: 'Riposte', href: 'https://riposte-nowis.nowismorin.chatgpt.site/', icon: Drum,
+  { title: 'Riposte', href: 'https://riposte-nowis.nowismorin.chatgpt.site/', art: 'riposte',
     copy: 'Inventez un rythme de batterie et demandez à vos amis de le reproduire sur leur cellulaire.' },
-  { title: 'La Terre', href: '/terre', icon: Globe,
+  { title: 'La Terre', href: '/terre', art: 'terre',
     copy: 'Explorez une île partagée en 3D, ramassez du bois et allumez votre premier feu. Aussi en VR.' },
 ];
 
@@ -50,7 +50,10 @@ export function HomeScreen() {
       <div className={styles.wrap}>
         <section className={styles.hero} aria-labelledby="home-title">
           <div className={styles.intro}>
-            <p className={styles.label}>Nowis Morin · Drummondville, Québec</p>
+            <div className={styles.vrEntry}>
+              <p className={styles.label}>Nowis Morin · Drummondville, Québec</p>
+              <a href="/vr"><Glasses aria-hidden="true" size={21} /> Salon VR <ArrowUpRight aria-hidden="true" size={16} /></a>
+            </div>
             <h1 id="home-title">Jeux, musique<br /><em>et applis IA.</em></h1>
             <a className={styles.album} href={spotifyDestination} aria-label="Fin 2026 — Voir les albums de Nowis Morin sur Spotify">
               <Image src={cover} alt="" width={2048} height={2048} loading="eager" unoptimized />
@@ -89,9 +92,9 @@ export function HomeScreen() {
             <Link href="/jeux">Tous les jeux <ArrowRight size={18} aria-hidden="true" /></Link>
           </div>
           <div className={styles.columns}>
-            {games.map(({ title, href, icon: Icon, copy }) => (
+            {games.map(({ title, href, art, copy }) => (
               <a key={href} href={href} className={styles.game}>
-                <Icon aria-hidden="true" size={25} />
+                <Image src={`/vr/art/${art}.webp`} className={styles.gameCover} alt="" width={120} height={120} unoptimized />
                 <h3>{title} <ArrowUpRight size={19} aria-hidden="true" /></h3>
                 <p>{copy}</p>
               </a>

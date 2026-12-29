@@ -2,7 +2,8 @@
 
 import { Podium } from './Podiums';
 import Link from 'next/link';
-import { Play, Smartphone } from 'lucide-react';
+import Image from 'next/image';
+import { Smartphone } from 'lucide-react';
 import type { GameEntry } from './gameCatalog';
 
 type GameCardProps = GameEntry & {
@@ -53,10 +54,9 @@ export function GameCard({ index, slug, name, icon, description, interaction }: 
         <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${theme.glow}`} />
         <div className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
 
-        <div className="relative flex items-start justify-between gap-3">
-          <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border shadow-lg ${theme.icon}`}>
-            <span className="scale-110">{icon}</span>
-          </div>
+        <div className="relative flex flex-wrap items-start justify-between gap-2">
+          <Image src={`/vr/art/${slug}.webp`} width={116} height={116} alt="" unoptimized
+            className={`h-24 w-24 shrink-0 rounded-2xl border shadow-lg transition-transform group-hover:scale-105 ${theme.icon}`} />
 
           <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.08em] text-slate-300 backdrop-blur-sm">
             <Smartphone size={12} />
@@ -71,7 +71,7 @@ export function GameCard({ index, slug, name, icon, description, interaction }: 
         </div>
 
         <div className={`relative mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r px-4 py-2.5 text-sm font-black shadow-lg transition group-hover:brightness-110 group-active:translate-y-px ${theme.button}`}>
-          <Play size={17} fill="currentColor" />
+          <span aria-hidden="true" className="scale-75">{icon}</span>
           Jouer
         </div>
       </article>
