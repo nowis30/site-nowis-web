@@ -1,0 +1,8 @@
+[
+  {"id":"riposte","title":"Riposte","href":"https://riposte-nowis.nowismorin.chatgpt.site/"},
+  {"id":"mecafab","title":"MécaFab","href":"/jeux/mecafab"},
+  {"id":"smash-50","title":"Smash 50","href":"/jeux/smash-50"},
+  {"id":"parchesi","title":"Parchési des Arcanes","href":"/jeux/parchesi/index.html"},
+  {"id":"poker","title":"Poker Menteur","href":"/api/jeux/lancer?jeu=poker"},
+  {"id":"combien-de-oui","title":"Combien de Oui?","href":"/jeux/combien-de-oui"}
+]
