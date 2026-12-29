@@ -166,39 +166,67 @@ function menteur(k){
   meuble(k,{l:1.05,p:.66,y:Y,z:-.58,couleur:0x2fae93,bord:0xff9f6b});const pileG=k.group(k.props,0,Y,-.62)
   const J=[{nom:'Toi'},...['renard','poule'].map((b,i)=>{const s=i?1:-1,g=k.group(k.props,s*.36,-.17,-1.06);k.orb(g,b==='renard'?0xff8a3d:0xfff2dc,0,-.17,0,1).scale.set(.1,.13,.08);const t=k.group(g);bete(k,t,b,.095,true);k.fondre(g);const v=visage(k,g,0,.022,.083,.03),sueur=k.orb(g,0x6fd3ff,.085,.09,.05,.014);sueur.visible=false;g.rotation.y=-s*.35;return {nom:b==='renard'?'Renard':'Poule',b,g,v,sueur,main:[],x:s*.36}})]
   let tour=0,annonce=0,pile=[],phase='jouer',quand=0,dernier=null,mot='',fini=0
-  const buzzer=k.group(k.props,.4,Y+.02,-.36);k.disc(buzzer,0x3a2a78,0,0,0,.07,.03);const dome=k.orb(buzzer,0xff2f4e,0,.015,0,1);dome.scale.set(.056,.045,.056);k.tag(k.props,'Menteur !',.4,Y+.004,-.265,.17,.045,'#d92b57',null,true);buzzer.userData.action=()=>accuser(0)
+  // À plusieurs : trois chaises. Les amis prennent la place des robots; l'arbitre garde le compte des cartes.
+  // Ici « 0 » est toujours moi. Sur le fil, les chaises gardent leur vrai numéro.
+  const D=k.duo,ici=c=>D?(c-D.moi+3)%3:c,vrai=l=>D?(l+D.moi)%3:l,ami=l=>!!D&&l>0&&vrai(l)<D.n&&D.present(vrai(l)),chef=()=>!D||D.arbitre
+  if(D){
+    D.asseoir(s=>{const l=ici(s);return l===1?[.62,-1.35,Math.PI-.42]:[-.62,-1.35,Math.PI+.42]})
+    for(const l of [1,2])if(vrai(l)<D.n){J[l].nom=D.nom(vrai(l));J[l].g.visible=false}else J[l].nom='Le robot'
+    D.sur('carte',(b,qui)=>{const l=ici(qui);if(!chef()||tour!==l||phase!=='jouer'||fini)return;const i=J[l].main.indexOf(b);if(i<0)return;J[l].main.splice(i,1);deposer(l,b);mot=J[l].nom+' dit : '+NOM[B[annonce]]})
+    D.sur('accuse',(x,qui)=>{if(chef())accuser(ici(qui))})
+  }
+  const publier=()=>{if(D&&chef())D.publier()}
+  const buzzer=k.group(k.props,.4,Y+.02,-.36);k.disc(buzzer,0x3a2a78,0,0,0,.07,.03);const dome=k.orb(buzzer,0xff2f4e,0,.015,0,1);dome.scale.set(.056,.045,.056);k.tag(k.props,'Menteur !',.4,Y+.004,-.265,.17,.045,'#d92b57',null,true);buzzer.userData.action=()=>crier()
   function dessin(g,b){k.box(g,0xffffff,0,0,0,.08,.115,.005);k.box(g,0xffe9b8,0,0,.003,.07,.105,.001);const t=k.group(g,0,.004,.012);bete(k,t,b,.022);t.scale.z=.4;k.box(g,0x5b3df5,0,0,-.003,.076,.111,.001)}
   function ranger(){const l=P.liste,n=l.length;l.sort((a,b)=>B.indexOf(a.b)-B.indexOf(b.b)).forEach((p,i)=>{const u=i-(n-1)/2,e=Math.min(.062,.62/Math.max(1,n));p.place.set(u*e,-.35-Math.abs(u)*.003,-.4-i*.0025);p.pose.setFromEuler(new T.Euler(-.25,0,-u*.025))})}
   function donner(b){const g=k.group(k.props,0,Y+.1,-.62);dessin(g,b);const p=P.pion(g,{r:.045,ecartMax:.02,dispo:()=>tour===0&&phase==='jouer'&&!fini,prise(){bruit('papier',.7);if(b===B[annonce])bruit('hihi',.3)},depose(){if(g.position.z<-.47&&g.position.y<Y+.24||Math.hypot(g.position.x,g.position.z+.62)<.16)jouer(p)}});p.b=b}
-  function neuf(){while(P.liste.length)P.enlever(P.liste[0]);const d=mix(B.flatMap(b=>[b,b,b,b]));d.slice(0,8).forEach(donner);J[1].main=d.slice(8,16);J[2].main=d.slice(16);pile=[];tour=0;annonce=Math.random()*6|0;phase='jouer';fini=0;dernier=null;mot='';montrer();ranger();demande()}
+  function neuf(){while(P.liste.length)P.enlever(P.liste[0]);const d=mix(B.flatMap(b=>[b,b,b,b]));d.slice(0,8).forEach(donner);J[1].main=d.slice(8,16);J[2].main=d.slice(16);pile=[];tour=0;annonce=Math.random()*6|0;phase='jouer';fini=0;dernier=null;mot='';if(D){tour=ici((D.tour+D.manche++)%3);quand=k.time+2}montrer();ranger();demande();publier()}
   const demande=()=>{if(tour===0)dire('À toi. Pose une carte : '+NOM[B[annonce]])}
   function montrer(){pileG.clear();pile.forEach((_,i)=>{const c=k.box(pileG,i%2?0x5b3df5:0x7b5cff,Math.sin(i*2.1)*.012,.004+i*.004,Math.cos(i*1.7)*.012,.08,.004,.115);c.rotation.y=Math.sin(i*3.3)*.4})}
-  const deposer=(i,b)=>{pile.push(b);dernier={i,b,vrai:b===B[annonce],dit:B[annonce]};montrer();bruit('papier',.8);quand=k.time+(i?3.4:1.5);phase='doute'}
-  function jouer(p){const b=p.b;P.enlever(p);ranger();deposer(0,b);mot='Tu dis : '+NOM[B[annonce]]}
+  const deposer=(i,b)=>{pile.push(b);dernier={i,b,vrai:b===B[annonce],dit:B[annonce]};montrer();bruit('papier',.8);quand=k.time+(D?4.2:i?3.4:1.5);phase='doute';publier()}
+  function crier(){if(chef())accuser(0);else{if(phase!=='doute'||dernier?.i===0)return;buzzer.mou=1;bruit('pouet',.8);D.demander('accuse',1)}}
+  function jouer(p){const b=p.b;P.enlever(p);ranger();if(!chef()){bruit('papier',.8);phase='envoi';D.demander('carte',b);return}deposer(0,b);mot='Tu dis : '+NOM[B[annonce]]}
   function robot(){const o=J[tour],b=B[annonce],i=o.main.indexOf(b),c=i>=0&&Math.random()<.9?i:Math.random()*o.main.length|0,x=o.main.splice(c,1)[0];deposer(tour,x);const ment=x!==b;o.tic=(ment?Math.random()<.8:Math.random()<.15)?k.time+3:0;o.sueur.visible=!!o.tic;o.v.humeur(o.tic?'oh':'content',3);if(o.tic)bruit(o.b==='poule'?'couac':'couine',.6,o.x);mot=o.nom+' dit : '+NOM[b]}
   function accuser(q){
     if(phase!=='doute'||!dernier||dernier.i===q)return
     const vrai=dernier.vrai,perd=vrai?q:dernier.i;phase='montre';quand=k.time+3;buzzer.mou=1;bruit('pouet',1);const g=k.group(pileG,0,.13,.02);g.scale.setScalar(1.7);dessin(g,dernier.b);k.fondre(g)
     mot=(q?J[q].nom+' crie : Menteur ! ':'')+(vrai?'C’était vrai !':'Attrapé !')+' '+(perd?J[perd].nom+' ramasse':'Tu ramasses')+' la pile';dire(vrai?'C’était vrai !':'Menteur !');setTimeout(()=>{if(!k.alive)return;bruit(perd?(q===0?'fete':'rire'):'oups');if(perd&&q===0)f.eclat({x:J[perd].x,y:0,z:-.9},{nombre:50})},350)
-    for(const o of [J[1],J[2]])o.v.humeur(o===J[perd]?'triste':'rire',2.6);J.perd=perd
+    for(const o of [J[1],J[2]])o.v.humeur(o===J[perd]?'triste':'rire',2.6);J.perd=perd;J.crie=q;publier()
   }
   function suite(){
     const i=dernier.i,reste=i?J[i].main.length:P.liste.length
-    if(!reste){fini=k.time+6;mot=i?J[i].nom+' n’a plus de cartes et gagne !':'Tu n’as plus de cartes : bravo !';bruit(i?'rire':'fete');if(!i)f.eclat({x:0,y:0,z:-.6},{nombre:100});dire(mot);return}
-    tour=(tour+1)%3;annonce=(annonce+1)%6;phase='jouer';quand=k.time+1.3;mot='';for(const o of [J[1],J[2]])o.sueur.visible=false;demande()
+    if(!reste){fini=k.time+6;mot=i?J[i].nom+' n’a plus de cartes et gagne !':'Tu n’as plus de cartes : bravo !';bruit(i?'rire':'fete');if(!i)f.eclat({x:0,y:0,z:-.6},{nombre:100});dire(mot);publier();return}
+    tour=(tour+1)%3;annonce=(annonce+1)%6;phase='jouer';quand=k.time+1.3;mot='';for(const o of [J[1],J[2]])o.sueur.visible=false;demande();publier()
   }
-  neuf()
+  // La table entière, numérotée en vraies chaises.
+  D&&(D.manche=0)
+  D?.etat(()=>({m:[0,1,2].map(c=>ici(c)?J[ici(c)].main:P.liste.map(p=>p.b)),tour:vrai(tour),annonce,pile,phase,fini:fini>0,der:dernier&&{...dernier,i:vrai(dernier.i)},perd:J.perd==null?null:vrai(J.perd),crie:J.crie==null?null:vrai(J.crie)}),(e,arrive)=>{
+    const p0=phase,t0=tour,n0=pile.length
+    tour=ici(e.tour);annonce=e.annonce;pile=e.pile;phase=e.phase;dernier=e.der&&{...e.der,i:ici(e.der.i)};for(const c of [0,1,2])if(ici(c))J[ici(c)].main=e.m[c]
+    // Ma main : on garde les cartes déjà là, on ajoute ou retire le reste.
+    const reste=[...e.m[D.moi]];for(const p of [...P.liste]){const i=reste.indexOf(p.b);if(i<0)P.enlever(p);else reste.splice(i,1)}reste.forEach(donner);ranger();montrer()
+    const i=dernier?.i;for(const o of [J[1],J[2]])o.sueur.visible=false
+    if(phase==='doute'){mot=i?J[i].nom+' dit : '+NOM[dernier.dit]:'Tu dis : '+NOM[dernier.dit];if(!arrive&&n0!==pile.length)bruit('papier',.8)}
+    else if(phase==='montre'&&p0!=='montre'){
+      const q=ici(e.crie),perd=ici(e.perd),g=k.group(pileG,0,.13,.02);g.scale.setScalar(1.7);dessin(g,dernier.b);k.fondre(g);buzzer.mou=1;bruit('pouet',1)
+      mot=(q?J[q].nom+' crie : Menteur ! ':'')+(dernier.vrai?'C’était vrai !':'Attrapé !')+' '+(perd?J[perd].nom+' ramasse':'Tu ramasses')+' la pile';dire(dernier.vrai?'C’était vrai !':'Menteur !');setTimeout(()=>k.alive&&bruit(perd?'rire':'oups'),350)
+    }else if(e.fini){const g=[0,1,2].find(c=>!e.m[c].length);mot=g===D.moi?'Tu n’as plus de cartes : bravo !':J[ici(g)].nom+' n’a plus de cartes et gagne !';if(!fini){bruit(g===D.moi?'fete':'rire');if(g===D.moi)f.eclat({x:0,y:0,z:-.6},{nombre:100})}}
+    else if(phase==='jouer'){mot='';if(t0!==tour||p0!=='jouer')demande()}
+    fini=e.fini?1e9:0;quand=k.time+(phase==='montre'?3:4.2)
+  })
+  if(!D||chef()&&!D.repris)neuf()
   k.tick=dt=>{
     P.tick(dt);f.tick(dt);buzzer.mou=(buzzer.mou||0)*Math.exp(-8*dt);dome.scale.y=.045*(1-buzzer.mou*.6)
     for(const o of [J[1],J[2]]){o.v.tick(dt,tour===0?premiere(k):pileG.position);o.g.position.y=-.17+Math.sin(k.time*2+o.x*9)*.008;o.g.rotation.z=o.tic>k.time?Math.sin(k.time*30)*.035:0;if(o.sueur.visible)o.sueur.position.y=.09-(k.time*.09)%.09}
-    for(const h of P.mains)if(h.vue&&!h.tient){const d=Math.hypot(h.p.x-.4,h.p.z+.36);if(h.p.y>Y+.13)h.cloche=true;else if(h.cloche&&d<.09&&h.p.y<Y+.085&&h.v.y<-.15){h.cloche=false;k.mains.sentir(h,.9,80);accuser(0)}}
-    if(fini){if(k.time>fini)neuf()}
+    for(const h of P.mains)if(h.vue&&!h.tient){const d=Math.hypot(h.p.x-.4,h.p.z+.36);if(h.p.y>Y+.13)h.cloche=true;else if(h.cloche&&d<.09&&h.p.y<Y+.085&&h.v.y<-.15){h.cloche=false;k.mains.sentir(h,.9,80);crier()}}
+    if(!chef()){/* l'arbitre mène le jeu */}
+    else if(fini){if(k.time>fini||fini>1e8)neuf()}
     else if(k.time>quand){
-      if(phase==='jouer'&&tour)robot()
-      else if(phase==='doute'){if(dernier.i===0||Math.random()<.3){const q=dernier.i===0?1+(Math.random()*2|0):3-dernier.i;if(Math.random()<(dernier.vrai?.14:.42)&&!(J[q].main.length===0)){accuser(q);return}}suite()}
+      if(phase==='jouer'&&tour){if(!ami(tour))robot()}
+      else if(phase==='doute'){if(D){const r=[1,2].filter(l=>!ami(l)&&l!==dernier.i&&J[l].main.length);if(r.length&&Math.random()<(dernier.vrai?.1:.3)){accuser(pick(r));return}}else if(dernier.i===0||Math.random()<.3){const q=dernier.i===0?1+(Math.random()*2|0):3-dernier.i;if(Math.random()<(dernier.vrai?.14:.42)&&!(J[q].main.length===0)){accuser(q);return}}suite()}
       else if(phase==='montre'){const p=J.perd;if(p)J[p].main.push(...pile);else{pile.forEach(donner);ranger()}pile=[];montrer();const vide=dernier.i?J[dernier.i].main.length===0:P.liste.length===0;if(vide)suite();else suite()}
     }
-    k.msg((mot||(tour?J[tour].nom+' réfléchit…':'Pose une carte sur la pile et fais croire : '+NOM[B[annonce]].toUpperCase()))+' · Renard '+J[1].main.length+' · Poule '+J[2].main.length)
+    k.msg((mot||(phase==='envoi'?'…':tour?J[tour].nom+' réfléchit…':'Pose une carte sur la pile et fais croire : '+NOM[B[annonce]].toUpperCase()))+' · '+J[1].nom+' '+J[1].main.length+' · '+J[2].nom+' '+J[2].main.length)
   }
 }
 

@@ -57,7 +57,7 @@ export class Match {
   get ardeur() { return this.allure * (1 + Math.min(.45, Math.max(0, this.coups - 6) * .022)); }
   // Au casque, le temps est toujours réel : la gravité et la rotation sont les vraies. Seul l'adversaire frappe plus ou moins fort.
   // Au doigt, un léger ralenti laisse le temps de réagir.
-  get tempo() { return this.vr ? 1 : lerp(.74, 1, this.s) * this.ardeur; }
+  get tempo() { return this.vr || this.duel ? 1 : lerp(.74, 1, this.s) * this.ardeur; }
   get r() { return this.balle.r; }
   get filet() { return FILET + (this.folie === 'filet' ? .11 * (1 + Math.sin(this.temps * 2.2)) : 0); }
   get gravite() { return G * (this.folie === 'lune' ? .5 : 1); }
@@ -159,6 +159,7 @@ export class Match {
     if (this.qui === 0) this.planifier();
   }
   planifier() {
+    if (this.duel) { this.plan = null; return; }
     const a = this.arrivee, s = this.s;
     if (!a) { this.plan = null; return; }
     const vite = lerp(1.1, 4.7, s), reac = lerp(.34, .06, s), bras = .3;
@@ -196,13 +197,29 @@ export class Match {
     }
     return p.y < this.r ? 'sol' : null;
   }
-  point(gagne, raison) {
+  // ---------- Contre un ami ----------
+  // Chacun est du côté z positif chez lui : ce que l'autre envoie se lit en faisant un demi-tour autour de la table.
+  // Celui qui reçoit la balle décide s'il l'a eue; l'autre attend sa réponse.
+  static tourner(o) { return { x: -o.x, y: o.y, z: -o.z }; }
+  recevoirFrappe({ p, v, w, service, force, smash, score }) {
+    if (this.phase === 'fini') return;
+    if (this.phase === 'point') { this.gagnant = null; this.prochainPoint(); }
+    if (Array.isArray(score)) this.score = [score[1], score[0]];
+    Object.assign(this.p, Match.tourner(p)); this.frappe(1, Match.tourner(v), { service, force, smash, w: Match.tourner(w) });
+  }
+  recevoirPoint({ gagne, raison, coups, score }) {
+    if (this.phase === 'service') this.phase = 'jeu';
     if (this.phase !== 'jeu') return;
+    this.coups = coups; this.point(1 - gagne, raison, true);
+    if (Array.isArray(score)) { this.score = [score[1], score[0]]; }
+  }
+  point(gagne, raison, recu = false) {
+    if (this.phase !== 'jeu' || (this.duel && !recu && this.qui === 0)) return;
     this.phase = 'point'; this.t = 0; this.score[gagne]++; this.meilleur = Math.max(this.meilleur, this.coups);
     this.versMoi = false; this.plan = null; this.arrivee = null;
     const [a, b] = this.score;
     if (Math.max(a, b) >= this.cible && Math.abs(a - b) >= 2) this.gagnant = a > b ? 0 : 1;
-    this.sur('point', { gagne, raison, coups: this.coups });
+    this.sur('point', { gagne, raison, coups: this.coups, recu });
   }
   // Coup au doigt. x vise (-1 à 1), force (0 à 1), effet (-1 coupé à 1 lifté), cote (-1 à 1), qualite (0 à 1).
   monCoup({ x, force, effet, cote = 0, qualite = 1 }) {
@@ -273,7 +290,8 @@ export class Match {
   petit(dt) {
     this.temps += dt;
     if (this.phase === 'service') {
-      if (this.qui === 1) {
+      if (this.qui === 1 && this.duel) { const b = this.duel.balle; if (b) { this.p.x += (b.x - this.p.x) * .3; this.p.y += (b.y - this.p.y) * .3; this.p.z += (b.z - this.p.z) * .3; } }
+      else if (this.qui === 1) {
         this.p.x = this.lui.x - .1; this.p.y = .98 + Math.max(0, Math.sin(borne((this.t - .7) / .55, 0, 1) * Math.PI)) * .3;
         if (this.t > 1.3) this.serviceAdverse();
       } else if (this.lance) { this.avance(dt, true); if (this.p.y < .45) this.lance = false; }
@@ -305,6 +323,10 @@ export class Match {
     if (this.p.y < .45 || Math.abs(this.p.z) > 4) this.point(this.attend === 'pris' ? frappeur : autre, this.attend === 'pris' ? 'rate' : 'dehors');
   }
   bougeAdversaire(dt) {
+    if (this.duel) { // l'ami : sa tête et sa vraie palette
+      const l = this.lui, d = this.duel, k = 1 - Math.exp(-dt * 18), x0 = l.x; l.x += (d.x - l.x) * k; l.vx = lerp(l.vx, dt ? (l.x - x0) / dt : 0, .2);
+      l.mx += (d.mx - l.mx) * k; l.my += (d.my - l.my) * k; l.mz += (d.mz - l.mz) * k; return;
+    }
     const l = this.lui, pl = this.plan; let but = 0, vite = lerp(1, 2.6, this.s);
     if (pl && this.phase === 'jeu') { but = this.temps >= pl.depart ? pl.x : l.x; vite = pl.vite; }
     const d = but - l.x, bras = pl ? .18 : 0;

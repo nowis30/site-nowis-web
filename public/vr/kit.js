@@ -64,7 +64,7 @@ export function kit(T,rig,mains) {
       if(c>0)lignes=value.slice(0,c)+'\n'+value.slice(c).replace(/^ (· )?/,'')
     }
     tip=tag(ui,lignes,0,lignes===value?.32:.3,-1.51,1.52,lignes===value?.104:.155,'#101831',null,false,'#aaffef')
-    tip.userData.text=value;trim()
+    tip.userData.text=k.texte=value;trim()
   }
   function trim(){
     if(labels.size<90)return
@@ -134,7 +134,7 @@ export function kit(T,rig,mains) {
     for(const [f] of pieces)f.removeFromParent()
     const m=new T.Mesh(geo,mats.get('fondu'));g.add(m);return g
   }
-  function draw(f=redraw){if(dead)return;redraw=f;clear();f();trim()}
+  function draw(f=redraw){if(dead||!f)return;redraw=f;clear();f();trim()}
   function table(w=1,d=w){
     const p=group(props,0,-.415,-.825)
     box(p,0xff7a59,0,-.05,0,w+.07,.077,d+.07)

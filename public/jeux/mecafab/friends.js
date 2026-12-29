@@ -257,7 +257,8 @@ export function friends(api){
     body.append(actions,el('p','Posez les routes au sol en ligne ou en boucle, sans embranchement. Revenez au salon pour la course. Les modifications annulent les confirmations.','net-help'))
    }
   }
-  if(!me.ready){picker(body,true);offerVR()}
+  if(salonVR){offerVR();body.append(button('Retour au Salon VR',()=>location.assign('/vr?salon=1'),'white wide'))}
+  if(!me.ready){picker(body,true);if(!salonVR)offerVR()}
   const confirm=button(me.ready?'Modifier mon choix':shared?'Prêt pour la course':'Je suis prêt',()=>send({type:'ready',ready:!me.ready,rev:shared?.rev}),me.ready?'white wide':'blue wide')
   body.append(confirm)
   if(shared){if(!me.ready)confirm.id='sharedReady';freshness()}
@@ -369,7 +370,32 @@ export function friends(api){
   }
  }
  window.addEventListener('pagehide',close)
+ // Des amis arrivent ensemble du Salon VR : l'hôte ouvre un monde partagé, les autres y entrent. Aucun code à taper.
+ let salonVR=null,vuVR=''
+ async function suivreSalon(){
+  const {creerLien,nomDe}=await import('/vr/lien.js')
+  const lien=creerLien({page:'mecafab'});if(!lien.reprendre())return
+  salonVR=lien;if(!panel.open&&!xr)open(true)
+  let annonce=false
+  const avancer=()=>{
+   if(closed||lien.etat!=='ensemble')return
+   const moi=lien.membres.find(m=>m.moi);if(!moi)return
+   nick=nomDe(moi.animal)
+   if(lien.membres[0].moi){
+    if(!annonce){annonce=true;lien.annoncer({mecafab:null});code='';variant=Math.min(1,variants.length-1);setup(false);submit(false)}
+    else if(session?.code&&vuVR!==session.code){vuVR=session.code;lien.annoncer({mecafab:vuVR,air:!!room?.air})}
+   }else{
+    const m=lien.aller
+    if(m?.mecafab&&m.mecafab!==vuVR&&!session){vuVR=normalize(m.mecafab);code=vuVR;setup(true);submit(true)}
+    else if(!session&&!annonce){annonce=true;setup(true);status(nomDe(lien.membres[0].animal)+' prépare le monde…')}
+   }
+  }
+  lien.sur('membres',avancer);const t=setInterval(()=>{if(closed){clearInterval(t);return}avancer()},700)
+ }
  window.addEventListener('hashchange',()=>{if(launchCode()&&!room&&!xr)open()})
  if(code)queueMicrotask(open)
+ else if(new URLSearchParams(location.search).get('salon'))queueMicrotask(()=>suivreSalon().catch(e=>console.warn('Salon VR',e)))
+ // Le casque a gardé la séance en changeant de page : on entre dès que le salon est prêt.
+ navigator.xr?.addEventListener?.('sessiongranted',()=>{const t=setInterval(()=>{if(room?.type==='lobby'&&!xr&&!round){clearInterval(t);immersive()}},300)})
  return open
 }

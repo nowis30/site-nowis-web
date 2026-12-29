@@ -1,11 +1,15 @@
-import {studio,display,supports} from './studio.js?v=9'
+import {studio,display,supports} from './studio.js?v=10'
 import {mains} from './mains.js'
+import {salle as coin,pourNous} from './salle.js'
+import {genre} from './duo.js'
 // Les textures et objets des pages précédentes sont libérés à chaque changement.
 export async function enterRoom(session,state,data) {
   let stage, gants, renderer, scene, rig, panels, controllers=[], lastPage, result, leaving=false, ended=false
-  let delayed, recenter=true, pending=false, resetStick=true
+  let delayed, recenter=true, pending=false, resetStick=true, ensemble
+  const lien=data.lien,debrancher=[]
   const closed=new Promise(resolve=>session.addEventListener('end',()=>{
     ended=true
+    debrancher.forEach(f=>f())
     renderer?.setAnimationLoop(null)
     stage?.dispose()
     gants?.fermer()
@@ -149,7 +153,7 @@ export async function enterRoom(session,state,data) {
     },image)
     function go(room) {
       state.room=room;state.page=0
-      state.items=room==='clips'?data.videos:data.games
+      state.items=room==='clips'?data.videos:lien.ensemble?pourNous(data.games):data.games
       state.reset=true
       update()
     }
@@ -173,9 +177,12 @@ export async function enterRoom(session,state,data) {
         label('NOWIS    /    Choisis ta salle',.60)
         const home=[['jeux','Arcade','mecafab'],['clips','Vidéothèque','musique'],['tarot','Tirage de tarot','tarot']]
         home.forEach(([key,name,img],i)=>poster((i-1)*1.02,-.11,.93,1.07,name,data.icons(img),()=>go(key),.79))
-        button(-.58,-.825,1.08,'Cinéma 3D',()=>enter(()=>stage.cinemaList()))
-        button(.58,-.825,1.08,'Boulon · IA',()=>enter(()=>stage.talk()))
+        button(-1.13,-.825,.86,'Cinéma 3D',()=>enter(()=>stage.cinemaList()))
+        panel(0,-.825,1.28,.24,()=>go('ensemble'),(c,W,H)=>{c.fillStyle='#e0559b';c.fillRect(0,0,W,H);text(c,lien.etat==='ensemble'?'Mon salon · '+lien.membres.length:'Jouer ensemble',W/2,H/2,W-30,58)})
+        button(1.13,-.825,.86,'Boulon · IA',()=>enter(()=>stage.talk()))
         label('Gâchette · choisir    /    Y · recentrer    /    Manche droit · avancer',-1.13,3.15)
+      } else if(state.room==='ensemble'){
+        ensemble.dessiner()
       } else if(state.room==='tarot'){
         data.cards().forEach(({step,title,text:meaning,index},i)=>{
           panel((i-1)*1.04,-.02,.96,1.38,()=>{data.turn(index);update()},(c,W,H,img)=>{
@@ -194,12 +201,13 @@ export async function enterRoom(session,state,data) {
         state.page=T.MathUtils.clamp(state.page,0,lastPage)
         state.items.slice(state.page*8,state.page*8+8).forEach((item,i)=>{
           const w=clips?.85:.62
-          poster((i%4-1.5)*(w+.065),.34-Math.floor(i/4)*.755,w,.70,clips?(item.immersive?'VR · ':'')+item.title:display(item),data.thumbnail(item),()=>enter(()=>clips?stage.web(item):stage.launch(item)),clips?.65:.73)
+          poster((i%4-1.5)*(w+.065),.34-Math.floor(i/4)*.755,w,.70,clips?(item.immersive?'VR · ':'')+item.title:(lien.ensemble&&genre(item.id)!=='course'?'👥 ':'')+display(item),data.thumbnail(item),()=>enter(()=>clips?stage.web(item):stage.launch(item)),clips?.65:.73)
         })
         if (!state.items.length)label('Aucun résultat. Sélectionne la salle pour tout voir.',0,3.1)
         button(-1.12,-.965,.76,'← Avant',()=>move(-1))
         label((clips?'Cinéma NOWIS':'Arcade')+'   '+(state.page+1)+' / '+(lastPage+1),-.965,1.24)
         button(1.12,-.965,.76,'Après →',()=>move(1))
+        if(!clips)button(0,-1.23,2.2,lien.ensemble?'👥 : l’un contre l’autre · les autres : côte à côte':lien.etat==='ensemble'?'Mon salon · on attend un ami':'Jouer ensemble',()=>go('ensemble'))
         if(clips){
           button(-.68,-1.23,1.29,'Cinéma 3D',()=>enter(()=>stage.cinemaList()))
           button(.68,-1.23,1.29,'Discographie →',()=>leave({url:'/musique'}))
@@ -252,12 +260,21 @@ export async function enterRoom(session,state,data) {
       scene.add(controller)
     }
     gants=mains(T,rig)
-    stage=studio(T,rig,data,update,leave,()=>{recenter=true},screen,gants,salle)
+    ensemble=coin({lien,panel,button,label,text,accent,update,go})
+    stage=studio(T,rig,data,update,leave,()=>{recenter=true},screen,gants,salle,reset)
+    const redessiner=()=>{if(!stage.busy&&!leaving&&(state.room==='ensemble'||state.room==='accueil'||state.room==='jeux'))update()}
+    debrancher.push(lien.sur('membres',()=>{
+      // Quelqu'un cogne : on ouvre la porte, sauf en pleine partie, où Boulon prévient.
+      if(lien.demandes.length&&state.room!=='ensemble'&&!stage.busy)return go('ensemble')
+      if(state.room==='jeux')state.items=lien.ensemble?pourNous(data.games):data.games
+      redessiner()
+    }),lien.sur('fini',m=>{ensemble.message=m;redessiner()}),lien.sur('panne',m=>{ensemble.message=m;redessiner()}))
     update()
     const initial=data.games.find(x=>x.id===data.initial&&supports(x.id))
     if(initial)enter(()=>stage.launch(initial))
     else if(data.initial==='cinema')enter(()=>stage.cinemaList())
     else if(data.initial==='boulon')enter(()=>stage.talk())
+    else if(data.initial==='ensemble'||lien.etat!=='seul')go('ensemble')
     await renderer.xr.setSession(session)
     if(ended)return closed
     renderer.xr.setFoveation?.(.35)
@@ -294,6 +311,8 @@ export async function enterRoom(session,state,data) {
       stage.mains(fr,space,session.inputSources,Math.min(.05,Math.max(0,(t-previous)/1000)))
       previous=t
       stage.tick(t,session.inputSources)
+      if(state.room==='ensemble'&&!stage.busy)ensemble.veiller(t)
+      stage.porte(lien.demandes[0])
       scene.updateMatrixWorld(true)
       for(const o of panels.children)o.scale.setScalar(1)
       let tracked=false

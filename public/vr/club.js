@@ -1,8 +1,10 @@
-import { enterRoom } from './room.js?v=9'
+import { enterRoom } from './room.js?v=10'
+import {creerLien} from './lien.js'
 import {reveiller} from './sons.js'
 import {collection,sleeve,mountFilm} from './library.mjs?v=12'
 import {films} from './cinema.js'
 const local=[]
+const lien=creerLien()
 const requested=new URLSearchParams(location.search).get('jeu')
 
 const $ = id => document.getElementById(id)
@@ -77,7 +79,7 @@ $('shuffle').onclick=()=>{shuffle();spread()}
 const notify=message=>{ $('status').hidden=!message; $('status').textContent=message }
 const match=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'').toLowerCase()
 let games=[],videos=[],page=0,room='accueil',filter='Tous',playing=[],cursor=0, immersive=false,ready=false, supported=false
-const names={accueil:'Accueil',jeux:'Jeux',clips:'Vidéothèque',tarot:'Tarot'}
+const names={accueil:'Accueil',jeux:'Jeux',clips:'Vidéothèque',tarot:'Tarot',ensemble:'Jouer ensemble'}
 function clip(item) {return !!item.video}
 function tile(item) {
   const node=make(clip(item)?'button':'a')
@@ -176,7 +178,7 @@ function render() {
   }
 }
 function change(tab) {
-  room=Object.hasOwn(names,tab)?tab:'accueil'
+  room=Object.hasOwn(names,tab)&&tab!=='ensemble'?tab:'accueil'
   $('find').value=''
   page=0;filter='Tous'
   render()
@@ -189,6 +191,16 @@ addEventListener('hashchange',()=>change(location.hash.slice(1)))
 let xrPage=0,loadingFilms=Promise.resolve()
 $('cinemaVR').onclick=()=>{if(supported)start('cinema');else location.hash='clips'}
 $('assistantVR').onclick=()=>start('boulon')
+$('ensembleVR').onclick=()=>start('ensemble')
+// Le micro se permet ici, sur la page : dans le casque, la question du navigateur ferait sortir du salon.
+$('micro').onclick=async()=>{
+  try{const oui=await lien.parler(!lien.micro);$('micro').textContent=oui?'Micro activé ✓':'Activer le micro'}
+  catch{$('micro').textContent='Micro bloqué dans les réglages du navigateur'}
+}
+// De retour d'un autre jeu avec les amis : le salon nous attend, et le casque peut rouvrir la salle tout seul.
+const revenu=lien.reprendre()
+if(revenu)$('ensembleVR').textContent='Retourner au salon'
+navigator.xr?.addEventListener?.('sessiongranted',()=>{const t=setInterval(()=>{if(ready){clearInterval(t);start(revenu?'ensemble':requested||'')}},100)})
 $('files').onchange=()=>{
   for(const film of local)URL.revokeObjectURL(film.video)
   local.length=0
@@ -208,7 +220,9 @@ async function start(initial='') {
     const state={room,page:xrPage,items:filtered(),filter}
     session.addEventListener('end',()=>{immersive=false},{once:true})
     const destination=await enterRoom(session,state,{
-      games,videos,icons,thumbnail,names,cards,turn,shuffle,initial,local
+      games,videos,icons,thumbnail,names,cards,turn,shuffle,initial,local,lien,
+      // Aller ensemble dans une autre page sans fermer la séance : le casque la garde s'il sait faire.
+      partir:url=>location.assign(url)
     })
     xrPage=state.page
     if (room!==state.room||state.reset) {
@@ -226,7 +240,7 @@ async function start(initial='') {
     notify('La session VR ne s’est pas ouverte. Vérifie les autorisations du casque ou continue sur cet écran.')
   } finally {immersive=false}
 }
-$('xr').onclick=()=>{xrPage=Math.floor(page*(room==='clips'?12:18)/8);start(requested||'')}
+$('xr').onclick=()=>{xrPage=Math.floor(page*(room==='clips'?12:18)/8);start(requested||(revenu?'ensemble':''))}
 $('help').onclick=()=>$('instructions').showModal()
 $('xr').disabled=true
 try {
@@ -254,6 +268,7 @@ try {
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!immersive)loadingFilms=refreshLibrary()})
   $('support').textContent=supported?'Ton casque est compatible. Sélectionne « Entrer en VR » pour ouvrir le salon.':'Pour entrer en immersion, ouvre nowis.store/vr dans un navigateur de casque compatible WebXR. Toutes les salles sont aussi accessibles sur cet écran.'
   if(!supported)$('xr').lastChild.textContent=' Mode VR'
+  if(revenu&&supported)$('xr').lastChild.textContent=' Retour au salon'
   if(requested&&games.some(g=>g.id===requested)&&supported){
     $('xr').lastChild.textContent=' Jouer en 3D'
     const choice=games.find(g=>g.id===requested)

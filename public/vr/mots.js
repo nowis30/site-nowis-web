@@ -1,4 +1,5 @@
 // Lettres en bois, champignons, coffre-fort et grosses sonnettes : les jeux de mots et de questions refaits pour les mains.
+import {enRang} from './duo.js'
 import {pick,mix,colors} from './kit.js'
 import {jouets,visage,confettis} from './jouets.js'
 import {pions,meuble,yeux,bete,BETES,borne,au,premiere,tombe} from './prises.js'
@@ -214,20 +215,43 @@ function sonnettes(k){
   meuble(k,{l:1.2,p:.3,y:Y,z:-.5,couleur:0xfff0c2,bord:0x5b8cff});const C=[0xff4d6d,0x3fa9ff,0xffc93c,0x35c46f]
   const B=C.map((c,i)=>{const g=k.group(k.props,(i-1.5)*.29,Y+.012,-.46);k.disc(g,0x3a2a78,0,0,0,.082,.024);const d=k.orb(g,c,0,.012,0,1);d.scale.set(.068,.055,.068);const o={i,g,d,mou:0};g.userData.action=()=>sonner(o);return o})
   const boulon=k.group(k.props,0,.0,-1.15);k.orb(boulon,0xff429a,0,0,0,.14);k.orb(boulon,0x29205b,0,-.19,0,.1);k.orb(boulon,0x5bffef,0,.165,0,.022);k.fondre(boulon);const v=visage(k,boulon,0,.01,.122,.048),tarte=k.group(boulon,0,-.01,.17);for(const [x,y,r] of [[0,0,.09],[.06,.05,.05],[-.06,.04,.05],[.04,-.07,.045],[-.05,-.06,.05]])k.orb(tarte,0xffffff,x,y,0,1).scale.set(r,r,.035);k.orb(tarte,0xff3b5c,0,.03,.035,.018);k.fondre(tarte);tarte.visible=false
-  function neuf(){serie=mix(enfants?ENFANTS.map(([text,a,b])=>({text,answers:a,correct:0,note:b})):QUESTIONS.map(x=>Array.isArray(x)?{text:x[2],answers:x[3],correct:x[4]}:x)).slice(0,12);n=score=0;poser()}
+  // À plusieurs : la première bonne sonnette gagne le point. L'arbitre reçoit les coups et tranche.
+  const D=k.duo;let E=null,points=D?Array(D.n).fill(0):[]
+  function afficher(){panneaux.removeFromParent();panneaux=k.group(k.props);tarte.visible=false;if(!q)return;ordre.forEach((a,i)=>k.tag(panneaux,q.answers[a],(i-1.5)*.29,Y+.17,-.56,.27,.085,'#ffffff',null,false,'#2a1b4d'));dire(q.text)}
+  function ouvrirManche(){q=serie[n]||null;ordre=q?mix(q.answers.map((_,i)=>i)):[];E={q,ordre,n,points,faux:[],gagnant:-1,montre:false,total:serie.length};attente=0;afficher();D.publier()}
+  function trancher(x,qui){
+    if(!E||!D.arbitre)return
+    if(x?.neuf){neuf();return}
+    if(!E.q||E.montre||x?.n!==E.n||E.faux.includes(qui))return
+    if(E.ordre[x.i]===E.q.correct){points[qui]++;E={...E,points,gagnant:qui,montre:true}}
+    else{const faux=[...E.faux,qui];E={...E,faux,montre:joueursLa().every(i=>faux.includes(i))}}
+    reagir();D.publier()
+  }
+  const joueursLa=()=>Array.from({length:D.n},(_,i)=>i).filter(i=>D.present(i))
+  function reagir(){
+    if(E.montre&&!attente){attente=k.time+(E.gagnant>=0?2.6:4);juste=E.gagnant===D.moi
+      if(E.gagnant>=0){bruit(juste?'bravo':'pop');v.humeur('rire',1.8);if(juste)f.eclat({x:0,y:-.1,z:-.6},{nombre:40})}else{tarte.visible=true;bruit('splash');v.humeur('oh',2)}}
+  }
+  if(D){
+    D.asseoir((i=>s=>enRang(s,i))(D.moi));D.sur('sonne',trancher)
+    D.etat(()=>E,(e)=>{const change=!E||e.n!==E.n||!E.q!==!e.q||e.n===0&&E.n===0&&JSON.stringify(e.ordre)!==JSON.stringify(E.ordre);const rate=!change&&e.faux.length>E.faux.length&&e.faux.at(-1)!==D.moi;E=e;q=e.q;ordre=e.ordre;n=e.n;points=e.points;if(change){attente=0;afficher()}else{if(rate)bruit('couine',.4);reagir()}})
+  }
+  function neuf(){serie=mix(enfants?ENFANTS.map(([text,a,b])=>({text,answers:a,correct:0,note:b})):QUESTIONS.map(x=>Array.isArray(x)?{text:x[2],answers:x[3],correct:x[4]}:x)).slice(0,D?8:12);n=score=0;if(D){points.fill(0);if(D.arbitre)ouvrirManche();return}poser()}
   function poser(){panneaux.removeFromParent();panneaux=k.group(k.props);tarte.visible=false;attente=0;q=serie[n];if(!q)return;ordre=mix(q.answers.map((_,i)=>i));ordre.forEach((a,i)=>k.tag(panneaux,q.answers[a],(i-1.5)*.29,Y+.17,-.56,.27,.085,'#ffffff',null,false,'#2a1b4d'));dire(q.text)}
   function sonner(o,h){
     if(k.time-(o.der||-1)<.35)return;o.der=k.time;o.mou=1;bruit('verre',.9,o.g.position.x);if(h)k.mains.sentir(h,.8,60)
+    if(D){if(!E)return;if(!E.q)return D.demander('sonne',{neuf:true});if(E.montre||E.faux.includes(D.moi))return bruit('boing',.3);if(ordre[o.i]!==q.correct){bruit('splash');f.eclat(o.g.position,{nombre:20,couleur:0xffffff});if(!D.arbitre)E={...E,faux:[...E.faux,D.moi]}}D.demander('sonne',{n:E.n,i:o.i});return}
     if(!q){neuf();return}if(attente)return
     juste=ordre[o.i]===q.correct;attente=k.time+(juste?1.9:3.4)
     if(juste){score++;bruit('bravo');v.humeur('rire',1.8);f.eclat(o.g.position,{nombre:30,couleur:C[o.i]})}
     else{tarte.visible=true;bruit('splash');f.eclat({x:0,y:0,z:-.95},{nombre:40,couleur:0xffffff,taille:1.8});v.humeur('oh',2);setTimeout(()=>k.alive&&bruit('rire',.6),500);dire('La réponse : '+q.answers[q.correct])}
   }
-  k.tag(k.props,'Enfants / Grands',0,Y+.005,-.33,.28,.045,'#3f6be0',()=>{enfants=!enfants;neuf()},true);neuf()
+  k.tag(k.props,'Enfants / Grands',0,Y+.005,-.33,.28,.045,'#3f6be0',()=>{if(D&&!D.arbitre)return bruit('boing',.3);enfants=!enfants;neuf()},true);if(!D?.repris)neuf()
   k.tick=dt=>{
-    f.tick(dt);v.tick(dt,premiere(k));boulon.rotation.z=Math.sin(k.time*1.6)*.05;if(attente&&k.time>attente){n++;poser();if(!q){bruit('fete');f.eclat({x:0,y:0,z:-.9},{nombre:90});dire('Terminé ! '+score+' bonnes réponses')}}
+    f.tick(dt);v.tick(dt,premiere(k));boulon.rotation.z=Math.sin(k.time*1.6)*.05;if(D){if(attente&&k.time>attente&&D.arbitre){n++;ouvrirManche();if(!q){bruit('fete');f.eclat({x:0,y:0,z:-.9},{nombre:90})}}}else if(attente&&k.time>attente){n++;poser();if(!q){bruit('fete');f.eclat({x:0,y:0,z:-.9},{nombre:90});dire('Terminé ! '+score+' bonnes réponses')}}
     for(const o of B){o.mou*=Math.exp(-9*dt);o.d.scale.y=.055*(1-o.mou*.6);const bon=attente&&q&&ordre[o.i]===q.correct;o.g.position.y=Y+.012+(bon?Math.abs(Math.sin(k.time*9))*.03:0)
       for(const h of mains){if(!h.vue)continue;const {d,y}=tombe(h,o.g.position.x,o.g.position.z);h.son??={};if(y>Y+.12||d>.13)h.son[o.i]=true;else if(y<Y+.075&&d<.085&&h.son[o.i]&&h.v.y<-.15){h.son[o.i]=false;sonner(o,h)}}}
+    if(D){const t=points.map((p,i)=>D.nom(i)+' '+p).join(' · '),m=Math.max(...points),g=points.indexOf(m);k.msg((!E?'On prépare les questions…':!q?(points.filter(p=>p===m).length>1?'Égalité !':g===D.moi?'Tu gagnes le quiz !':D.nom(g)+' gagne le quiz !')+' Tape une sonnette pour rejouer':E.montre?(E.gagnant>=0?(E.gagnant===D.moi?'Bravo, le plus rapide !':D.nom(E.gagnant)+' a sonné en premier'):'La réponse : '+q.answers[q.correct]):E.faux.includes(D.moi)?'Oups ! Laisse sonner les autres':q.text)+' · '+t);return}
     k.msg(!q?score+' / '+serie.length+' ! Tape une sonnette pour rejouer':attente?(juste?'Bravo ! '+(q.note||''):'Réponse : '+q.answers[q.correct]):q.text)
   }
 }
@@ -240,23 +264,43 @@ function machine(k){
   const lev=k.group(m,.3,0,.02);k.disc(lev,0xdfe6ff,0,.07,0,.01,.16);k.orb(lev,0xff3860,0,.16,0,.032);k.fondre(lev);lev.userData.action=reveler
   function boules(){for(const oui of [1,0])for(let i=j.liste.filter(o=>o.oui===oui).length;i<2;i++){const g=k.group(k.props,(oui?.22:-.22)+i*.1*(oui?1:-1),Y+.06,-.4);k.orb(g,oui?0x35d07f:0xff4d6d,0,0,0,.042);k.tag(g,oui?'OUI':'NON',0,.0,.043,.06,.035,'#00000000');const o=j.jouet(g,{type:'boule',demi:[.042],masse:.1,nom:'plastique',portee:.07,vole:true,fondre:false,prise(){bruit(oui?'hihi':'pouet',.3,g.position.x)},lache(){j.aider(o,{z:-.92,min:{x:-.08,y:.06},max:{x:.08,y:.18},force:.9})}});o.oui=oui}}
   boules()
-  function chiffres(){nums.removeFromParent();nums=k.group(k.props);if(etape!=='pari')return;for(let i=0;i<=gens;i++)k.tag(nums,i,(i-gens/2)*.12,Y+.012,-.32,.1,.09,'#5b3df5',()=>{pari=i;etape='votes';votes=[];bruit('bravo',.4);v.humeur('oh',1);chiffres();dire('Joueur un, à toi')},true)}
+  // À plusieurs casques : chacun parie et vote en secret. L'arbitre compte; seul le total sort de la machine.
+  const D=k.duo;let E=null,secret={},vote=false
+  const la=()=>Array.from({length:D.n},(_,i)=>i).filter(i=>D.present(i))
+  const partager=e=>{recevoirE(e);D.publier()}
+  function nouvelle(m){secret={};partager({quest:quest[m%quest.length],n:m,faits:[],fin:null,points:E?.points||Array(D.n).fill(0)})}
+  function compter(x,qui){
+    if(!E||!D.arbitre||x?.n!==E.n||E.fin||E.faits.includes(qui))return
+    secret[qui]={oui:!!x.oui,pari:x.pari|0};const e={...E,faits:[...E.faits,qui]}
+    if(la().every(i=>e.faits.includes(i))){const s=Object.entries(secret),c=s.filter(([,y])=>y.oui).length;e.points=[...e.points];const bons=[];for(const [i,y] of s)if(y.pari===c){e.points[i]++;bons.push(+i)}e.fin={c,n:s.length,bons}}
+    partager(e)
+  }
+  function recevoirE(e){
+    const nouveau=!E||e.n!==E.n;E=e
+    if(nouveau){n=e.n;etape='pari';vote=false;votes=[];tubes.clear();gens=Math.max(2,la().length);chiffres();dire(e.quest)}
+    if(e.fin&&etape!=='fin'){votes=Array.from({length:e.fin.n},(_,i)=>i<e.fin.c);etape='levier';gens=e.fin.n;reveler()}
+  }
+  if(D){D.asseoir((i=>s=>enRang(s,i))(D.moi));gens=D.n;D.sur('vote',compter);D.etat(()=>E,recevoirE)}
+  function chiffres(){nums.removeFromParent();nums=k.group(k.props);if(etape!=='pari')return;for(let i=0;i<=gens;i++)k.tag(nums,i,(i-gens/2)*.12,Y+.012,-.32,.1,.09,'#5b3df5',()=>{pari=i;etape='votes';votes=[];bruit('bravo',.4);v.humeur('oh',1);chiffres();dire(D?'Lance ta boule en secret':'Joueur un, à toi')},true)}
   chiffres()
-  k.tag(k.props,'Joueurs +',-.4,Y+.012,-.31,.14,.05,'#17756b',()=>{if(etape!=='pari')return;gens=gens%6+1;if(gens<2)gens=2;bruit('clic');chiffres()},true)
-  const demander=()=>dire(quest[n%quest.length]);demander()
-  function voter(oui){votes.push(oui);bruit('pop');bruit('grouik',.4);v.humeur('rire',.7);if(votes.length===gens){etape='levier';dire('Tire le levier !')}else dire('Merci ! Passe le casque au joueur '+(votes.length+1))}
+  if(D){if(D.arbitre&&!D.repris)nouvelle(0)}
+  else k.tag(k.props,'Joueurs +',-.4,Y+.012,-.31,.14,.05,'#17756b',()=>{if(etape!=='pari')return;gens=gens%6+1;if(gens<2)gens=2;bruit('clic');chiffres()},true)
+  const demander=()=>dire(quest[n%quest.length]);if(!D)demander()
+  function voter(oui){if(D){vote=true;etape='attend';bruit('pop');bruit('grouik',.4);v.humeur('rire',.7);D.demander('vote',{n,oui,pari});return}votes.push(oui);bruit('pop');bruit('grouik',.4);v.humeur('rire',.7);if(votes.length===gens){etape='levier';dire('Tire le levier !')}else dire('Merci ! Passe le casque au joueur '+(votes.length+1))}
   function reveler(){
     tire=1;if(etape!=='levier'){bruit('boing',.3);return}
     const c=votes.filter(Boolean).length;etape='fin';quand=k.time+6;tubes.removeFromParent();tubes=k.group(k.props);bruit('prout',1);v.humeur('oh',1.2)
     votes.sort((a,b)=>b-a).forEach((x,i)=>{const o=k.orb(tubes,x?0x35d07f:0xff4d6d,(x?.38:-.38),-.38,-.9,.04);o.userData.y=-.36+(x?i:i-c)*.085;o.userData.t=k.time+.4+i*.35})
-    setTimeout(()=>{if(!k.alive)return;if(c===pari){score++;bruit('fete');f.eclat({x:0,y:.1,z:-.8},{nombre:80});v.humeur('rire',3)}else{bruit('oups');v.humeur('triste',2)}dire(c+' oui !')},500+gens*350);f.eclat({x:0,y:.1,z:-.8},{nombre:16,couleur:0x9be15d})
+    setTimeout(()=>{if(!k.alive)return;if(D?E?.fin?.bons.includes(D.moi):c===pari){score++;bruit('fete');f.eclat({x:0,y:.1,z:-.8},{nombre:80});v.humeur('rire',3)}else{bruit('oups');v.humeur('triste',2)}dire(c+' oui !')},500+gens*350);f.eclat({x:0,y:.1,z:-.8},{nombre:16,couleur:0x9be15d})
   }
   k.tick=dt=>{
     j.tick(dt);f.tick(dt);v.tick(dt,j.liste.find(o=>o.main)?.g.position||premiere(k));tire*=Math.exp(-4*dt);lev.rotation.x=tire*1.1;m.rotation.z=etape==='levier'?Math.sin(k.time*18)*.012:0
     for(const o of [...j.liste]){const p=o.g.position;if(o.oui!=null&&!o.main&&etape==='votes'&&Math.hypot(p.x,p.z+.92)<.17&&p.y<.14&&p.y>-.17){j.enlever(o);voter(o.oui);boules()}}
     for(const o of tubes.children)if(k.time>o.userData.t)o.position.y+=(o.userData.y-o.position.y)*Math.min(1,dt*8);else o.position.y=-.6
     for(const h of j.mains){const pres=h.vue&&h.p.distanceTo({x:.3,y:-.17,z:-.88})<.13;if(pres&&h.ferme&&!h.lev){h.lev=h.p.z;k.mains.sentir(h,.4,30,'prendre')}if(!h.ferme)h.lev=null;if(h.lev!=null&&h.lev!==9&&h.p.z-h.lev>.05){h.lev=9;k.mains.sentir(h,.8,80);reveler()}}
-    if(etape==='fin'&&k.time>quand){etape='pari';n++;tubes.clear();chiffres();demander()}
+    if(D){if(etape==='fin'&&k.time>quand&&D.arbitre)nouvelle(E.n+1)}
+    else if(etape==='fin'&&k.time>quand){etape='pari';n++;tubes.clear();chiffres();demander()}
+    if(D){const t=(E?.points||[]).map((p,i)=>D.nom(i)+' '+p).join(' · '),Q=E?.quest||'';k.msg((etape==='pari'?Q+' · combien de oui sur '+gens+' ?':etape==='votes'?'Lance ta boule OUI ou NON en secret · '+Q:etape==='attend'?'On attend les autres · '+(E?.faits.length||0)+' / '+gens:(E?.fin?.c??0)+' oui sur '+gens+' · tu avais dit '+pari)+(etape==='fin'?' · '+t:''));return}
     k.msg(etape==='pari'?quest[n%quest.length]+' · combien diront oui sur '+gens+' ?':etape==='votes'?'Joueur '+(votes.length+1)+' : lance ta boule en secret · '+quest[n%quest.length]:etape==='levier'?'Tire le levier rouge !':votes.filter(Boolean).length+' oui · tu avais dit '+pari+' · '+score+(score>1?' points':' point'))
   }
 }

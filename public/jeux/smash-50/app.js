@@ -6,6 +6,7 @@ import * as W from './monde.js';
 import { palette, engin, balle, soulier, miniTable } from './objets.js';
 import { son, reveiller, reglage } from './sons.js';
 import { Compte, partieNeuve } from './compte.js';
+import { ami } from './ami.js';
 import { afficher, cacher, peindre, panneau, survoler, cliquer, vignette, visage } from './menus.js';
 
 const $ = (s) => document.querySelector(s), borne = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, hasard = (l) => l[Math.floor(Math.random() * l.length)];
@@ -47,9 +48,28 @@ function prendre(e) { // e : engin arcade ou null pour ma palette du magasin
 function donner(e) { sonEngin = e; eux.armer(e ? engin(e.id) : palette({ rouge: '#2456c7', bois: '#c99a62' }), (e ? 1.15 : 1.35) * (match.folie === 'mini' ? 1.7 : 1)); }
 function tailles() { const g = match?.folie === 'mini' ? 1.6 : 1; main.scale.setScalar((enVR() ? 1.12 : monEngin ? 1.6 : 1.8) * g * (monEngin ? 1 : Math.sqrt(PALETTES[S.eq.pal].taille))); }
 
+// ---------- Contre un ami du Salon VR ----------
+const mille = (o) => ({ x: +o.x.toFixed(4), y: +o.y.toFixed(4), z: +o.z.toFixed(4) });
+const copain = ami({
+  surChange: () => { if (ecran?.classe === 'accueil') accueil(); else if (ecran?.duel) ecran.duel(); },
+  surDuel: ({ nom, premier }) => commencer({ type: 'duel', niveau: 24, cible: 7, salle: 'arena', nomRonde: 'Entre amis', nom, premier }),
+  surFrappe: (d) => { if (mode.type === 'duel' && match) { match.recevoirFrappe(d); pointage(); } },
+  surPoint: (d) => { if (mode.type === 'duel' && match) match.recevoirPoint(d); },
+  surPose: ([x, mx, my, mz, bx, by, bz]) => { if (match?.duel) Object.assign(match.duel, { x: borne(-x, -1.6, 1.6), mx: borne(-mx, -2, 2), my: borne(my, .3, 2.4), mz: borne(-mz, -3, -.05), balle: bx === undefined ? null : { x: -bx, y: by, z: -bz } }); },
+  surDepart: () => { if (mode.type === 'duel') { quitter(); montrer({ titre: 'Ton ami est parti', colonnes: 1, classe: 'fin', items: [{ l: 'Retour au Salon VR', a: () => copain.retour(), ton: 'or' }, { l: 'Continuer dans Smash 50', a: accueil }] }); } else if (ecran?.classe === 'accueil') accueil(); },
+});
+function salleAmi() {
+  const nom = copain.autre(), attend = copain.attend(), items = [];
+  if (nom && !attend) items.push({ l: `Jouer contre ${nom}`, s: copain.pretLui() ? `${nom} est prêt et t’attend` : vrPossible && !enVR() ? 'Mets ton casque et prends ta palette' : 'La partie commence quand vous êtes prêts tous les deux', ton: 'rouge', a: async () => { reveiller(); if (vrPossible && !enVR()) await entrerVR(); copain.pret(); } });
+  else if (nom) items.push({ l: `On attend ${nom}…`, s: 'La partie commence dès que ton ami est prêt' });
+  else items.push({ l: 'Ton ami arrive…', s: 'Il doit ouvrir Smash 50 depuis le Salon VR' });
+  items.push({ l: 'Retour au Salon VR', a: () => copain.retour() }, { l: 'Jouer seul', a: accueil });
+  montrer({ titre: 'Un contre un', sous: 'Première à 7, deux points d’avance', colonnes: 1, duel: salleAmi, items });
+}
+
 function commencer(m) {
-  mode = m; pause = false; const j = JOUEURS[m.niveau - 1]; mode.j = j;
-  match = new Match({ niveau: m.force || m.niveau, style: j.style, cible: m.cible, tempoSoulier: m.type === 'demo' ? 0 : SOULIERS[S.eq.sou].tempo, allure: S.opt.allure, vr: enVR(), premier: Math.random() < .5 ? 0 : 1 });
+  mode = m; pause = false; const j = m.nom ? { ...JOUEURS[m.niveau - 1], nom: m.nom, phrase: 'Bonne partie!' } : JOUEURS[m.niveau - 1]; mode.j = j;
+  match = new Match({ niveau: m.force || m.niveau, style: j.style, cible: m.cible, tempoSoulier: m.type === 'demo' ? 0 : SOULIERS[S.eq.sou].tempo, allure: S.opt.allure, vr: enVR(), premier: m.premier ?? (Math.random() < .5 ? 0 : 1), duel: m.type === 'duel' ? { x: 0, mx: -.24, my: 1, mz: -1.62, balle: null } : null });
   match.sur = evenement; W.entrer(m.salle); eux?.oter(); eux = W.personnage(j.look); poserBalle(BALLE); W.couperTrainee();
   match.moiX = 0; W.hauteurFilet(match.filet);
   if (m.type === 'arcade') { prendre(ENGINS.find((e) => e.id === S.arc.engin) || hasard(ENGINS)); donner(hasard(ENGINS)); poserBalle(BALLES.find((b) => b.id === S.arc.balle) || hasard(BALLES)); }
@@ -91,6 +111,10 @@ function pointage(debut) {
 }
 const RAISONS = { rate: ['Point!', 'Manqué!'], dehors: ['Dehors!', 'Dehors!'], filet: ['Dans le filet!', 'Dans le filet!'], double: ['Deux bonds!', 'Deux bonds!'], service: ['Service raté!', 'Service raté!'], boum: ['BOUM! Chez lui!', 'BOUM! Chez toi!'] };
 function evenement(e, i) {
+  if (mode.type === 'duel') {
+    if (e === 'frappe' && i.qui === 0) copain.dire('frappe', { p: mille(match.p), v: mille(match.v), w: mille(match.w), service: !!i.service, force: +(i.force || .3).toFixed(2), smash: !!i.smash, score: [...match.score] });
+    if (e === 'point' && !i.recu) copain.dire('point', { gagne: i.gagne, raison: i.raison, coups: i.coups, score: [...match.score] });
+  }
   const muet = mode.type === 'demo', b = match.balle.id;
   if (e === 'frappe') { frappeT = i.qui === 0 ? .16 : 0; if (!muet) { son.coup((i.qui === 0 ? monEngin : sonEngin)?.son, i.force || .3, b); if (i.qui === 0 && navigator.vibrate && !enVR()) try { navigator.vibrate(12); } catch { /* rien */ } } }
   if (e === 'frappe') couleurEffet(i.dessus, i.cote);
@@ -117,6 +141,11 @@ function melanger() {
   }, 1100);
 }
 function fin(gagne) {
+  if (mode.type === 'duel') {
+    const sous = `${match.score[0]} à ${match.score[1]} contre ${mode.j.nom}`; if (gagne) { son.victoire(); son.foule(1); W.confettis(0, 1.7, -.6, 1.4); W.animer(2.5); } else son.defaite(); eux.reagir(gagne ? -3 : 4); document.body.dataset.jeu = '';
+    const apres = () => montrer({ titre: gagne ? 'Victoire!' : 'Défaite', sous, colonnes: 1, duel: apres, items: [copain.attend() ? { l: `On attend ${mode.j.nom}…` } : { l: 'Revanche!', s: copain.pretLui() ? `${mode.j.nom} est déjà prêt` : '', a: () => copain.pret(), ton: 'rouge' }, { l: 'Retour au Salon VR', a: () => copain.retour(), ton: 'or' }, { l: 'Jouer seul', a: () => { quitter(); accueil(); } }] });
+    return apres();
+  }
   const { j } = mode, sc = `${match.score[0]} à ${match.score[1]}`; let gain = 0, premier = false, champion = null;
   if (gagne && mode.type !== 'arcade' && !S.battus.includes(j.niveau)) { S.battus.push(j.niveau); premier = true; }
   const bonus = 1 + TABLES[S.eq.tab].bonus;
@@ -155,6 +184,7 @@ function accueil() {
   if (compte.etat === 'invite') items[enVR() ? 'push' : 'unshift']({ l: 'Se connecter avec Google', s: enVR() ? 'Sort de la VR pour ouvrir la connexion' : 'Pour garder ton argent et tes victoires. Sans compte, tu repars à zéro.', a: connecter, ton: 'or' });
   if (compte.etat === 'panne') items.unshift({ l: 'Compte impossible à joindre', s: 'Cette partie ne sera pas gardée. Touche pour réessayer.', a: () => location.reload(), ton: 'or' });
   if (S.cup && !S.cup.fini) items.splice(items.findIndex((i) => i.ton === 'rouge') + 1, 0, { l: 'Tous les tournois', s: 'Choisir un autre circuit', a: circuits });
+  if (copain.ensemble()) items.unshift({ l: copain.autre() ? `Jouer contre ${copain.autre()}` : 'Jouer contre un ami', s: 'Ton salon est ouvert', a: salleAmi, ton: 'or' });
   if (vrPossible && !enVR()) items.push({ l: 'Jouer en VR', s: 'Mets ton casque, prends ta palette', a: entrerVR, ton: 'or' });
   if (enVR()) items.push({ l: 'Sortir de la VR', a: () => R.xr.getSession()?.end() });
   if (compte.etat === 'connecte') items.push({ l: 'Mon compte', s: compte.sauve ? 'Partie sauvegardée' : 'Sauvegarde en cours', d: '', a: monCompte });
@@ -242,9 +272,11 @@ function aide() {
     { l: 'Répondre à un effet', s: 'Coupée : balaye vers le haut. Liftée : vers le haut aussi, sinon elle sort. Latérale : balaye du côté contraire. La traînée te le montre : orange liftée, bleue coupée, mauve latérale.' }, { l: 'Servir', s: 'Balaye ou touche l’écran, avec l’effet que tu veux. En VR, la balle est dans ton autre main : lève-la, lâche-la avec la gâchette et frappe.' },
     { l: 'Gagner', s: 'Chaque tournoi est une pyramide. Tu affrontes ceux qui gagnent leur match. Deux points d’avance pour finir.' }, { l: 'En VR', s: `La gravité, l’air et la rotation sont réels. Ferme ta palette sur une balle liftée, ouvre-la sous une balle coupée, frotte la balle pour lui donner de l’effet. ${vrPossible ? 'Touche « Jouer en VR » au menu.' : 'Ouvre nowis.store/jeux/smash-50 dans le navigateur de ton casque.'} Le bâton de la manette te déplace, les boutons A, B, X ou Y mettent en pause.` }] });
 }
-function mettrePause() { if (!match || mode.type === 'demo' || match.phase === 'fini' || pause) return; pause = true; montrer({ titre: 'Pause', sous: `${match.score[0]} à ${match.score[1]} contre ${mode.j.nom}`, colonnes: 1, classe: 'fin', items: [{ l: 'Continuer', a: () => { pause = false; fermer(); }, ton: 'rouge' }, { l: 'Réglages', a: () => reglages(() => { pause = false; mettrePause(); }) }, { l: 'Quitter le match', s: mode.type === 'coupe' ? 'Le match sera à recommencer, ta place reste gardée' : 'Sans gain', a: () => { const c = mode.type; quitter(); (c === 'coupe' ? pyramide : c === 'defi' ? classement : arcade)(); } }] }); }
+function mettrePause() { if (!match || mode.type === 'demo' || match.phase === 'fini' || pause) return;
+  if (mode.type === 'duel') { if (!ecran) montrer({ titre: 'Un instant', sous: 'La partie continue pour ton ami', colonnes: 1, classe: 'fin', items: [{ l: 'Reprendre', a: fermer, ton: 'rouge' }, { l: 'Retour au Salon VR', a: () => copain.retour() }] }); return; }
+  pause = true; montrer({ titre: 'Pause', sous: `${match.score[0]} à ${match.score[1]} contre ${mode.j.nom}`, colonnes: 1, classe: 'fin', items: [{ l: 'Continuer', a: () => { pause = false; fermer(); }, ton: 'rouge' }, { l: 'Réglages', a: () => reglages(() => { pause = false; mettrePause(); }) }, { l: 'Quitter le match', s: mode.type === 'coupe' ? 'Le match sera à recommencer, ta place reste gardée' : 'Sans gain', a: () => { const c = mode.type; quitter(); (c === 'coupe' ? pyramide : c === 'defi' ? classement : arcade)(); } }] }); }
 $('#pause').onclick = mettrePause;
-document.addEventListener('visibilitychange', () => { if (document.hidden) { mettrePause(); compte.envoyer(true); } else if (ecran && mode.type === 'demo') compte.rafraichir(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode.type !== 'duel') mettrePause(); compte.envoyer(true); } else if (ecran && mode.type === 'demo') compte.rafraichir(); });
 
 // ---------- Cadrage ----------
 let distance = 3, coince = false;
@@ -389,6 +421,7 @@ function image(t) {
     W.tracer(p, match.r, match.phase === 'jeu'); const sur = Math.abs(p.x) < DW && Math.abs(p.z) < DL && p.y > H - .05; W.ombreBalle.visible = vis; W.ombreBalle.position.set(p.x, sur ? H + .003 : .006, p.z); W.ombreBalle.scale.setScalar(match.r * (1.15 + Math.max(0, p.y - (sur ? H : 0)) * .5));
     const rb = match.arrivee?.rebond; W.cible.visible = !!(S.opt.repere && mode.type !== 'demo' && match.versMoi && rb && match.attend !== 'pris'); if (rb) { W.cible.position.x = rb.x; W.cible.position.z = rb.z; }
     if (match.folie === 'filet') W.hauteurFilet(match.filet);
+    if (match.duel) copain.pose(() => { const s = match.phase === 'service' && match.qui === 0; return [vr ? borne(cam.position.x, -1.6, 1.6) : match.moiX, main.position.x, main.position.y, main.position.z, ...(s ? [p.x, p.y, p.z] : [])]; });
     eux.maj(dt, lui.x, lui.vx, lui.mx, lui.my, lui.mz); main.visible = !(vr && panneau.visible);
     W.tableau.visible = vr && mode.type !== 'demo' && !ecran;
   }
@@ -405,7 +438,9 @@ function autoVR() { const a = match.arrivee; if (match.phase === 'service' && ma
 
 let demarre = false; const compteLu = compte.ouvrir().then(() => { if (demarre && ecran?.classe === 'accueil') accueil(); });
 const polices = Promise.all(['40px "Bowlby One"', '600 20px Barlow', '700 20px Barlow'].map((f) => document.fonts.load(f, 'Aé50$'))).catch(() => {});
-Promise.all([Promise.race([polices, new Promise((r) => setTimeout(r, 2500))]), Promise.race([compteLu, new Promise((r) => setTimeout(r, 6000))])]).then(() => { demarre = true; W.poserTable(TABLES[S.eq.tab] || TABLES[0]); accueil(); $('#charge')?.remove(); R.setAnimationLoop(image); });
+Promise.all([Promise.race([polices, new Promise((r) => setTimeout(r, 2500))]), Promise.race([compteLu, new Promise((r) => setTimeout(r, 6000))])]).then(() => { demarre = true; W.poserTable(TABLES[S.eq.tab] || TABLES[0]); if (copain.reprendre()) { demo(); salleAmi(); } else accueil(); $('#charge')?.remove(); R.setAnimationLoop(image); });
 navigator.xr?.isSessionSupported?.('immersive-vr').then((ok) => { vrPossible = ok; if (ok && ecran?.classe === 'accueil') accueil(); }).catch(() => {});
+// On arrive du Salon VR sans quitter la réalité virtuelle : le casque nous rend la main ici.
+navigator.xr?.addEventListener?.('sessiongranted', () => { const t = setInterval(() => { if (demarre) { clearInterval(t); if (!enVR()) entrerVR().then(() => { if (ecran?.duel) copain.pret(); }); } }, 100); });
 // Petite porte pour les essais automatiques.
-window.smash50 = { compte, get match() { return match; }, get S() { return S; }, get mode() { return mode; }, get ecran() { return ecran; }, commencer, montrer, accueil, circuits, classement, magasin, arcade, reglages, aide, defi, jouerArcade, main, R, scene: W.scene, peindre, panneau, monde: W, cam };
+window.smash50 = { compte, copain, salleAmi, get match() { return match; }, get S() { return S; }, get mode() { return mode; }, get ecran() { return ecran; }, commencer, montrer, accueil, circuits, classement, magasin, arcade, reglages, aide, defi, jouerArcade, main, R, scene: W.scene, peindre, panneau, monde: W, cam };

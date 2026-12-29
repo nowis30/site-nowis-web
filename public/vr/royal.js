@@ -3,6 +3,7 @@ import {Engine as P,coordinates} from './parchesi.js'
 import {yeux} from './prises.js'
 import {bruit} from './sons.js'
 import {confettis} from './jouets.js'
+import {enFace} from './duo.js'
 
 // A held piece follows its controller or a remote ray. Drops are checked by the rule engine.
 function hold(k,p,options){
@@ -69,21 +70,25 @@ function piece(k,p,type,c,x,z,b,s,fn) {
   return k.fondre(a,'piece'+type+c+b)
 }
 export function chess(k){
-  let g=C.newState(),selected=-1,targets=[],bot=true,deadline=0,history=[],promotion=null
-  const at=n=>(n-3.5)*.112
+  // À deux : chacun voit le plateau de son côté, et les couleurs changent à chaque revanche.
+  const D=k.duo,moi=!D?'w':D.moi===D.tour%2?'w':'b',retourne=moi==='b'
+  D?.asseoir(enFace(-.545))
+  let g=C.newState(),selected=-1,targets=[],bot=!D,deadline=0,history=[],promotion=null,dernier=null
+  const at=n=>(n-3.5)*(retourne?-.112:.112)
   const index=({r,c})=>r*8+c
   let legal=C.legalMoves(g)
   const f=confettis(k),CRIS={P:'hihi',N:'trompette',B:'couine',R:'tambour1',Q:'bravo',K:'pouet'}
-  const play=m=>{
-    history.push(g)
+  const play=(m,recu)=>{
+    history.push(g);dernier=m
     const x=at(m.to.c)*.66,vers={x,y:-.24,z:(-.825+at(m.to.r))*.66},qui=g.board[m.from.r][m.from.c]
     bruit('bois',.8,x);bruit(CRIS[qui.type],.35,x)
     if(m.captured){setTimeout(()=>k.alive&&bruit(['aie','prout','couac','boing'][Math.random()*4|0],.7,x),160);f.eclat(vers,{nombre:26,couleur:m.captured.color==='w'?0xfff1cf:0x6a5cff})}
     g=C.applyMove(g,m);selected=-1;promotion=null;legal=C.legalMoves(g);deadline=k.time+.9;k.draw()
+    if(D&&!recu)D.publier()
     if(!legal.length){bruit('fete');f.eclat({x:0,y:0,z:-.6},{nombre:100})}else if(C.inCheck(g,g.turn))bruit('corde',.9)
   }
   const choose=i=>{
-    if(promotion||!legal.length||bot&&g.turn==='b')return false
+    if(promotion||!legal.length||(bot||D)&&g.turn!==moi)return false
     const ms=legal.filter(m=>index(m.from)===selected&&index(m.to)===i)
     if(ms.length){if(ms.length>1){promotion=ms;k.draw()}else play(ms[0]);return false}
     if(!legal.some(m=>index(m.from)===i))return false
@@ -104,15 +109,20 @@ export function chess(k){
       play(best)
     }
   }
+  D?.etat(()=>({g,m:dernier}),(e,arrive)=>{
+    if(!arrive&&e.m&&g.turn!==e.g.turn)play(e.m,true)
+    g=e.g;selected=-1;promotion=null;legal=C.legalMoves(g);k.draw()
+  })
   let board=k.group(k.ui,0,-.415,-.825)
   hold(k,board,()=>targets)
   k.draw(()=>{
     const p=k.table(.92);targets=[];roi=null
     const white=g.turn==='w',check=C.inCheck(g,g.turn)
-    k.msg(promotion?'Choisis ta promotion':!legal.length?(check?'Échec et mat · '+(white?'Noirs':'Blancs')+' gagnent':'Pat · partie nulle'):
+    k.msg(promotion?'Choisis ta promotion':!legal.length?(check?'Échec et mat · '+(D?(g.turn===moi?D.nom(1-D.moi)+' gagne':'tu gagnes, bravo !')+' · Rejouer pour la revanche':(white?'Noirs':'Blancs')+' gagnent'):'Pat · partie nulle'):
+      D?(g.turn===moi?'À toi ! Prends une pièce '+(white?'blanche':'noire'):D.nom(1-D.moi)+' réfléchit')+(check?' · Échec':''):
       (white?'Blancs':'Noirs')+(check?' · Échec':'')+' · Prends une pièce puis dépose-la')
-    k.btn(bot?'Contre le robot':'Deux joueurs',-.42,.127,.4,()=>{bot=!bot;k.draw()})
-    k.btn('Annuler',.42,.127,.35,()=>{if(history.length){g=history.pop();if(bot&&g.turn==='b'&&history.length)g=history.pop();selected=-1;promotion=null;legal=C.legalMoves(g);k.draw()}})
+    if(!D)k.btn(bot?'Contre le robot':'Deux joueurs',-.42,.127,.4,()=>{bot=!bot;k.draw()})
+    if(!D)k.btn('Annuler',.42,.127,.35,()=>{if(history.length){g=history.pop();if(bot&&g.turn==='b'&&history.length)g=history.pop();selected=-1;promotion=null;legal=C.legalMoves(g);k.draw()}})
     if(promotion)promotion.forEach((m,i)=>k.btn(({Q:'Dame',R:'Tour',B:'Fou',N:'Cavalier'})[m.promotion],(i-1.5)*.3,-.01,.28,()=>play(m)))
     g.board.forEach((row,r)=>row.forEach((v,c)=>{
       const i=r*8+c,x=at(c),z=at(r),dst=legal.some(m=>index(m.from)===selected&&index(m.to)===i)
@@ -120,10 +130,10 @@ export function chess(k){
       k.box(p,selected===i?0xffb82f:dst?0x26dabe:(r+c)%2?0x435578:0xf9dca3,x,0,z,.11,.009,.11,action)
       if(dst)k.disc(p,v?0xff5466:0x037a69,x,.008,z,v?.049:.014,.005,action)
       if(v){
-        const mesh=piece(k,p,v.type,v.color==='w'?0xfff1cf:0x252044,x,z,v.color==='w'?-1:1,1,action)
+        const mesh=piece(k,p,v.type,v.color==='w'?0xfff1cf:0x252044,x,z,(v.color==='w')!==retourne?-1:1,1,action)
         if(check&&v.type==='K'&&v.color===g.turn)roi=mesh
-        if(legal.some(m=>index(m.from)===i))targets.push({mesh,id:i,x,z,r:.056,choose:action,drop:q=>{
-          const c=Math.round(q.x/.112+3.5),r=Math.round(q.z/.112+3.5)
+        if((!D||g.turn===moi)&&legal.some(m=>index(m.from)===i))targets.push({mesh,id:i,x,z,r:.056,choose:action,drop:q=>{
+          const s=retourne?-1:1,c=Math.round(s*q.x/.112+3.5),r=Math.round(s*q.z/.112+3.5)
           if(c>=0&&c<8&&r>=0&&r<8)choose(r*8+c)
         }})
       }
@@ -133,26 +143,36 @@ export function chess(k){
 }
 export function parch(k){
   const xy=coordinates(k.T),colors=[0xffcc37,0x5299ff,0xff566f,0x60f387]
-  const g=P.createGame({seats:P.COLORS.map((color,i)=>({color,name:P.COLOR_NAMES[color],type:i?'ia':'humain'}))})
+  // À plusieurs, chaque ami prend une couleur; les robots gardent les places vides. Mon camp est toujours devant moi.
+  const D=k.duo,SIEGE=[0,2,1,3],mien=D?SIEGE[D.moi]:0,humain=i=>D?SIEGE.indexOf(i)<D.n:i===0,tour=-mien*Math.PI/2
+  const g=P.createGame({seats:P.COLORS.map((color,i)=>({color,name:D&&humain(i)?D.nom(SIEGE.indexOf(i)):P.COLOR_NAMES[color],type:humain(i)?'humain':'ia'}))})
+  D?.asseoir(s=>{const a=(SIEGE[s]-mien)*Math.PI/2;return [Math.sin(a)*.545,-.545+Math.cos(a)*.545,a]})
   const f=confettis(k),mains=k.mains?.cotes||[],DES={x:.62,y:-.32,z:-.72},v=new k.T.Vector3()
   let sel=null,options=[],next=0,rollStart=-5,dice=[],tenus=null,elan={x:0,z:0}
   const location=(color,id,n)=>n<0?xy.baseSpot(color,id):n===P.META?xy.metaSpot(color,id):xy.cellCenter(color,n)
   const action=(m)=>{
     if(g.winner!=null)return
+    if(D&&g.current!==mien&&(humain(g.current)||!D.arbitre))return
     if(m){
       const avant=g.players.map(p=>p.pawns.map(a=>a.p)),moi=g.current
       P.applyMove(g,m,Math.random);bruit('bois',.7);bruit('hihi',.25)
       const pris=g.players.some((p,i)=>i!==moi&&p.pawns.some((a,j)=>a.p<0&&avant[i][j]>=0))
-      if(pris){setTimeout(()=>k.alive&&bruit(moi?'rire':'bravo'),200);bruit('aie',.8);f.eclat({x:0,y:-.1,z:-.55},{nombre:30,couleur:colors[moi]})}
-      if(g.winner!=null){bruit(g.winner?'rire':'fete');f.eclat({x:0,y:0,z:-.55},{nombre:100})}
+      if(pris){setTimeout(()=>k.alive&&bruit(moi!==mien?'rire':'bravo'),200);bruit('aie',.8);f.eclat({x:0,y:-.1,z:-.55},{nombre:30,couleur:colors[moi]})}
+      if(g.winner!=null){bruit(g.winner!==mien?'rire':'fete');f.eclat({x:0,y:0,z:-.55},{nombre:100})}
     }
     else{P.roll(g,Math.random);rollStart=k.time}
-    sel=null;next=k.time+.85;k.draw()
+    lance=!m;sel=null;next=k.time+(D?1.2:.85);k.draw();D?.publier()
   }
-  hold(k,k.group(k.ui,0,-.415,-.825),()=>options)
+  let lance=false
+  D?.etat(()=>({g:{...g,log:[]},l:lance}),(e,arrive)=>{
+    if(!arrive){if(e.l){rollStart=k.time;elan={x:0,y:.3,z:-.4}}else{bruit('bois',.6);if(e.g.players.some((p,i)=>p.pawns.some((a,j)=>a.p<0&&g.players[i].pawns[j].p>=0))){bruit('aie',.8);f.eclat({x:0,y:-.1,z:-.55},{nombre:30})}if(e.g.winner!=null&&g.winner==null){bruit(e.g.winner===mien?'fete':'rire');f.eclat({x:0,y:0,z:-.55},{nombre:100})}}}
+    const noms=g.players.map(p=>p.name);Object.assign(g,e.g);g.players.forEach((p,i)=>{p.name=noms[i]});sel=null;next=k.time+1.2;k.draw()
+  })
+  const plan=k.group(k.ui,0,-.415,-.825);plan.rotation.y=tour
+  hold(k,plan,()=>options)
   k.tick=dt=>{
     f.tick(dt)
-    const t=k.time-rollStart,vol=t<.62,u=Math.min(1,t/.62),peut=!g.current&&g.phase==='roll'&&g.winner==null
+    const t=k.time-rollStart,vol=t<.62,u=Math.min(1,t/.62),peut=g.current===mien&&g.phase==='roll'&&g.winner==null
     // Les dés se ramassent ensemble, se secouent et se lancent.
     for(const h of mains){
       if(!h.vue){if(tenus===h){tenus=null;h.des=false}continue}
@@ -169,13 +189,13 @@ export function parch(k){
     }
     if(!tenus)dice.forEach((d,i)=>{d.position.set(DES.x+(i-.5)*.15+elan.x*(1-u),DES.y+elan.y*(1-u)||DES.y,DES.z+elan.z*(1-u));if(vol){d.position.y+=Math.abs(Math.sin(u*6.3))*.12*(1-u);d.rotation.set((1-u)*14,(1-u)*9,0)}else d.rotation.set(-.5,0,0)})
     if(t>.62&&!g.pose){g.pose=true;bruit('bois',.9,.4)}else if(vol)g.pose=false
-    if(g.current!==0&&g.winner==null&&k.time>next)action(g.phase==='roll'?null:P.aiChoose(g))
+    if(!humain(g.current)&&(!D||D.arbitre)&&g.winner==null&&k.time>next)action(g.phase==='roll'?null:P.aiChoose(g))
   }
   k.draw(()=>{
-    const p=k.table(1.03),s=.052,me=!g.current,moves=me?P.legalMoves(g):[]
+    const p=k.table(1.03),s=.052,me=g.current===mien,moves=me?P.legalMoves(g):[]
     const current=g.players[g.current],roll=me&&g.phase==='roll'&&g.winner==null
-    options=[];dice=[]
-    k.msg(g.winner!=null?'Victoire · '+g.players[g.winner].name:current.name+' · '+(roll?'Ramasse les dés, secoue et lance':me?'Prends un pion et vise un halo':'Réflexion…'))
+    options=[];dice=[];p.rotation.y=tour
+    k.msg(g.winner!=null?'Victoire · '+g.players[g.winner].name:(D&&me?'À toi':current.name)+' · '+(roll?'Ramasse les dés, secoue et lance':me?'Prends un pion et vise un halo':'Réflexion…'))
     function tile(pt,c,a){k.box(p,c,pt.x*s,.003,pt.y*s,.049,.009,.049,a)}
     for(let i=1;i<=68;i++)tile(xy.squareXY(i),P.SAFE.has(i)?0xa896be:0xefe1c5)
     g.dice.forEach((v,i)=>{
@@ -193,9 +213,9 @@ export function parch(k){
       pawns.forEach(({p:n,id})=>{
         const pt=location(color,id,n),key=pt.x+','+pt.y
         const x=pt.x*s+(seen.has(key)?.022:0),z=pt.y*s;seen.set(key,1)
-        const legal=i===0?moves.filter(m=>m.pawn===id):[]
+        const legal=i===mien?moves.filter(m=>m.pawn===id):[]
         const choose=()=>{if(!legal.length)return false;sel=id;k.draw();return true}
-        const mesh=piece(k,p,'P',colors[i],x,z,1,.48,choose)
+        const mesh=piece(k,p,'P',colors[i],x,z,1,.48,choose);mesh.rotation.y=-tour
         if(!legal.length)return
         k.disc(p,sel===id?0xff8a33:0x34faff,x,.012,z,.026,.007,choose)
         const choices=legal.map((m,j)=>{

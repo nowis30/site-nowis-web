@@ -2,6 +2,7 @@
 import {pick,colors} from './kit.js'
 import {jouets,visage,confettis} from './jouets.js'
 import {tombe} from './prises.js'
+import {enFace} from './duo.js'
 import {bruit} from './sons.js'
 const borne=(n,a,b)=>Math.max(a,Math.min(b,n)),au=(a,b)=>a+Math.random()*(b-a)
 export function adresse(k,id){
@@ -425,14 +426,34 @@ function gestes(k){
   const plis=[1,1,1,1],but=[1,1,1,1];let phase='attente',quand=0,coup=0,moi=0,lui=0,mot='Montre ta main au gant géant',choix=-1,sien=0,force=null
   const lire=h=>{const [i,m,a,p]=h.plis,bas=(a+p)/2;if(i>.5&&bas>.45)return 0;if(i<=.5&&bas>.45)return 2;return m<.5?1:0}
   const tenir=g=>{const F=g===0?[1,1,1,1]:g===1?[0,0,0,0]:[0,0,1,1];F.forEach((x,i)=>{but[i]=x})}
-  N.forEach((n,i)=>k.btn(n,(i-1)*.42,-.42,.36,()=>{if(phase==='attente'){force=i;partir()}},['#8a94b8','#e0a13b','#e0559b'][i]))
+  // À deux : on se montre prêts, on compte ensemble, et le gant géant fait le geste de l'ami.
+  const D=k.duo;let pretMoi=false,pretLui=false,recu=null,dernierGeste=null,rappel=0
+  if(D){
+    D.asseoir(enFace(-.95))
+    D.sur('pret',()=>{pretLui=true;if(phase==='attente'&&pretMoi)partir();else if(phase==='attente')bruit('pop',.5)})
+    D.sur('geste',x=>{recu={c:x===0||x===1||x===2?x:null}})
+  }
+  const seTenirPret=()=>{if(!pretMoi){pretMoi=true;D.envoyer('pret');bruit('clic',.4);if(pretLui)partir()}}
+  function comparer(){
+    choix=dernierGeste;sien=recu.c;recu=null;pretMoi=pretLui=false;tenir(sien??1);phase='resultat';quand=k.time+2.6
+    if(choix==null||sien==null){mot=choix==null?'Je n’ai pas vu ta main !':D.nom(1-D.moi)+' a caché sa main !';bruit('oups');return}
+    const r=(3+choix-sien)%3
+    if(r===1){moi++;mot='Bravo ! '+N[choix]+' bat '+N[sien].toLowerCase();v.humeur('triste',2);bruit(moi%3?'bravo':'fete');f.eclat({x:0,y:0,z:-1},{nombre:moi%3?30:80})}
+    else if(r===2){lui++;mot=N[sien]+' bat '+N[choix].toLowerCase()+' !';v.humeur('rire',2);bruit('rire')}
+    else{mot='Pareil ! '+N[choix]+' partout';v.humeur('oh',1.5);bruit('couine')}
+  }
+  N.forEach((n,i)=>k.btn(n,(i-1)*.42,-.42,.36,()=>{if(phase==='attente'){force=i;D?seTenirPret():partir()}},['#8a94b8','#e0a13b','#e0559b'][i]))
   function partir(){phase='compte';coup=0;quand=k.time+.1;tenir(0);v.humeur('content')}
   k.tick=dt=>{
     j.tick(dt);f.tick(dt);v.tick(dt,main(k));const h=j.mains.find(h=>h.vue&&h.cote===1)||j.mains.find(h=>h.vue)
     const vue=h?lire(h):null
-    if(phase==='attente'&&h&&k.time>quand&&h.p.y>-.5&&h.p.z<-.18)partir()
+    if(phase==='attente'&&h&&k.time>quand&&h.p.y>-.5&&h.p.z<-.18)D?seTenirPret():partir()
+    if(phase==='devoile'){if(recu)comparer();else if(k.time>quand+6){phase='attente';pretMoi=pretLui=false;tenir(0);quand=k.time;mot='On recommence !'}}
+    // Un ami qui vient de revenir n'a pas entendu : on le redit.
+    if(D&&phase==='attente'&&pretMoi&&k.time>rappel){rappel=k.time+2;D.envoyer('pret')}
     if(phase==='compte'&&k.time>quand){
       if(coup<3){mot=['Pierre…','papier…','ciseaux…'][coup];bruit('tambour'+coup,.6);coup++;quand=k.time+.62;if(h)k.mains.vibrer(h,.3,40)}
+      else if(D){dernierGeste=force??vue;force=null;D.envoyer('geste',dernierGeste);phase='devoile';mot='…'}
       else{
         choix=force??vue;force=null;sien=Math.random()*3|0;tenir(sien);phase='resultat';quand=k.time+2.6
         if(choix==null){mot='Je n’ai pas vu ta main !';v.humeur('oh',1.5);bruit('oups')}
@@ -442,9 +463,10 @@ function gestes(k){
       }
     }
     if(phase==='resultat'&&k.time>quand){phase='attente';quand=k.time+.5;tenir(0);mot='On recommence ? Montre ta main'}
+    if(D&&phase==='attente'&&pretMoi)mot='On attend '+D.nom(1-D.moi)
     but.forEach((b,i)=>{plis[i]+=(b-plis[i])*Math.min(1,dt*16);doigts[i].rotation.x=plis[i]*2.5;doigts[i].position.z=.01+plis[i]*.05});pouce.rotation.y=plis[0]*.9
     geant.position.y=-.12+(phase==='compte'?Math.abs(Math.sin((quand-k.time)*5.07))*.13:Math.sin(k.time*2)*.015);geant.rotation.z=phase==='resultat'&&v.est==='rire'?Math.sin(k.time*16)*.12:Math.sin(k.time)*.04
-    k.msg(mot+(phase==='attente'&&vue!=null?' · je vois : '+N[vue].toLowerCase():'')+' · '+moi+' à '+lui)
+    k.msg(mot+(phase==='attente'&&vue!=null?' · je vois : '+N[vue].toLowerCase():'')+' · '+(D?'toi '+moi+' · '+D.nom(1-D.moi)+' '+lui:moi+' à '+lui))
   }
 }
 
@@ -490,14 +512,38 @@ function raquette(k){
   const p=balle.position,vit=new T.Vector3(),G=4.2;let phase='attente',quand=0,moi=0,lui=0,echange=0,mot='Prends la raquette',vers=1,rebonds=0,raterChat=false
   // Vitesse pour arriver au point voulu dans le temps voulu.
   const viser=(x,z,t)=>vit.set((x-p.x)/t,(Y+.022-p.y+.5*G*t*t)/t,(z-p.z)/t)
-  function servir(){phase='jeu';echange=0;rebonds=0;vers=1;p.set(chat.position.x,Y+.26,ZM-L/2);viser(au(-.2,.24),ZM+.42,.78);patteT=1;bruit('plastique',.6);bruit('miaou',.4)}
+  // À deux : celui qui reçoit la balle décide s'il l'a eue. Ce que l'ami voit devant lui, je le vois retourné.
+  const D=k.duo,CIBLE=7;let pretLui=false,serveur=D?D.tour%2:0,fini=false,autre=null,rappel=0,nouvelles=0
+  const autour=(a,n)=>a.set(-a.x,a.y,n-a.z),envoyerBalle=(x={})=>(nouvelles=k.time,D.envoyer('balle',{p:p.toArray().map(n=>+n.toFixed(4)),v:vit.toArray().map(n=>+n.toFixed(4)),n:echange,...x}))
+  if(D){
+    D.asseoir(enFace(ZM));chat.visible=false;serveur=(D.tour)%2
+    autre=k.group(k.props,0,-3,0);const a=k.disc(autre,0x3fa9ff,0,0,-.14,.082,.012);a.rotation.z=Math.PI/2;const c=k.disc(autre,0x3a2a78,.007,0,-.14,.081,.006);c.rotation.z=Math.PI/2;k.body(autre,'capsule',0xffc56b,0,0,-.015,.014,.026,.012).rotation.x=Math.PI/2;k.fondre(autre)
+    D.montrer=()=>r.main?[g]:[]
+    D.sur('pret',x=>{pretLui=x})
+    D.sur('balle',x=>{if(fini||!Array.isArray(x?.p)||!Array.isArray(x?.v))return;p.fromArray(x.p);vit.fromArray(x.v);autour(p,2*ZM);vit.x*=-1;vit.z*=-1;nouvelles=k.time;phase='jeu';vers=1;rebonds=0;echange=x.n|0;bruit(x.s?'plastique':'bois',.5,p.x)})
+    D.sur('point',x=>{if(phase!=='pause')marquer(true,x==='dodo'?D.nom(1-D.moi)+' dormait !':'Bravo ! Raté de l’autre bord')})
+    D.etat(()=>({s:D.moi?[lui,moi]:[moi,lui],serveur}),e=>{[moi,lui]=D.moi?[e.s[1],e.s[0]]:e.s;serveur=e.serveur})
+  }
+  function marquer(m,texte){
+    phase='pause';quand=k.time+1.9;if(m){moi++;bruit('bravo');f.eclat(p,{nombre:26})}else{lui++;bruit('oups')}
+    mot=texte;if((moi+lui)%2===0)serveur=1-serveur
+    if(Math.max(moi,lui)>=CIBLE&&Math.abs(moi-lui)>1){fini=true;quand=k.time+6;mot=moi>lui?'Tu gagnes la partie, bravo !':D.nom(1-D.moi)+' gagne la partie !';bruit(moi>lui?'fete':'rire');if(moi>lui)f.eclat({x:0,y:0,z:-.8},{nombre:90})}
+  }
+  function servir(){if(D){if(serveur!==D.moi||!pretLui)return;phase='jeu';echange=0;rebonds=0;vers=-1;p.set(au(-.15,.15),Y+.26,ZM+L/2);viser(au(-.2,.2),ZM-.42,.8);envoyerBalle({s:1});bruit('plastique',.6);return}phase='jeu';echange=0;rebonds=0;vers=1;p.set(chat.position.x,Y+.26,ZM-L/2);viser(au(-.2,.24),ZM+.42,.78);patteT=1;bruit('plastique',.6);bruit('miaou',.4)}
   let patteT=0
-  function point(m,texte){phase='pause';quand=k.time+1.9;if(m){moi++;v.humeur('oh',1.6);bruit(moi%5?'bravo':'fete');f.eclat(p,{nombre:moi%5?26:70})}else{lui++;v.humeur('rire',1.5);bruit('miaou')}mot=texte}
+  function point(m,texte){if(D){if(!m){D.envoyer('point',texte.startsWith('Oups')?'dodo':'rate');marquer(false,texte.startsWith('Oups')?texte:D.nom(1-D.moi)+' marque !')}return}phase='pause';quand=k.time+1.9;if(m){moi++;v.humeur('oh',1.6);bruit(moi%5?'bravo':'fete');f.eclat(p,{nombre:moi%5?26:70})}else{lui++;v.humeur('rire',1.5);bruit('miaou')}mot=texte}
   const n=new T.Vector3(),c=new T.Vector3(),d=new T.Vector3()
   k.tick=dt=>{
     j.tick(dt);f.tick(dt);v.tick(dt,p);patteT*=Math.exp(-7*dt)
     c.set(0,0,-.14).applyQuaternion(g.quaternion).add(g.position);n.set(1,0,0).applyQuaternion(g.quaternion);r.c0??=c.clone();const rv=d.copy(c).sub(r.c0).divideScalar(Math.max(.004,dt)).clone();r.c0.copy(c)
-    if((phase==='service'||phase==='pause')&&k.time>quand&&r.main)servir()
+    if(D){
+      const tenue=!!r.main;if(tenue!==r.dit||k.time>rappel){r.dit=tenue;rappel=k.time+2;D.envoyer('pret',tenue)}
+      // La balle s'est perdue avec le réseau : on la remet au service.
+      if(phase==='jeu'&&k.time-nouvelles>7){phase='service';quand=k.time+1;mot='On remet la balle en jeu'}
+      if(!D.objet(1-D.moi,0,autre.position,autre.quaternion))autre.position.y=-3
+      if(fini&&k.time>quand){fini=false;moi=lui=0;phase='service';quand=k.time+1}
+    }
+    if((phase==='service'||phase==='pause')&&k.time>quand&&r.main&&!fini)servir()
     if(phase==='jeu'){
       const pas=3;for(let i=0;i<pas&&phase==='jeu';i++){
         const e=dt/pas;vit.y-=G*e;p.addScaledVector(vit,e)
@@ -505,18 +551,20 @@ function raquette(k){
         // La raquette : indulgente sur la distance, vraie sur la direction.
         if(vers>0&&r.main&&p.distanceTo(c)<.17){
           d.copy(p).sub(c);if(d.length()<.115||Math.abs(d.dot(n))<.06+Math.min(.05,rv.length()*.012)){
-            const force=borne(-rv.z/2.4,0,1),x=borne(p.x*.4+rv.x*.24+n.x*Math.sign(-n.z||1)*.12,-.4,.4);viser(x,ZM-.36-force*.3,.74-force*.2);vers=-1;rebonds=0;echange++
+            const force=borne(-rv.z/2.4,0,1),x=borne(p.x*.4+rv.x*.24+n.x*Math.sign(-n.z||1)*.12,-.4,.4);viser(x,ZM-.36-force*.3,.74-force*.2);vers=-1;rebonds=0;echange++;if(D)envoyerBalle()
             raterChat=Math.random()<.13+force*.2+Math.abs(x)*.25;bruit('bois',.5+force*.5,p.x);k.mains.sentir(r.main,.4+force*.6,45)}
         }
-        if(vers<0&&p.z<ZM-L/2-.02&&phase==='jeu'){
+        if(!D&&vers<0&&p.z<ZM-L/2-.02&&phase==='jeu'){
           if(raterChat){point(true,pick(['Le chat a raté !','Le chat se léchait la patte','Trop fort pour minou !']))}
           else{vers=1;rebonds=0;const t=au(.74,.9);viser(au(-.26,.32),ZM+au(.3,.5),t);patteT=1;bruit('bois',.5,p.x);if(echange%4===0)bruit('miaou',.4)}
         }
         if(vers>0&&p.z>.12||p.y<-1.3)point(vers<0,vers<0?'Bravo !':'Le chat est fier')
       }
-    }else if(phase!=='pause'){p.set(chat.position.x+.13,Y+.32,ZM-L/2+.05)}
+    }else if(phase!=='pause'&&D){if(serveur===D.moi)p.set(.2,Y+.26,ZM+L/2-.05);else p.set(-.2,Y+.26,ZM-L/2+.05)}
+    else if(phase!=='pause'){p.set(chat.position.x+.13,Y+.32,ZM-L/2+.05)}
     const suit=vers<0&&phase==='jeu'&&!raterChat?p.x-.1:Math.sin(k.time*.8)*.16;chat.position.x+=(borne(suit,-.4,.36)-chat.position.x)*Math.min(1,dt*6);patte.rotation.x=-patteT*1.3;chat.rotation.z=Math.sin(k.time*2)*.03
     ombre.position.set(p.x,Y+.002,p.z);ombre.visible=Math.abs(p.x)<W/2&&Math.abs(p.z-ZM)<L/2&&p.y>Y
+    if(D){k.msg((!r.main?'Prends la raquette':phase==='jeu'?(echange>2?'Échange de '+echange:'Renvoie la balle !'):!pretLui?D.nom(1-D.moi)+' prend sa raquette…':mot)+' · toi '+moi+' · '+D.nom(1-D.moi)+' '+lui+' · première à '+CIBLE);return}
     k.msg((phase==='jeu'?(echange>2?'Échange de '+echange:'Renvoie la balle au chat'):mot)+' · toi '+moi+' · minou '+lui)
   }
 }

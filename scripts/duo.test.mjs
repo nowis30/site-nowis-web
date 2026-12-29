@@ -1,0 +1,76 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from '../public/jeux/mecafab/three.js'
+import {partie,avecHasard,DUELS,PAGES,genre,enRang} from '../public/vr/duo.js'
+import {creerLien} from '../public/vr/lien.js'
+import {poseValide} from '../public/vr/compagnons.js'
+import {supports} from '../public/vr/studio.js'
+import {kit} from '../public/vr/kit.js'
+import {chess,parch} from '../public/vr/royal.js'
+import {atelier} from '../public/vr/atelier.js'
+import {adresse} from '../public/vr/adresse.js'
+import {voyage} from '../public/vr/voyage.js'
+import {mots} from '../public/vr/mots.js'
+import {Match} from '../public/jeux/smash-50/engine.js'
+globalThis.document??={createElement:()=>({getContext:()=>({beginPath(){},roundRect(){},fill(){},fillText(){}})})}
+const JEU={chess,parchesi:parch,poker:voyage,quiz:mots,'combien-de-oui':mots,'rock-paper-scissors':adresse,'ping-pong':adresse}
+/* Une table de n casques reliés par un fil instantané. */
+function table(id,n,graine=7,tour=1){
+  const liens=[],ids=Array.from({length:n},(_,i)=>String(i+1)),D=[],K=[]
+  for(let i=0;i<n;i++)liens.push({moi:ids[i],relies:ids.filter(x=>x!==ids[i]),membres:ids.map(x=>({id:x,animal:'chat'})),dire(t,d,a){const x=JSON.parse(JSON.stringify(d));ids.forEach((q,j)=>{if(j!==i&&(!a||a===q))D[j]?.recevoir(ids[i],x)})}})
+  const asseoir=(i,etat)=>{const cotes=[0,1].map(cote=>({cote,p:new T.Vector3(),q:new T.Quaternion(),v:new T.Vector3(),w:new T.Vector3(),pointe:new T.Vector3(),vue:false,plis:[0,0,0,0,0]})),k=kit(T,new T.Group(),{cotes,sentir(){},vibrer(){}})
+    D[i]=k.duo=partie(liens[i],{id,tour,ids,graine,etat},{tous:new Map(),placer(){},objet:()=>false,bulle(){}});K[i]=k;avecHasard(graine,()=>(JEU[id]||atelier)(k,id));return k}
+  for(let i=0;i<n;i++)asseoir(i)
+  return {K,D,asseoir,avancer(s){for(let t=0;t<s;t+=1/30)for(const k of K)k.step(1/30,[])}}
+}
+test('chaque jeu à adversaire démarre à deux et à trois, et un ami peut revenir en pleine partie',async()=>{
+  for(const id of Object.keys(DUELS)){
+    assert.ok(supports(id),id)
+    for(const n of [2,Math.min(3,DUELS[id])]){
+      const t=table(id,n);t.avancer(3);await null
+      const photo=t.D[0].photo();if(photo)JSON.stringify(photo)
+      t.asseoir(1,photo&&JSON.parse(JSON.stringify(photo)));await null;t.avancer(1)
+      assert.ok(t.K[1].texte,id+' : '+n);assert.equal(genre(id),'duel')
+      if(id==='memory-card'||photo&&id!=='ping-pong')assert.deepEqual(norme(id,t.D[1].photo()?.e),norme(id,photo?.e),id)
+    }
+  }
+})
+const norme=(id,e)=>e&&JSON.parse(JSON.stringify(id==='poker'?{...e,m:e.m.map(x=>[...x].sort())}:id==='parchesi'?{...e,g:{...e.g,players:e.g.players.map(({name,...p})=>p)}}:e))
+test('le même tirage pour tous, sans toucher au hasard du reste du jeu',()=>{
+  const vrai=Math.random,a=avecHasard(5,()=>[Math.random(),Math.random()]);assert.deepEqual(a,avecHasard(5,()=>[Math.random(),Math.random()]));assert.notDeepEqual(a,avecHasard(6,()=>[Math.random(),Math.random()]));assert.equal(Math.random,vrai)
+  assert.throws(()=>avecHasard(1,()=>{throw Error('x')}));assert.equal(Math.random,vrai)
+  for(const id in PAGES)assert.equal(genre(id),'page');assert.equal(genre('snake'),'course');assert.equal(enRang(1,0).length,3)
+})
+test('une pose reçue est vérifiée avant de bouger un ami',()=>{
+  const m=Array(67).fill(0);assert.ok(poseValide({t:[0,0,0,0,0,0,10000],m:[0,m]}))
+  for(const x of [null,{},{t:[1],m:[0,0]},{t:[0,0,0,0,0,0,NaN],m:[0,0]},{t:Array(7).fill(0),m:[0,[1,2]]},{t:Array(7).fill(0),m:[0,0],o:Array(20).fill(null)}])assert.ok(!poseValide(x))
+})
+test('sans réseau direct, le salon relaie les messages, dans l’ordre et une seule fois',async()=>{
+  // Un petit salon en mémoire, comme le service du site.
+  const boites={1:[],2:[]},insts={},vrai=globalThis.fetch;let perdu=0
+  globalThis.fetch=async(_,{body})=>{
+    const x=JSON.parse(body),ok=d=>({ok:true,json:async()=>d}),id=x.jeton==='j1'?'1':'2'
+    if(x.action==='creer'){insts[1]=x.inst;return ok({jeton:'j1',id:'1',salon:{code:'0123',membres:[{id:'1',animal:'ours',inst:x.inst,page:'salon'}],demandes:[]}})}
+    if(x.action==='entrer'){insts[2]=x.inst;return ok({jeton:'j2',id:'2'})}
+    for(const s of x.signaux||[])boites[s.a].push({de:id,inst:x.inst,d:s.d})
+    if(x.signaux&&perdu++===1)throw Error('réponse perdue') // le message est passé, mais l'envoyeur ne le sait pas
+    return ok({salon:{code:'0123',membres:[1,2].filter(i=>insts[i]).map(i=>({id:String(i),animal:'ours',inst:insts[i],page:'salon'})),demandes:[]},signaux:boites[id].splice(0)})
+  }
+  try{
+    const a=creerLien({RTC:null}),b=creerLien({RTC:null}),recu=[];b.sur('message',(de,t,d)=>recu.push(d));await a.creer();await b.entrer('0123')
+    const attendre=async f=>{for(let i=0;i<100&&!f();i++)await new Promise(r=>setTimeout(r,100));assert.ok(f())}
+    await attendre(()=>a.ensemble&&b.ensemble);for(let i=0;i<6;i++){a.dire('x',i);await new Promise(r=>setTimeout(r,150))}
+    await attendre(()=>recu.length>=6);assert.deepEqual(recu,[0,1,2,3,4,5]);a.quitter();b.quitter()
+  }finally{globalThis.fetch=vrai}
+})
+test('Smash 50 à deux : les deux tables racontent la même partie',()=>{
+  const file=[],faire=(i)=>new Match({niveau:24,cible:3,vr:true,premier:i,duel:{x:0,mx:0,my:1,mz:-1.6,balle:null},sur:(e,x)=>{
+    if(e==='frappe'&&x.qui===0)file.push([1-i,'recevoirFrappe',{p:{...M[i].p},v:{...M[i].v},w:{...M[i].w},service:!!x.service,force:.3,score:[...M[i].score]}])
+    if(e==='point'&&!x.recu)file.push([1-i,'recevoirPoint',{gagne:x.gagne,raison:x.raison,coups:x.coups,score:[...M[i].score]}])}}),M=[]
+  M[0]=faire(0);M[1]=faire(1);let coups=0
+  for(let n=0;n<60*240&&!M.every(m=>m.phase==='fini');n++){
+    for(const m of M){m.pas(1/60);if(m.phase==='service'&&m.qui===0&&m.t>.5)m.monCoup({x:0,force:.3,effet:0});else if(m.versMoi&&m.arrivee&&m.attend==='pris'&&m.p.z>=m.arrivee.z-.05&&m.vu!==m.temps-m.t&&(m===M[0]||m.coups<4)){coups++;m.monCoup({x:.2,force:.3,effet:.1})}}
+    for(const [i,f,x] of file.splice(0))M[i][f](x)
+  }
+  assert.ok(coups>4);assert.ok(M.every(m=>m.phase==='fini'));assert.deepEqual(M[0].score,[...M[1].score].reverse());assert.equal(M[0].gagnant,1-M[1].gagnant)
+})

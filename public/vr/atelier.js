@@ -2,6 +2,7 @@
 import {pick,mix,colors} from './kit.js'
 import {jouets,visage,confettis} from './jouets.js'
 import {bruit} from './sons.js'
+import {enFace} from './duo.js'
 const borne=(n,a,b)=>Math.max(a,Math.min(b,n))
 export function atelier(k,id){
   return {'tower-blocks':tour,'shape-clicker':glouton,'memory-card':surprises,'connect-four':jetons,'tic-tac-toe':coussins,'dice-roll-simulator':des,'tilting-maze':hamster,'2048':monstres}[id](k)
@@ -119,8 +120,12 @@ function surprises(k){
   j.table({l:.96,p:.68,y:Y,z:-.56,couleur:0xffd6ec,bord:0x9b6bff})
   const betes=[['meuh',0xffffff],['beee',0xf7ecd9],['couac',0xffd93d],['cocorico',0xff7f6b],['ouaf',0xc58b5a],['miaou',0xffa94d],['grouik',0xffa6c1],['trompette',0x9fb4c9]]
   let ouvertes=[],trouvees=0,essais=0,t=0
+  // À plusieurs : chacun son tour, et une paire trouvée fait rejouer. L'ami d'en face voit les boîtes de son côté.
+  const D=k.duo,envers=D&&D.moi===1?-1:1;let tour=0,points=D?Array(D.n).fill(0):[]
+  D?.asseoir(enFace(-.565))
+  const amoi=()=>!D||tour===D.moi
   const cases=mix([0,1,2,3,4,5,0,1,2,3,4,5]).map((b,i)=>{
-    const x=(i%4-1.5)*.215,z=-.77+(i/4|0)*.205,g=k.group(k.props,x,Y+.045,z),c=colors[(i*5)%6]
+    const x=(i%4-1.5)*.215*envers,z=-.565+((i/4|0)-1)*.205*envers,g=k.group(k.props,x,Y+.045,z),c=colors[(i*5)%6]
     k.box(g,c,0,0,0,.15,.09,.14);k.box(g,0xffffff,0,0,.0705,.022,.09,.002)
     const a=k.group(g,0,-.02,0);const col=betes[b][1]
     k.orb(a,col,0,0,0,.047)
@@ -134,28 +139,32 @@ function surprises(k){
     const o={i,b,g,a,l,v,x,z,ouvre:0,but:0,fini:false,base:Y+.1}
     const go=()=>ouvrir(o);l.userData.action=go;return o
   })
-  function ouvrir(o){
-    if(o.fini||o.but||ouvertes.length>1)return
+  function ouvrir(o,recu){
+    if(o.fini||o.but||ouvertes.length>1||!recu&&!amoi())return
+    if(D&&!recu)D.envoyer('ouvre',o.i)
     o.but=1;ouvertes.push(o);bruit(betes[o.b][0],.6,o.x);o.v.humeur('rire',1)
     if(ouvertes.length===2){essais++;t=k.time+1.35}
+  }
+  D?.sur('ouvre',(i,qui)=>{if(qui===tour&&cases[i]){if(ouvertes.length===2)juger();ouvrir(cases[i],true)}})
+  D?.etat(()=>({f:cases.filter(o=>o.fini).map(o=>o.i),tour,points,trouvees}),e=>{for(const i of e.f)Object.assign(cases[i],{fini:true,but:1});tour=e.tour;points=e.points;trouvees=e.trouvees})
+  function juger(){
+    const [a,b]=ouvertes
+    if(a.b===b.b){a.fini=b.fini=true;trouvees++;if(D)points[tour]++;bruit(trouvees===6?'fete':'bravo');for(const o of ouvertes)f.eclat(o.g.position,{nombre:trouvees===6?45:16})}
+    else{for(const o of ouvertes)o.but=0;bruit('oups',.4);if(D)do tour=(tour+1)%D.n;while(!D.present(tour))}
+    ouvertes=[]
   }
   k.msg('Soulève deux couvercles et trouve les animaux pareils')
   k.tick=dt=>{
     j.tick(dt);f.tick(dt)
     for(const h of j.mains){
       if(!h.vue)continue
-      if(h.ferme&&!h.couvercle&&!h.avantCouv){const o=cases.find(o=>!o.but&&!o.fini&&h.p.distanceTo(E.p?.set(o.x,o.base+.02,o.z)||(E.p=new k.T.Vector3(o.x,o.base+.02,o.z)))<.085);if(o&&ouvertes.length<2){h.couvercle={o,y:h.p.y};k.mains.sentir(h,.35,30,'prendre')}}
+      if(h.ferme&&!h.couvercle&&!h.avantCouv&&amoi()){const o=cases.find(o=>!o.but&&!o.fini&&h.p.distanceTo(E.p?.set(o.x,o.base+.02,o.z)||(E.p=new k.T.Vector3(o.x,o.base+.02,o.z)))<.085);if(o&&ouvertes.length<2){h.couvercle={o,y:h.p.y};k.mains.sentir(h,.35,30,'prendre')}}
       h.avantCouv=h.ferme
       if(!h.ferme)h.couvercle=null
       // Le couvercle suit la main; passé cinq centimètres, l'animal bondit.
       if(h.couvercle){const {o,y}=h.couvercle,d=h.p.y-y;if(!o.but)o.ouvre=borne(d/.14,0,1);if(d>.05){ouvrir(o);k.mains.sentir(h,.6,50);h.couvercle=null}}
     }
-    if(ouvertes.length===2&&k.time>t){
-      const [a,b]=ouvertes
-      if(a.b===b.b){a.fini=b.fini=true;trouvees++;bruit(trouvees===6?'fete':'bravo');for(const o of ouvertes)f.eclat(o.g.position,{nombre:trouvees===6?45:16})}
-      else{for(const o of ouvertes)o.but=0;bruit('oups',.4)}
-      ouvertes=[]
-    }
+    if(ouvertes.length===2&&k.time>t)juger()
     for(const o of cases){
       const tenu=j.mains.some(h=>h.couvercle?.o===o)
       if(!tenu||o.but)o.ouvre+=(o.but-o.ouvre)*Math.min(1,dt*9)
@@ -163,6 +172,7 @@ function surprises(k){
       o.a.position.y=-.02+o.ouvre*.115+(o.fini?Math.abs(Math.sin(k.time*5+o.i))*.035:0);o.a.rotation.y=o.fini?Math.sin(k.time*4+o.i)*.6:0
       o.v.tick(dt,main(k))
     }
+    if(D){const m=Math.max(...points),g=points.map((p,i)=>p===m?i:-1).filter(i=>i>=0);k.msg((trouvees===6?(g.length>1?'Égalité !':g[0]===D.moi?'Bravo, tu gagnes !':D.nom(g[0])+' gagne !'):amoi()?'À toi ! Soulève deux couvercles':'Au tour de : '+D.nom(tour))+' · '+points.map((p,i)=>D.nom(i)+' '+p).join(' · '));return}
     k.msg(trouvees===6?'Bravo ! Toutes les paires en '+essais+' essais':'Paires trouvées · '+trouvees+' / 6')
   }
 }
@@ -180,9 +190,13 @@ function jetons(k){
   const fleche=k.body(k.props,'cone',0xffe14d,0,BAS+6.5*S,Z,.022,.04,.022);fleche.rotation.x=Math.PI
   const boulon=k.group(k.props,0,BAS+5.2*S,Z-.42),vb=(k.orb(boulon,0xff429a,0,0,0,.12),k.orb(boulon,0x29205b,0,-.17,0,.09),k.orb(boulon,0x5bffef,0,.14,0,.02),visage(k,boulon,0,0,.105,.042))
   let tourMoi=true,quand=0,fini='',victoires=0
+  // À deux : chacun d'un côté de la grille, qu'on voit donc à l'envers l'un de l'autre.
+  const D=k.duo,moi=D?D.moi+1:1,XC=c=>D&&D.moi?-(X0+c*S):X0+c*S,colonne=x=>Math.round(((D&&D.moi?-x:x)-X0)/S);let partie=0
+  if(D){D.asseoir(enFace(Z));boulon.visible=false;tourMoi=D.moi===D.tour%2}
+  const commence=()=>!D||D.moi===(D.tour+partie)%2
   const jeton=(p,q)=>{const a=k.group(p);const d=k.disc(a,q===1?0xffcf33:0xff5b7f,0,0,0,.034,.014);d.rotation.x=Math.PI/2;k.body(a,'cerceau',q===1?0xffa400:0xd92b57,0,0,0,.025,.025,.055);return a}
   const pile=()=>{
-    const a=jeton(k.props,1);a.position.set(-.45+Math.random()*.05,Y+.05,-.42+Math.random()*.06)
+    const a=jeton(k.props,moi);a.position.set(-.45+Math.random()*.05,Y+.05,-.42+Math.random()*.06)
     const o=j.jouet(a,{demi:[.034,.034,.01],masse:.06,nom:'plastique',portee:.07,place:{p:new T.Vector3(0,-.03,0)},prise(){vb.humeur('oh',.8)}});o.jeton=true
   }
   for(let i=0;i<3;i++)pile()
@@ -195,9 +209,9 @@ function jetons(k){
   }
   function tomber(c,q){
     const r=libre(c);if(r<0||fini)return false
-    grille[r*7+c]=q;const a=jeton(k.props,q);a.position.set(X0+c*S,BAS+6.2*S,Z);pose.push({a,i:r*7+c,y:BAS+r*S,v:0,q,la:false})
+    grille[r*7+c]=q;const a=jeton(k.props,q);a.position.set(XC(c),BAS+6.2*S,Z);pose.push({a,i:r*7+c,y:BAS+r*S,v:0,q,la:false})
     const l=gagne(q)
-    if(l){fini=q===1?'Bravo ! Quatre alignés':'Boulon a gagné, coquin !';if(q===1)victoires++;for(const p of pose)p.gagne=l.includes(p.i);setTimeout(()=>{if(k.alive){bruit(q===1?'fete':'rire');if(q===1)f.eclat({x:0,y:BAS+3*S,z:Z+.1},{nombre:60});vb.humeur(q===1?'triste':'rire',4)}},650)}
+    if(l){const g=q===moi;fini=g?'Bravo ! Quatre alignés':D?D.nom(1-D.moi)+' a gagné, coquin !':'Boulon a gagné, coquin !';if(g)victoires++;for(const p of pose)p.gagne=l.includes(p.i);setTimeout(()=>{if(k.alive){bruit(g?'fete':'rire');if(g)f.eclat({x:0,y:BAS+3*S,z:Z+.1},{nombre:60});vb.humeur(g?'triste':'rire',4)}},650)}
     else if(grille.every(Boolean))fini='Égalité !'
     return true
   }
@@ -206,22 +220,28 @@ function jetons(k){
     let c=essai(2);if(c==null&&Math.random()<.85)c=essai(1);if(c==null)c=pick([...C,...C.filter(c=>c>1&&c<5)])
     tomber(c,2);vb.humeur('content');tourMoi=true
   }
-  function vider(){
+  function vider(recu){
     if(!pose.length)return
     bruit('zip');bruit('pouet')
     for(const p of pose){const o=j.jouet(p.a,{demi:[.034,.034,.01],masse:.06,nom:'plastique',retour:false,delai:.8});o.corps.velocity.set((Math.random()-.5)*1.4,.6,.7+Math.random())}
-    pose.length=0;grille.fill(0);fini='';tourMoi=true
+    pose.length=0;grille.fill(0);fini='';partie++;tourMoi=commence()
+    if(D&&recu!==true)D.publier()
   }
-  levier.userData.action=vider
+  levier.userData.action=()=>vider()
+  D?.etat(()=>({grille:[...grille],partie,aqui:tourMoi?D.moi:1-D.moi}),e=>{
+    if(e.partie!==partie){vider(true);partie=e.partie}
+    e.grille.forEach((q,i)=>{if(q&&!grille[i])tomber(i%7,q)})
+    tourMoi=e.aqui===D.moi;if(tourMoi&&!fini)bruit('pop',.4)
+  })
   k.tick=dt=>{
     j.tick(dt);f.tick(dt);vb.tick(dt,main(k))
     let vu=false
     for(const o of [...j.liste]){
       if(!o.jeton)continue
-      const p=o.g.position,c=Math.round((p.x-X0)/S),dessus=c>=0&&c<7&&Math.abs(p.z-Z)<.085&&p.y>BAS+5.3*S&&p.y<BAS+8.6*S
-      if(o.main&&dessus&&tourMoi&&!fini){vu=true;fleche.position.x=X0+c*S;if(o.col!==c){o.col=c;k.mains.sentir(o.main,.2,18,'effleure')}}
+      const p=o.g.position,c=colonne(p.x),dessus=c>=0&&c<7&&Math.abs(p.z-Z)<.085&&p.y>BAS+5.3*S&&p.y<BAS+8.6*S
+      if(o.main&&dessus&&tourMoi&&!fini){vu=true;fleche.position.x=XC(c);if(o.col!==c){o.col=c;k.mains.sentir(o.main,.2,18,'effleure')}}
       if(!o.main&&dessus&&p.y<BAS+7.4*S||o.main&&dessus&&p.y<BAS+5.75*S){
-        if(tourMoi&&!fini&&libre(c)>=0){j.enlever(o);tomber(c,1);pile();tourMoi=false;quand=k.time+1.3;vb.humeur('oh')}
+        if(tourMoi&&!fini&&libre(c)>=0){j.enlever(o);tomber(c,moi);pile();tourMoi=false;quand=k.time+1.3;vb.humeur('oh');D?.publier()}
       }
     }
     fleche.visible=vu;fleche.position.y=BAS+6.35*S+Math.sin(k.time*8)*.008
@@ -229,13 +249,13 @@ function jetons(k){
       if(!p.la){p.v-=6*dt;p.a.position.y+=p.v*dt;if(p.a.position.y<=p.y){p.a.position.y=p.y;if(p.v<-.5){p.v*=-.28;bruit('plastique',.6,p.a.position.x)}else{p.la=true}}}
       p.a.rotation.z=p.gagne?Math.sin(k.time*7)*.35:0
     }
-    if(!tourMoi&&!fini&&k.time>quand)robot()
+    if(!D&&!tourMoi&&!fini&&k.time>quand)robot()
     // Le levier se tire vers soi.
     let bras=0
     for(const h of j.mains)if(h.vue&&h.ferme&&!h.tient&&h.p.distanceTo({x:.42,y:Y+.15,z:Z+.12})<.12)bras=borne((h.p.z-(Z+.1))*9,0,1)
     levier.rotation.x+=(bras*.9-levier.rotation.x)*Math.min(1,dt*12)
     if(bras>.65&&!levier.ouvert){levier.ouvert=true;vider()}else if(!bras)levier.ouvert=false
-    k.msg(fini?fini+' · tire le levier rouge':tourMoi?'Prends un jeton jaune et lâche-le au-dessus de la grille':'Boulon réfléchit…')
+    k.msg(fini?fini+' · tire le levier rouge':tourMoi?(D?'À toi ! ':'')+'Prends un jeton '+(moi===1?'jaune':'rose')+' et lâche-le au-dessus de la grille':D?D.nom(1-D.moi)+' réfléchit…':'Boulon réfléchit…')
   }
 }
 
@@ -247,41 +267,52 @@ function coussins(k){
   j.mur(0,Y-.03,Z,1.02,.06,1.02,'mousse')
   j.table({l:.8,p:.26,y:-.5,z:-.42,couleur:0xffe08a,bord:0x35c486})
   const grille=Array(9).fill(null);let moi=true,quand=0,fini='',gagnes=0
+  // À deux : grenouilles contre beignes, chacun de son côté du tapis.
+  const D=k.duo,mien=D?D.moi+1:1,vu=i=>D&&D.moi?8-i:i;let partie=0
+  if(D){D.asseoir(enFace(Z));moi=D.moi===D.tour%2}
+  const commence=()=>!D||D.moi===(D.tour+partie)%2
   function grenouille(p){
     k.orb(p,0x55c94a,0,0,0,1).scale.set(.075,.034,.07);k.orb(p,0xd8f5b0,0,-.01,.02,1).scale.set(.055,.027,.05)
     for(const s of [-1,1]){k.orb(p,0x55c94a,s*.034,.034,.03,.021);k.orb(p,0x3fa738,s*.066,-.012,.03,1).scale.set(.028,.014,.022)}
     return visage(k,p,0,.024,.052,.02)
   }
   function beigne(p){const b=k.body(p,'beigne',0xf0b36a,0,0,0,.062,.062,.05);b.rotation.x=Math.PI/2;const c=k.body(p,'beigne',0xff6fae,0,.011,0,.061,.061,.043);c.rotation.x=Math.PI/2;for(let i=0;i<9;i++)k.box(p,colors[i%6],Math.cos(i*.7)*.062,.036,Math.sin(i*.7)*.062,.014,.005,.005).rotation.y=i;return visage(k,p,0,.016,.082,.014)}
-  const pile=()=>{const a=k.group(k.props,(Math.random()-.5)*.5,-.44,-.42),t=grenouille(a),o=j.jouet(a,{demi:[.07,.032,.062],masse:.16,nom:'mousse',portee:.075,amorti:.12,bas:-1.25,vole:true,prise(){bruit('couac',.5,a.position.x);t.humeur('oh',.7)},lache(h,v){if(v>.7)t.humeur('rire',1.2);j.aider(o,{y:Y+.05,min:{x:-S*1.2,z:Z-S*1.2},max:{x:S*1.2,z:Z+S*1.2},force:.92})},chute(){bruit('couac',.4)}});o.gre=t}
+  const pile=()=>{const a=k.group(k.props,(Math.random()-.5)*.5,-.44,-.42),t=mien===1?grenouille(a):beigne(a),o=j.jouet(a,{demi:[.07,.032,.062],masse:.16,nom:'mousse',portee:.075,amorti:.12,bas:-1.25,vole:true,prise(){bruit('couac',.5,a.position.x);t.humeur('oh',.7)},lache(h,v){if(v>.7)t.humeur('rire',1.2);j.aider(o,{y:Y+.05,min:{x:-S*1.2,z:Z-S*1.2},max:{x:S*1.2,z:Z+S*1.2},force:.92})},chute(){bruit('couac',.4)}});o.gre=t}
   for(let i=0;i<3;i++)pile()
   const lignes=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
   const ligne=q=>lignes.find(l=>l.every(i=>grille[i]?.q===q))
   function verifier(){
-    for(const q of [1,2]){const l=ligne(q);if(l){fini=q===1?'Bravo ! Trois grenouilles':'Les beignes ont gagné !';l.forEach(i=>{grille[i].gagne=true});if(q===1)gagnes++;bruit(q===1?'fete':'rire');if(q===1)f.eclat({x:0,y:Y+.3,z:Z},{nombre:60});quand=k.time+3.6;return}}
+    for(const q of [1,2]){const l=ligne(q);if(l){const g=q===mien;fini=D?(g?'Bravo ! Trois en ligne':D.nom(1-D.moi)+' gagne cette fois !'):g?'Bravo ! Trois grenouilles':'Les beignes ont gagné !';l.forEach(i=>{grille[i].gagne=true});if(g)gagnes++;bruit(g?'fete':'rire');if(g)f.eclat({x:0,y:Y+.3,z:Z},{nombre:60});quand=k.time+3.6;return}}
     if(grille.every(Boolean)){fini='Égalité !';quand=k.time+3}
   }
   function robot(){
     const L=[...Array(9).keys()].filter(i=>!grille[i]),e=q=>L.find(i=>{grille[i]={q};const w=ligne(q);grille[i]=null;return w})
     let i=e(2);if(i==null&&Math.random()<.75)i=e(1);if(i==null)i=pick(L)
-    const a=k.group(k.props,(i%3-1)*S,1.2,Z+((i/3|0)-1)*S),t=beigne(a);grille[i]={q:2,a,t,v:0,y:Y+.035};moi=true;verifier()
+    poser(i,2);moi=true;verifier()
   }
+  function poser(i,q){const n=vu(i),a=k.group(k.props,(n%3-1)*S,1.2,Z+((n/3|0)-1)*S),t=q===1?grenouille(a):beigne(a);grille[i]={q,a,t,v:0,y:Y+.035}}
+  function balayer(){for(const c of grille)c?.a?.removeFromParent();grille.fill(null);fini='';partie++;moi=commence()}
+  D?.etat(()=>({c:grille.map(x=>x?.q||0),partie,aqui:moi?D.moi:1-D.moi}),e=>{
+    while(partie<e.partie)balayer()
+    if(partie>e.partie)return
+    e.c.forEach((q,i)=>{if(q&&!grille[i]){poser(i,q);bruit(q===1?'couac':'boing',.4)}});moi=e.aqui===D.moi;if(!fini)verifier()
+  })
   k.tick=dt=>{
     j.tick(dt);f.tick(dt)
     for(const o of [...j.liste]){
       o.gre?.tick(dt,main(k));if(!o.gre||o.main||fini||!moi)continue
       const p=o.g.position,x=Math.round(p.x/S),z=Math.round((p.z-Z)/S)
       if(Math.abs(x)>1||Math.abs(z)>1||p.y>Y+.11||p.y<Y||o.corps.velocity.length()>.9)continue
-      const i=(z+1)*3+x+1
-      if(grille[i]){if(grille[i].q===2&&!o.rejet){o.rejet=true;bruit('boing',.6,p.x);o.corps.velocity.set((Math.random()-.5),2.6,1.4);setTimeout(()=>{o.rejet=false},900)}continue}
+      const i=vu((z+1)*3+x+1)
+      if(grille[i]){if(grille[i].q!==mien&&!o.rejet){o.rejet=true;bruit('boing',.6,p.x);o.corps.velocity.set((Math.random()-.5),2.6,1.4);setTimeout(()=>{o.rejet=false},900)}continue}
       j.monde.removeBody(o.corps);j.liste.splice(j.liste.indexOf(o),1);o.g.quaternion.identity();o.g.position.set(x*S,Y+.035,Z+z*S);o.g.userData={}
-      grille[i]={q:1,a:o.g,t:o.gre,v:0,y:Y+.035};bruit('bravo',.4,p.x);bruit('couac',.4);f.eclat(o.g.position,{nombre:14,couleur:0x7be36b});pile();moi=false;quand=k.time+1;verifier()
+      grille[i]={q:mien,a:o.g,t:o.gre,v:0,y:Y+.035};bruit('bravo',.4,p.x);bruit('couac',.4);f.eclat(o.g.position,{nombre:14,couleur:0x7be36b});pile();moi=false;quand=k.time+1;verifier();D?.publier()
     }
     for(const c of grille){if(!c?.a)continue;c.t.tick(dt,main(k));if(c.a.position.y>c.y){c.v-=5*dt;c.a.position.y=Math.max(c.y,c.a.position.y+c.v*dt);if(c.a.position.y===c.y)bruit('mousse',.6)}
       if(c.gagne){c.a.position.y=c.y+Math.abs(Math.sin(k.time*6))*.09;c.v=0;c.a.rotation.y+=dt*4}}
-    if(fini&&k.time>quand){for(const c of grille)c?.a?.removeFromParent();grille.fill(null);fini='';moi=true}
-    else if(!fini&&!moi&&k.time>quand)robot()
-    k.msg(fini||'Lance tes grenouilles et aligne-en trois · '+gagnes+(gagnes>1?' victoires':' victoire'))
+    if(fini&&k.time>quand)balayer()
+    else if(!D&&!fini&&!moi&&k.time>quand)robot()
+    k.msg(fini||(D?(moi?'À toi ! Lance '+(mien===1?'une grenouille':'un beigne'):'Au tour de : '+D.nom(1-D.moi))+' · trois en ligne · ':'Lance tes grenouilles et aligne-en trois · ')+gagnes+(gagnes>1?' victoires':' victoire'))
   }
 }
 
@@ -292,18 +323,33 @@ function des(k){
   for(const [x,z,l,p] of [[0,Z-.36,1.06,.03],[0,Z+.36,1.06,.03],[-.53,Z,.03,.72],[.53,Z,.03,.72]]){k.box(k.props,0xffb547,x,Y+.035,z,l,.07,p);j.mur(x,Y+.09,z,l,.18,p)}
   const pts={1:[[0,0]],2:[[-1,-1],[1,1]],3:[[-1,-1],[0,0],[1,1]],4:[[-1,-1],[1,1],[-1,1],[1,-1]],5:[[-1,-1],[1,1],[-1,1],[1,-1],[0,0]],6:[[-1,-1],[1,1],[-1,1],[1,-1],[-1,0],[1,0]]}
   const faces=[[1,[0,0,1]],[6,[0,0,-1]],[2,[0,1,0]],[5,[0,-1,0]],[3,[1,0,0]],[4,[-1,0,0]]]
-  const D=[['bois',0xff4d6d,.042,'clic'],['gelatine',0xb76bff,.05,'boing'],['plastique',0x2fb8ff,.036,'couine'],['mousse',0xffd23f,.066,'ronfle'],['metal',0xf4f7ff,.034,'eternue']]
-  const liste=D.map(([nom,c,s,cri],i)=>{
+  const FAMILLE=[['bois',0xff4d6d,.042,'clic'],['gelatine',0xb76bff,.05,'boing'],['plastique',0x2fb8ff,.036,'couine'],['mousse',0xffd23f,.066,'ronfle'],['metal',0xf4f7ff,.034,'eternue']]
+  const liste=FAMILLE.map(([nom,c,s,cri],i)=>{
     const g=k.group(k.props,(i-2)*.18,Y+s+.01,Z+.12);k.box(g,c,0,0,0,s*2,s*2,s*2)
     for(const [n,d] of faces){const q=k.group(g);q.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),new T.Vector3(...d));for(const [x,y] of pts[n])k.orb(q,c===0xffd23f||c===0xf4f7ff?0x3a1430:0xffffff,x*s*.52,y*s*.52,s*.98,1).scale.set(s*.17,s*.17,s*.05)}
     const o=j.jouet(g,{demi:[s,s,s],masse:.05+s*2,nom,portee:.06,vole:true,bas:-1,prise(){bruit(cri,.6,g.position.x)},choc(v){if(v>1.4){o.ecrase=nom==='gelatine'||nom==='mousse'?.4:0}}})
     o.lu=0;return o
   })
   const normale=new T.Vector3();let total=0,etat='',calme=0,lance=false
+  // À plusieurs : cinq manches, chacun son lancer. On voit rouler les dés de l'autre.
+  const D=k.duo,MANCHES=5;let tour=0,manche=1,points=D?Array(D.n).fill(0):[],fin=false
+  const amoi=()=>!D||!fin&&tour===D.moi
+  if(D){
+    D.asseoir(enFace(Z));D.montrer=()=>amoi()?liste.map(o=>o.g):[]
+    D.etat(()=>({tour,manche,points,etat,fin}),(e,arrive)=>{({tour,manche,points,fin}=e);if(!arrive){etat=e.etat;bruit('piece');if(fin)bruit('fete');liste.forEach((o,i)=>{o.corps.wakeUp();o.corps.velocity.set(0,0,0);o.corps.position.set((i-2)*.18,Y+.09,Z+.12)})}})
+  }
+  const prime=c=>c>=5?50:c===4?20:c===3?10:0
   const lire=o=>{let m=-2,n=1;for(const [v,d] of faces){const y=normale.set(...d).applyQuaternion(o.g.quaternion).y;if(y>m){m=y;n=v}}return n}
-  k.btn('Lancer pour moi',.0,.12,.5,()=>{lance=true;liste.forEach(o=>{if(!o.main){o.corps.wakeUp();o.corps.velocity.set((Math.random()-.5)*2,2.6+Math.random(),(Math.random()-.5)*1.4);o.corps.angularVelocity.set(...[0,0,0].map(()=>(Math.random()-.5)*26))}});bruit('zip')},'#e0559b')
+  k.btn('Lancer pour moi',.0,.12,.5,()=>{if(!amoi())return;lance=true;liste.forEach(o=>{if(!o.main){o.corps.wakeUp();o.corps.velocity.set((Math.random()-.5)*2,2.6+Math.random(),(Math.random()-.5)*1.4);o.corps.angularVelocity.set(...[0,0,0].map(()=>(Math.random()-.5)*26))}});bruit('zip')},'#e0559b')
   k.tick=dt=>{
+    if(!amoi())for(const h of j.mains)if(h.tient)j.lacher(h,true)
     j.tick(dt);f.tick(dt)
+    if(D&&!amoi()){
+      lance=false;calme=0
+      liste.forEach((o,i)=>{if(D.objet(tour,i,o.g.position,o.g.quaternion)){o.corps.position.copy(o.g.position);o.corps.quaternion.copy(o.g.quaternion);o.corps.velocity.set(0,0,0);o.corps.angularVelocity.set(0,0,0)}})
+      const m=Math.max(...points),g=points.indexOf(m)
+      k.msg((fin?(points.filter(p=>p===m).length>1?'Égalité !':g===D.moi?'Bravo, tu gagnes !':D.nom(g)+' gagne !')+' · Rejouer pour la revanche':'Au tour de : '+D.nom(tour)+' · manche '+manche+' / '+MANCHES)+' · '+points.map((p,i)=>D.nom(i)+' '+p).join(' · '));return
+    }
     const bouge=liste.some(o=>o.main||o.corps.velocity.length()>.06||o.corps.angularVelocity.length()>.2)
     if(bouge){calme=0;if(liste.some(o=>o.corps.velocity.length()>1))lance=true}else calme+=dt
     for(const o of liste)if(o.ecrase>0){o.ecrase-=dt;const e=Math.sin(o.ecrase*28)*o.ecrase*.5;o.g.scale.set(1+e,1-e,1+e)}
@@ -312,8 +358,9 @@ function des(k){
       const c=Math.max(...n.map(x=>n.filter(y=>y===x).length))
       etat=n.join(' + ')+' = '+total+(c>=5?' · CINQ PAREILS !':c===4?' · Quatre pareils !':c===3?' · Trois pareils !':'')
       bruit(c>=3?'fete':'piece');if(c>=3)f.eclat({x:0,y:Y+.3,z:Z},{nombre:60})
+      if(D){points[tour]+=total+prime(c);do{tour++;if(tour>=D.n){tour=0;manche++}}while(!D.present(tour));if(manche>MANCHES){manche=MANCHES;fin=true}D.publier()}
     }
-    k.msg(etat||'Ramasse les dés et lance-les sur la table')
+    k.msg(D?'À toi ! Ramasse les dés et lance-les · manche '+manche+' / '+MANCHES+' · '+points.map((p,i)=>D.nom(i)+' '+p).join(' · '):etat||'Ramasse les dés et lance-les sur la table')
   }
 }
 

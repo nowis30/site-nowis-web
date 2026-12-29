@@ -73,3 +73,4 @@ dialog::backdrop{background:#03030afc}body:has(dialog[open]){overflow:hidden}
 .studio .actions{margin-top:16px;flex-wrap:wrap}.studio label{cursor:pointer}#files{position:absolute;clip-path:inset(50%);width:1px;height:1px}
 .studio .actions:focus-within label{outline:2px solid #75ffe5}#imported{font-size:.92rem;margin-bottom:0}
 @media(max-width:760px){.studio{grid-template-columns:1fr}.studio>div{padding:18px}}
+.studio>div:first-child{grid-column:1/-1;background:linear-gradient(120deg,#5a1f63,#1c3a63)}
