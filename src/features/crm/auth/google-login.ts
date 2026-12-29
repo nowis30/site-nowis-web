@@ -6,8 +6,8 @@ import { prisma } from '@/lib/prisma';
 import { createCrmOtpCookie, signCrmOtpToken } from './session';
 import { deliverCrmCode } from './deliver-code';
 
-// Additional restriction for this rollout, never a source of roles or permissions.
-const allowedMailbox = 'simonmorin30@gmail.com';
+import { googleAdminBinding, verifiedPortalIdentity } from './google-binding';
+
 const production = process.env.NODE_ENV === 'production';
 const cookie = production ? '__Host-nowis-crm-google' : 'nowis-crm-google';
 const options = { secure: production, httpOnly: true, sameSite: 'lax' as const, path: '/' };
@@ -25,7 +25,7 @@ function back(request: NextRequest, outcome: Outcome) {
 export function startGoogleLogin(request: NextRequest) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const callbackUrl = getGoogleCallbackUrl(request.nextUrl.origin);
-  if (!clientId || !process.env.GOOGLE_CLIENT_SECRET) return back(request, 'unavailable');
+  if (!clientId || !process.env.GOOGLE_CLIENT_SECRET || !googleAdminBinding()) return back(request, 'unavailable');
   if (new URL(callbackUrl).origin !== request.nextUrl.origin) {
     return NextResponse.redirect(new URL('/api/crm/auth/google/start', callbackUrl), { headers });
   }
@@ -66,23 +66,25 @@ export async function finishGoogleLogin(request: NextRequest) {
     });
     if (!profile.ok) return back(request, 'unavailable');
     const identity = await profile.json();
-    if (identity.email_verified !== true || typeof identity.sub !== 'string' || !identity.sub.trim()
-      || typeof identity.email !== 'string' || identity.email.toLowerCase() !== allowedMailbox) {
+    const binding = googleAdminBinding();
+    if (!binding || identity.email_verified !== true || typeof identity.sub !== 'string' || !identity.sub.trim()
+      || typeof identity.email !== 'string' || identity.email.toLowerCase() !== binding.googleEmail) {
       return back(request, 'denied');
     }
-    await limitAuth(request, 'crm-google-login', allowedMailbox, 5);
+    await limitAuth(request, 'crm-google-login', binding.googleEmail, 5);
+    if (!await verifiedPortalIdentity(prisma, binding)) return back(request, 'denied');
     const accounts = await prisma.user.findMany({
-      where: { email: { equals: allowedMailbox, mode: 'insensitive' } }, take: 2,
+      where: { email: { equals: binding.adminEmail, mode: 'insensitive' } }, take: 2,
       select: { id: true, email: true, fullName: true, role: true, isActive: true, authVersion: true,
         contact: { select: { deletedAt: true } } },
     });
     const user = accounts[0];
     if (accounts.length !== 1 || !user?.isActive || user.role !== 'ADMIN' || user.contact?.deletedAt
-        || user.email.toLowerCase() !== allowedMailbox) return back(request, 'denied');
+        || user.id !== binding.adminId || user.email.toLowerCase() !== binding.adminEmail) return back(request, 'denied');
     // Only a pending challenge. The existing MFA endpoint alone issues the CRM session.
     const delivery = await deliverCrmCode(user.email).catch(() => null);
     if (!delivery) return back(request, 'delivery');
-    const pending = await signCrmOtpToken({ sub: user.id, email: user.email, fullName: user.fullName,
+    const pending = await signCrmOtpToken({ viaGoogle: true, sub: user.id, email: user.email, fullName: user.fullName,
       role: user.role, authVersion: user.authVersion, otpCode: delivery.otpCode });
     const response = back(request, delivery.otpChannel);
     response.headers.append('Set-Cookie', createCrmOtpCookie(pending));

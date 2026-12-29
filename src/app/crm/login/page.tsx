@@ -100,7 +100,7 @@ export default function CrmLoginPage() {
               className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-slate-100">
               Continuer avec Google
             </a>
-            <p className="mt-2 text-center text-xs text-slate-300">Un code à six chiffres sera aussi demandé.</p>
+            <p className="mt-2 text-center text-xs text-slate-300">Le code à six chiffres sera envoyé par SMS ou à l’adresse du compte CRM.</p>
             <p className="mt-5 border-t border-slate-700 pt-4 text-center text-sm text-slate-400">Ou avec le mot de passe du CRM</p>
           </div>
         )}
@@ -142,7 +142,7 @@ export default function CrmLoginPage() {
           ) : (
             <>
               <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
-                {otpChannel === 'sms' ? 'Un code a été envoyé par SMS.' : 'Un code a été envoyé au courriel de votre compte.'} Entrez ce code pour finaliser la connexion. Il expire dans 10 minutes.
+                {otpChannel === 'sms' ? 'Un code a été envoyé par SMS.' : 'Un code a été envoyé au courriel de votre compte CRM.'} Entrez ce code pour finaliser la connexion. Il expire dans 10 minutes.
               </p>
 
               <label className="block">

@@ -1,3 +1,4 @@
+import { googleAdminBinding, verifiedPortalIdentity } from '@/features/crm/auth/google-binding';
 import { createHash, randomUUID, timingSafeEqual } from 'crypto';
 import jwt from 'jsonwebtoken';
 import { prisma } from '@/lib/prisma';
@@ -19,8 +20,17 @@ async function currentIdentityHash(payload: GrantPayload, database: AuthDatabase
       || user.role !== payload.role || normalize(user.email) !== normalize(String(payload.email))
       || user.contact?.deletedAt) return null;
     if (payload.authVersion !== undefined && payload.authVersion !== user.authVersion) return null;
-    return hash(JSON.stringify([user.id, user.authVersion, user.passwordHash, user.email, user.role, user.isActive,
-      user.emailVerifiedAt, user.contactId, user.contact?.authVersion ?? null]));
+    const identity = [user.id, user.authVersion, user.passwordHash, user.email, user.role, user.isActive,
+      user.emailVerifiedAt, user.contactId, user.contact?.authVersion ?? null];
+    if (payload.viaGoogle === true) {
+      const binding = googleAdminBinding();
+      if (!binding || user.role !== 'ADMIN' || user.id !== binding.adminId
+          || normalize(user.email) !== binding.adminEmail) return null;
+      const portal = await verifiedPortalIdentity(database, binding);
+      if (!portal) return null;
+      return hash(JSON.stringify(['crm-google', identity, portal]));
+    }
+    return hash(JSON.stringify(identity));
   }
   if (payload.scope === 'client-impersonation') {
     if (!uuid(payload.adminId) || !uuid(payload.contactId)) return null;

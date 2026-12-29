@@ -17,6 +17,7 @@ export interface CrmTokenPayload {
   fullName: string;
   authVersion?: number;
   authIdentityHash?: string;
+  viaGoogle?: true;
 }
 
 interface CrmOtpInput extends CrmTokenPayload {

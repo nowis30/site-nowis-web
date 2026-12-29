@@ -55,6 +55,7 @@ export async function POST(request: NextRequest) {
       fullName: otpPayload.fullName,
       authVersion: otpPayload.authVersion,
       authIdentityHash: otpPayload.authIdentityHash,
+      viaGoogle: otpPayload.viaGoogle,
     });
 
     const response = NextResponse.json({
