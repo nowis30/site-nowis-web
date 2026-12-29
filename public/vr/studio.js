@@ -30,6 +30,7 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle){
   const doigt=toucheur(T)
   const sources=[...data.videos,...data.local]
   const bot=robot(T,rig,talk)
+  bot.g.visible=!data.meta
   const light=new T.HemisphereLight(0xfff6ef,0xb3adff,1.84)
   const sun=new T.DirectionalLight(0xffe7cd,2.46);sun.position.set(-2,4,2)
   rig.add(light,sun)
@@ -104,10 +105,10 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle){
       sonObj=k.tag(k.ui,reglage.musique?'Musique · oui':'Musique · non',0,.83,-1.62,.6,.09,'#17756b',()=>{choisirMusique(!reglage.musique);sonLabel()})
     }
     tools.forEach(([name,action],i)=>{if(i!==2)k.tag(k.ui,name,(i-1.5)*.49,.535,-1.6,.466,.097,'#3a3f9e',action)})
-    themeLabel();sonLabel()
+    themeLabel();if(!data.meta)sonLabel()
     k.tag(k.ui,display(item),0,.687,-1.61,1.35,.119,'#ffffff',null,false,'#3a2a78')
     modes.get(item.id)(k,item.id)
-    musique.mettre(item.id)
+    if(!data.meta)musique.mettre(item.id)
   }
   function film(i){
     const k=begin()
@@ -173,7 +174,8 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle){
     dispose(){close();taire();musique.couper();bot.k.close();paysage?.fermer();lobby.close()},
     hit(ray){
       const group=helper?.root||active?.root
-      const hits=ray.intersectObjects(group?[group,bot.g]:[bot.g],true)
+      const targets=group?(data.meta?[group]:[group,bot.g]):(data.meta?[]:[bot.g])
+      const hits=ray.intersectObjects(targets,true)
       for(const h of hits){
         let o=h.object
         if(o.isInstancedMesh&&o.userData.targets)o=o.userData.targets[h.instanceId]

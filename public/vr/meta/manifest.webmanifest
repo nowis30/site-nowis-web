@@ -1,0 +1,18 @@
+{
+  "id":"/vr/meta/",
+  "name":"NOWIS VR",
+  "short_name":"NOWIS VR",
+  "description":"Free original arcade games by Creation NOWIS.",
+  "lang":"en",
+  "start_url":"/vr/meta/index.html",
+  "scope":"/",
+  "display":"standalone",
+  "orientation":"landscape",
+  "theme_color":"#090917",
+  "background_color":"#090917",
+  "categories":["games","entertainment"],
+  "icons":[
+    {"src":"/icons/android/launchericon-192x192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"/icons/android/launchericon-512x512.png","sizes":"512x512","type":"image/png","purpose":"any"}
+  ]
+}

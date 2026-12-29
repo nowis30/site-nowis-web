@@ -45,7 +45,7 @@ export async function enterRoom(session,state,data) {
     const baseColor=0x12102b
     const mint='#75f9e1', coral='#ff649a', violet='#c6a0ff'
     const accent=()=>state.room==='tarot'?violet:state.room==='clips'?coral:mint
-    const places=['accueil','jeux','clips','tarot']
+    const places=data.meta?['jeux']:['accueil','jeux','clips','tarot']
     const add=(parent,shape,options)=>{
       const object=new T.Mesh(shape,new T.MeshBasicMaterial(options))
       parent.add(object)
@@ -166,7 +166,7 @@ export async function enterRoom(session,state,data) {
       if(state.room==='accueil'&&state.items.length===0)state.items=data.games
       free(panels)
       for(const c of controllers)c.userData.focus=null
-      places.forEach((key,i)=>button((i-1.5)*.78,.89,.73,data.names[key],()=>go(key),key===state.room))
+      places.forEach((key,i)=>button((i-(places.length-1)/2)*.78,.89,.73,data.names[key],()=>go(key),key===state.room))
       button(1.84,.89,.52,'Quitter',()=>leave())
       button(-1.84,.89,.52,'Centrer',()=>{recenter=true})
       if(state.room==='accueil'){
