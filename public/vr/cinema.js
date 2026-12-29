@@ -3,22 +3,32 @@ export const films=[
   [83,'Les feux de l’horloge',0],[84,'Louise du Soleil Levant (Country Pop)',0],[118,'les Morin',.047]
 ].map(([id,title,offset])=>({title,offset,video:'/vr/film/'+id+'.mp4',audio:'/audio/nowis-radio/'+encodeURIComponent(title)+'.mp3'}))
 
-export function cinema(k,source,back,change){
+export function cinema(k,source,back,change,toggle){
   const {T,props,tag,box}=k
   const film=document.createElement('video'),audio=source.audio?new Audio():film
   film.playsInline=true;film.preload='auto';film.muted=film!==audio
   film.src=source.video
   if(audio!==film)audio.src=source.audio
   const map=new T.VideoTexture(film);map.colorSpace=T.SRGBColorSpace
-  const screen=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map}))
-  props.add(screen);screen.position.set(0,.025,-2.25)
+  const immersive=!!source.vr360Mode
+  let screen
+  if(immersive){
+    // Equirectangular 360: the viewer stands inside the recreated scene.
+    const geometry=new T.SphereGeometry(12,64,32);geometry.scale(-1,1,1)
+    screen=new T.Mesh(geometry,new T.MeshBasicMaterial({map}))
+    screen.rotation.y=-Math.PI/2
+    props.add(screen)
+  }else{
+    screen=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map}))
+    props.add(screen);screen.position.set(0,.025,-2.25)
+  }
   box(props,0x05040e,0,.025,-2.31,3.23,1.62,.085)
   for(const h of [-.79,.84])box(props,0xaf437a,0,h,-2.26,3.26,.018,.027)
   for(const i of [-1,1]){
     box(props,0x311e48,1.78*i,0,-2.4,.25,1.85,.35)
     for(const y of [-.47,0,.47])k.disc(props,0x130b25,1.78*i,y,-2.18,.112,.07).rotation.x=Math.PI/2
   }
-  const hall=k.group(props)
+  const hall=k.group(props);hall.visible=!immersive
   box(hall,0x090619,0,0,-2.78,8,5,.15)
   for(const sign of [-1,1]){
     for(let i=0;i<11;i++)box(hall,i%2?0x4c132e:0x270e2e,(1.98+i*.14)*sign,0,-2.57, .15,4,.13+i%2*.18)
@@ -31,6 +41,7 @@ export function cinema(k,source,back,change){
   }
   k.batch(hall)
   const fit=()=>{
+    if(immersive)return
     const r=(film.videoWidth||16)/(film.videoHeight||9)
     screen.scale.set(Math.min(3.19,r*1.6),Math.min(1.6,3.19/r),1)
   }
@@ -63,6 +74,7 @@ export function cinema(k,source,back,change){
   film.onerror=audio.onerror=error
   film.onplaying=()=>{wait.visible=false}
   audio.onended=()=>{stop();audio.currentTime=0;sync()}
+  if(source.vr360&&toggle)tag(props,immersive?'Version 2D originale':'Version VR 360',0,-.58,-1.77,.9,.104,'#7a2d5e',toggle)
   row('Retour',-2,back);row('− 15 s',-1,()=>skip(-15))
   row('Lecture / Pause',0,()=>wanted?stop():start())
   row('+ 15 s',1,()=>skip(15));row('Suivant',2,change)

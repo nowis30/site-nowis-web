@@ -110,10 +110,13 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle){
     modes.get(item.id)(k,item.id)
     if(!data.meta)musique.mettre(item.id)
   }
-  function film(i){
+  function film(i,mode='2d'){
     const k=begin()
     screen.visible=false
-    cinema(k,sources[i],cinemaList,()=>film((i+1)%sources.length))
+    const source=sources[i]
+    const chosen=mode==='360'&&source.vr360?{...source,video:source.vr360,vr360Mode:true}:source
+    cinema(k,chosen,cinemaList,()=>film((i+1)%sources.length),
+      source.vr360?()=>film(i,mode==='360'?'2d':'360'):null)
   }
   function cinemaList(page=0){
     const k=begin()
