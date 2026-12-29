@@ -1,10 +1,12 @@
+import {studio,display,supports} from './studio.js'
 // Les textures et objets des pages précédentes sont libérés à chaque changement.
 export async function enterRoom(session,state,data) {
-  let renderer, scene, rig, panels, controllers=[], lastPage, result, leaving=false, ended=false
+  let stage, renderer, scene, rig, panels, controllers=[], lastPage, result, leaving=false, ended=false
   let delayed, recenter=true, pending=false, resetStick=true
   const closed=new Promise(resolve=>session.addEventListener('end',()=>{
     ended=true
     renderer?.setAnimationLoop(null)
+    stage?.dispose()
     if (scene) free(scene)
     renderer?.dispose()
     resolve(result)
@@ -148,11 +150,16 @@ export async function enterRoom(session,state,data) {
       update()
     }
     function move(offset) {
+      if(stage?.busy)return
       if (!['jeux','clips'].includes(state.room))return
       const p=T.MathUtils.clamp(state.page+offset,0,lastPage)
       if (state.page!==p) {state.page=p;update()}
     }
+    function reset(){free(panels);for(const c of controllers)c.userData.focus=null}
+    function enter(fn){reset();fn()}
     function update() {
+      stage?.close()
+      if(state.room==='accueil'&&state.items.length===0)state.items=data.games
       free(panels)
       for(const c of controllers)c.userData.focus=null
       places.forEach((key,i)=>button((i-1.5)*.78,.89,.73,data.names[key],()=>go(key),key===state.room))
@@ -162,7 +169,9 @@ export async function enterRoom(session,state,data) {
         label('NOWIS    /    Choisis ta salle',.60)
         const home=[['jeux','Arcade','mecafab'],['clips','Vidéothèque','musique'],['tarot','Tirage de tarot','tarot']]
         home.forEach(([key,name,img],i)=>poster((i-1)*1.02,-.11,.93,1.07,name,data.icons(img),()=>go(key),.79))
-        label('Gâchette pour choisir    ·    Y pour recentrer',-.86)
+        button(-.58,-.825,1.08,'Cinéma 3D',()=>enter(()=>stage.cinemaList()))
+        button(.58,-.825,1.08,'Boulon · IA',()=>enter(()=>stage.talk()))
+        label('Gâchette · choisir    /    Y · recentrer    /    Manche droit · avancer',-1.13,3.15)
       } else if(state.room==='tarot'){
         data.cards().forEach(({step,title,text:meaning,index},i)=>{
           panel((i-1)*1.04,-.02,.96,1.38,()=>{data.turn(index);update()},(c,W,H,img)=>{
@@ -181,13 +190,16 @@ export async function enterRoom(session,state,data) {
         state.page=T.MathUtils.clamp(state.page,0,lastPage)
         state.items.slice(state.page*8,state.page*8+8).forEach((item,i)=>{
           const w=clips?.85:.62
-          poster((i%4-1.5)*(w+.065),.34-Math.floor(i/4)*.755,w,.70,item.title,data.thumbnail(item),()=>leave(item),clips?.65:.73)
+          poster((i%4-1.5)*(w+.065),.34-Math.floor(i/4)*.755,w,.70,clips?item.title:display(item),data.thumbnail(item),()=>enter(()=>clips?stage.web(item):stage.launch(item)),clips?.65:.73)
         })
         if (!state.items.length)label('Aucun résultat. Sélectionne la salle pour tout voir.',0,3.1)
         button(-1.12,-.965,.76,'← Avant',()=>move(-1))
         label((clips?'YouTube':'Arcade')+'   '+(state.page+1)+' / '+(lastPage+1),-.965,1.24)
         button(1.12,-.965,.76,'Après →',()=>move(1))
-        if(clips)button(0,-1.23,1.24,'Discographie →',()=>leave({url:'/musique'}))
+        if(clips){
+          button(-.68,-1.23,1.29,'Cinéma 3D',()=>enter(()=>stage.cinemaList()))
+          button(.68,-1.23,1.29,'Discographie →',()=>leave({url:'/musique'}))
+        }
       }
     }
 
@@ -201,7 +213,9 @@ export async function enterRoom(session,state,data) {
     const aim=(matrix)=>{
       ray.ray.origin.setFromMatrixPosition(matrix)
       ray.ray.direction.set(0,0,-1).transformDirection(matrix)
-      return ray.intersectObjects(panels.children,false).find(hit=>hit.object.userData.action)
+      const v=stage.hit(ray)
+      if(stage.busy)return v
+      return v||ray.intersectObjects(panels.children,false).find(hit=>hit.object.userData.action)
     }
     for(let i=0;i<2;i++){
       const controller=renderer.xr.getController(i)
@@ -211,12 +225,34 @@ export async function enterRoom(session,state,data) {
       const dot=add(controller,new T.SphereGeometry(.013,10,8),{color:i?0xffb76c:0x55ffee,depthTest:false,transparent:true})
       dot.renderOrder=4
       controller.userData.aim={line,dot}
-      controller.addEventListener('selectstart',()=>select(controller.userData.focus))
+      const grip=renderer.xr.getControllerGrip(i)
+      grip.visible=false
+      scene.add(grip)
+      controller.userData.grip=grip
+      controller.addEventListener('connected',e=>controller.userData.side=e.data.handedness)
+      const press=start=>{
+        const hit=aim(controller.matrixWorld)
+        controller.userData.focus=hit?.object
+        if(stage.busy||hit?.physical){
+          if(!stage.busy&&start){reset();controller.userData.focus=hit.object}
+          stage.press(controller,start,ray.ray,grip.visible?new T.Vector3().setFromMatrixPosition(grip.matrixWorld):null)
+          if(!stage.busy&&!panels.children.length&&!leaving)update()
+        }else if(start)select(controller.userData.focus)
+      }
+      controller.addEventListener('selectstart',()=>press(true))
+      controller.addEventListener('selectend',()=>press(false))
+      controller.addEventListener('squeezestart',()=>press(true))
+      controller.addEventListener('squeezeend',()=>press(false))
       controller.addEventListener('disconnected',()=>controller.userData.focus=null)
       controllers.push(controller)
       scene.add(controller)
     }
+    stage=studio(T,rig,data,update,leave,()=>{recenter=true},screen)
     update()
+    const initial=data.games.find(x=>x.id===data.initial&&supports(x.id))
+    if(initial)enter(()=>stage.launch(initial))
+    else if(data.initial==='cinema')enter(()=>stage.cinemaList())
+    else if(data.initial==='boulon')enter(()=>stage.talk())
     await renderer.xr.setSession(session)
     if(ended)return closed
     renderer.xr.setFoveation?.(.35)
@@ -226,24 +262,32 @@ export async function enterRoom(session,state,data) {
     const direction=new T.Vector3()
     const gaze=add(scene,new T.SphereGeometry(.012,12,8),{color:0x83ffef,depthTest:false,transparent:true})
     gaze.renderOrder=4
+    let advance=0,previous=0
     function frame(t,fr) {
       if(!fr||ended||leaving||session.visibilityState==='hidden')return
       const pose=fr.getViewerPose(space)
       if(!pose)return
       const origin=pose.transform
-      let turn=0
+      let turn=0,walk=0
       for(const s of session.inputSources){
         if(s.gamepad?.buttons[5]?.pressed&&s.handedness==='left')recenter=true
+        if(!stage.busy&&s.handedness==='right')walk=s.gamepad?.axes.at(-1)||0
         const dx=s.gamepad?.axes.at(-2)||0
         if(Math.abs(dx)>Math.abs(turn))turn=dx
       }
       if(Math.abs(turn)<.3)resetStick=true
       if(Math.abs(turn)>.7&&resetStick){resetStick=false;move(Math.sign(turn))}
       if(recenter){
-        rig.position.copy(origin.position)
+        advance=0;rig.position.copy(origin.position)
         rig.rotation.y=Math.atan2(origin.matrix[8],origin.matrix[10])
         recenter=false
       }
+      if(Math.abs(walk)>.2){
+        const next=T.MathUtils.clamp(advance-walk*Math.min(.035,(t-previous)/1000)*.63,-.65,.66)
+        rig.translateZ(next-advance);advance=next
+      }
+      previous=t
+      stage.tick(t,session.inputSources)
       scene.updateMatrixWorld(true)
       for(const o of panels.children)o.scale.setScalar(1)
       let tracked=false
@@ -252,19 +296,26 @@ export async function enterRoom(session,state,data) {
         tracked=true
         const {line,dot}=c.userData.aim
         const hit=aim(c.matrixWorld)
+        const grip=c.userData.grip
+        stage.point(c,ray.ray,grip.visible?new T.Vector3().setFromMatrixPosition(grip.matrixWorld):null)
         c.userData.focus=hit?.object
         line.scale.z=hit?.distance||2.8
         dot.visible=!!hit
-        if(hit){dot.position.z=-hit.distance+.012;hit.object.scale.setScalar(1.035)}
+        if(hit){dot.position.z=-hit.distance+.012;if(!hit.physical)hit.object.scale.setScalar(1.035)}
       }
       gaze.visible=!tracked
       if(!tracked){
         const hit=aim(new T.Matrix4().fromArray(origin.matrix))
         if(hit){
           gaze.position.copy(hit.point)
-          hit.object.scale.setScalar(1.035)
+          if(!hit.physical)hit.object.scale.setScalar(1.035)
           if(delayed?.object!==hit.object)delayed={object:hit.object,since:t}
-          if(t-delayed.since>1750){delayed.since=Infinity;select(hit.object)}
+          if(t-delayed.since>1750){delayed.since=Infinity
+            if(hit.physical){
+              if(!stage.busy)reset()
+              hit.object.userData.action(ray.ray)
+              if(!stage.busy&&!panels.children.length)update()
+            }else select(hit.object)}
         } else {delayed=null;direction.set(0,0,-1).transformDirection(camera.matrixWorld);gaze.position.copy(camera.position).addScaledVector(direction,2)}
       }else delayed=null
       renderer.render(scene,camera)

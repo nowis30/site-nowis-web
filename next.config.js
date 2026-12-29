@@ -87,6 +87,10 @@ const nextConfig = {
   // Proxy /games/* and /audio/* vers S3 (évite les problèmes cross-origin dans les iframes)
   rewrites: async () => {
     return [
+      ...[83, 84, 118].map(id => ({
+        source: `/vr/film/${id}.mp4`,
+        destination: `https://riposte-nowis.nowismorin.chatgpt.site/clips/riposte-${id}.mp4`,
+      })),
       { source: '/vr', destination: '/vr/index.html' },
       { source: '/jeux/mecafab', destination: '/jeux/mecafab/index.html' },
       { source: '/jeux/snatcher', destination: '/jeux/snatcher/index.html' },

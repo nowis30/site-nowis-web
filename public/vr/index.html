@@ -33,6 +33,13 @@
 <a href="#clips"><img src="/vr/art/musique.webp" alt=""><div><small>NOWIS MORIN</small><strong>Vidéothèque</strong><span id="clipCount"></span></div><em aria-hidden="true">→</em></a>
 <a href="#tarot"><img src="/vr/art/tarot.webp" alt=""><div><small>ORACLE</small><strong>Tarot</strong><span>Tirage de trois cartes</span></div><em aria-hidden="true">→</em></a>
 </div>
+<section class="studio">
+<div><small>STUDIO IMMERSIF</small><h2>Cinéma 3D</h2><p id="features"></p>
+<div class="row actions"><button id="cinemaVR" class="primary">Entrer au cinéma</button>
+<label class="outline" for="files">Ajouter mes vidéos</label><input id="files" type="file" accept="video/*" multiple>
+</div><p id="imported">Tes vidéos restent sur ton appareil. Si le nom du fichier correspond au titre YouTube ou contient son identifiant, la galerie l’ouvre en VR. Les autres liens YouTube utilisent le navigateur après confirmation.</p></div>
+<div><small>TON GUIDE</small><h2>Boulon</h2><p><a href="/connexion?next=%2Fvr" class="text">Connecte-toi</a> avant d’entrer pour interroger Qwen. Les conseils de jeu restent accessibles à tous. La dictée dépend du navigateur.</p><button id="assistantVR" class="outline">Parler à Boulon</button></div>
+</section>
 <section class="shelf"><div class="row heading"><h2>Les derniers clips</h2><a class="text" href="#clips">Tout voir →</a></div><div id="latest" class="grid clips"></div></section>
 </div>
 <section id="catalog" hidden>
@@ -54,6 +61,6 @@
 <div id="player"></div>
 <div class="row controls"><button id="back">← Précédent</button><button id="forward">Suivant →</button><button id="return" class="primary" hidden>Retour en VR</button><a id="youtube" target="_blank" rel="noopener">Ouvrir sur YouTube →</a></div>
 </dialog>
-<dialog id="instructions"><h2>Jouer au casque</h2><p id="support"></p><p>Pointe une carte et presse la gâchette pour la choisir. Passe d’une page à l’autre avec le manche horizontal. Appuie sur Y pour recentrer.</p><p>Les jeux s’ouvrent dans leur propre page. Lance ensuite leur mode VR. Pour les clips, YouTube s’ouvre sur le grand écran du site dans le navigateur du casque. Le bouton « Retour en VR » te ramène à la galerie.</p><form method="dialog"><button class="primary">Compris</button></form></dialog>
+<dialog id="instructions"><h2>Jouer au casque</h2><p id="support"></p><p>Pointe une carte et presse la gâchette pour la choisir. Passe d’une page à l’autre avec le manche horizontal. Appuie sur Y pour recentrer.</p><p>Choisis une édition 3D pour jouer directement dans le salon. Le bouton Original ouvre la version complète dans sa propre page. Les défis VR en solo ne modifient pas les classements. Cinéma 3D projette les fichiers compatibles dans la salle. Les vidéos YouTube seules demandent une confirmation avant de quitter l’immersion. Le bouton « Retour en VR » te ramène à la galerie.</p><form method="dialog"><button class="primary">Compris</button></form></dialog>
 <noscript>Active JavaScript pour parcourir les salles. <a href="/jeux">Jeux</a> · <a href="/musique">Chansons</a> · <a href="/tarot">Tarot</a></noscript>
 </body></html>

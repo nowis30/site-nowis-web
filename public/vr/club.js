@@ -1,4 +1,7 @@
 import { enterRoom } from './room.js'
+import {films} from './cinema.js'
+const local=[]
+const requested=new URLSearchParams(location.search).get('jeu')
 
 const $ = id => document.getElementById(id)
 const get = async name => {
@@ -84,6 +87,11 @@ function tile(item) {
   img.onerror=()=>{img.onerror=null;img.src=icons('musique')}
   img.src=thumbnail(item)
   frame.append(img)
+  if(!clip(item)&&supported&&!['smash-50','terre','mecafab','riposte','village'].includes(item.id)){
+    const badge=make('span','3D · VR')
+    frame.append(badge)
+    node.href='/vr?jeu='+item.id+'#jeux'
+  }
   if (clip(item)) frame.append(make('span',(item.short?'Short · ':'')+item.duration))
   node.append(frame,make('strong',item.title))
   return node
@@ -175,7 +183,16 @@ $('prev').onclick=()=>{page--;render();scrollTo(0,0)}
 $('next').onclick=()=>{page++;render();scrollTo(0,0)}
 addEventListener('hashchange',()=>change(location.hash.slice(1)))
 let xrPage=0
-async function start() {
+$('cinemaVR').onclick=()=>start('cinema')
+$('assistantVR').onclick=()=>start('boulon')
+$('files').onchange=()=>{
+  for(const film of local)URL.revokeObjectURL(film.video)
+  local.length=0
+  for(const file of $('files').files)if(file.type.startsWith('video/'))local.push({title:file.name,video:URL.createObjectURL(file)})
+  $('imported').textContent=local.length+' vidéos locales · disponibles pour cette visite'
+}
+$('features').textContent=films.map(s=>s.title).join(' · ')
+async function start(initial='') {
   if(!supported){$('instructions').showModal();return}
   if(!ready||immersive)return
   immersive=true
@@ -185,7 +202,7 @@ async function start() {
     const state={room,page:xrPage,items:filtered(),filter}
     session.addEventListener('end',()=>{immersive=false},{once:true})
     const destination=await enterRoom(session,state,{
-      games,videos,icons,thumbnail,names,cards,turn,shuffle
+      games,videos,icons,thumbnail,names,cards,turn,shuffle,initial,local
     })
     xrPage=state.page
     if (room!==state.room||state.reset) {
@@ -203,7 +220,7 @@ async function start() {
     notify('La session VR ne s’est pas ouverte. Vérifie les autorisations du casque ou continue sur cet écran.')
   } finally {immersive=false}
 }
-$('xr').onclick=()=>{xrPage=Math.floor(page*(room==='clips'?12:18)/8);start()}
+$('xr').onclick=()=>{xrPage=Math.floor(page*(room==='clips'?12:18)/8);start(requested||'')}
 $('help').onclick=()=>$('instructions').showModal()
 $('xr').disabled=true
 try {
@@ -215,6 +232,15 @@ try {
   supported=!!canEnter
   $('support').textContent=supported?'Ton casque est compatible. Sélectionne « Entrer en VR » pour ouvrir le salon.':'Pour entrer en immersion, ouvre nowis.store/vr dans un navigateur de casque compatible WebXR. Toutes les salles sont aussi accessibles sur cet écran.'
   if(!supported)$('xr').lastChild.textContent=' Mode VR'
+  if(requested&&games.some(g=>g.id===requested)&&supported){
+    $('xr').lastChild.textContent=' Jouer en 3D'
+    const choice=games.find(g=>g.id===requested)
+    const original=make('a','Version classique →')
+    original.href=gameURL(requested)
+    original.className='text'
+    notify(choice.title+' · Sélectionne « Jouer en 3D » dans la barre du haut. ')
+    $('status').append(original)
+  }
   $('gameCount').textContent=games.length+' jeux à explorer'
   $('clipCount').textContent=videos.length+' vidéos'
   $('latest').replaceChildren(...videos.slice(0,4).map(tile))

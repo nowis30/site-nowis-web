@@ -62,6 +62,25 @@
   const mount = () => {
     if (disposed || (script.dataset.transient && !script.isConnected)) return
     document.body.append(btn)
+    // Keep the full legacy mode and all scores available alongside the spatial edition.
+    if (typeof location !== 'undefined' && location.hostname === 'nowis.store' && !btn.nextElementSibling) {
+      const link = document.createElement('a')
+      link.href = '/vr?jeu=' + encodeURIComponent(id) + '#jeux'
+      link.target = '_top'
+      link.textContent = 'Jouer en 3D'
+      link.dataset.arcadeXr = id
+      link.style.cssText = btn.style.cssText + ';left:calc(50% - 74px);background:#99ffe6;color:#10152a;white-space:nowrap;display:flex;align-items:center'
+      btn.style.left = 'calc(50% + 74px)'
+      btn.style.whiteSpace = 'nowrap'
+      btn.textContent = 'Écran VR'
+      document.body.append(link)
+      const monitor = new MutationObserver(() => {
+        if (!btn.isConnected) { link.remove(); monitor.disconnect() }
+        else link.style.display = btn.style.display === 'none' ? 'none' : 'flex'
+      })
+      monitor.observe(document.body, {childList:true})
+      monitor.observe(btn, {attributes:true,attributeFilter:['style']})
+    }
     if (script.dataset.transient) new MutationObserver((_, observer) => {
       if (script.isConnected) return
       disposed = true
