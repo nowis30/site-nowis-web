@@ -32,3 +32,11 @@ Deux à quatre casques se rejoignent depuis `/vr` et vont ensemble dans un jeu.
 - Le site présente les casques, puis ils se parlent directement. Si leur réseau l'empêche, les messages passent par le site, plus lentement : bon pour les jeux à tour de rôle, trop lent pour le ping-pong.
 - Les salons utilisent la table `yes_no_rooms` sous une clé `VR-0000`. Aucune migration. Un salon vide s'efface, et tout expire après 20 minutes sans activité.
 - Aucun nom, aucun texte libre. L'adresse de la maison n'est gardée qu'en empreinte, le temps du salon. La voix n'est pas enregistrée.
+
+## Regarder sans toucher
+- **Jouer ensemble** → **👀 Regarder** montre les salons ouverts aux regards. On choisit une partie et on se promène autour avec le bâton de la manette, ou avec **Autre place**.
+- Les joueurs ne voient de l'observateur que ses yeux. Il n'a ni mains, ni voix, et n'entend pas les joueurs.
+- L'hôte ouvre ou ferme les regards avec **👀 Regards · oui / non**. Le choix reste dans son casque. Huit observateurs au plus par salon.
+- `public/vr/miroir.js` : le casque de l'hôte photographie sa table huit fois par seconde et n'envoie que ce qui bouge. L'observateur reçoit des formes, jamais les règles : tout nouveau jeu se regarde donc sans rien ajouter.
+- Tout passe par le site, avec environ deux secondes de retard. L'observateur ne reçoit ni le code du salon, ni l'adresse des casques. Rien ne part quand personne ne regarde.
+- Smash 50 et MécaFab ont leur propre page : on ne peut pas encore les regarder.

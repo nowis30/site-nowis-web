@@ -11,6 +11,8 @@ import {atelier} from '../public/vr/atelier.js'
 import {adresse} from '../public/vr/adresse.js'
 import {voyage} from '../public/vr/voyage.js'
 import {mots} from '../public/vr/mots.js'
+import {photographe,copie,tasser,deplier} from '../public/vr/miroir.js'
+import {casse} from '../public/vr/casse.js'
 import {Match} from '../public/jeux/smash-50/engine.js'
 globalThis.document??={createElement:()=>({getContext:()=>({beginPath(){},roundRect(){},fill(){},fillText(){}})})}
 const JEU={chess,parchesi:parch,poker:voyage,quiz:mots,'combien-de-oui':mots,'rock-paper-scissors':adresse,'ping-pong':adresse}
@@ -73,4 +75,26 @@ test('Smash 50 à deux : les deux tables racontent la même partie',()=>{
     for(const [i,f,x] of file.splice(0))M[i][f](x)
   }
   assert.ok(coups>4);assert.ok(M.every(m=>m.phase==='fini'));assert.deepEqual(M[0].score,[...M[1].score].reverse());assert.equal(M[0].gagnant,1-M[1].gagnant)
+})
+
+test('la copie d’un observateur suit la table, sans aucune action à presser',async()=>{
+  const jeux={chess,snake:voyage,'pac-man':voyage,'flappy-bird':voyage,tetris:casse,'candy-crush':casse,wordle:mots,'tower-blocks':atelier}
+  for(const id in jeux){
+    const cotes=[0,1].map(cote=>({cote,p:new T.Vector3(),q:new T.Quaternion(),v:new T.Vector3(),w:new T.Vector3(),pointe:new T.Vector3(),vue:false,plis:[0,0,0,0,0]})),rig=new T.Group(),k=kit(T,rig,{cotes,sentir(){},vibrer(){}})
+    rig.position.set(2,1,3);rig.rotation.y=.7;jeux[id](k,id);const cam=photographe(T),k2=kit(T,new T.Group()),g=k2.group(k2.root),c=copie(T,k2,g),passer=async f=>deplier(await tasser(f))
+    cam.prendre(k.props,rig);c.entier(await passer(cam.entier()))
+    for(let i=0;i<40;i++){k.step(1/30,[]);if(i%4===0)c.image(await passer(cam.prendre(k.props,rig)))}
+    c.image(await passer(cam.prendre(k.props,rig)));for(let i=0;i<60;i++)c.tick(1/30)
+    const compter=(r,f)=>{const l=[];const v=o=>{if(!o.visible||o.userData.sansMiroir)return;if(o.isMesh)l.push(f(o));o.children.forEach(v)};r.updateMatrixWorld(true);v(r);return l.sort()}
+    const inv=rig.matrixWorld.clone().invert(),pos=(o,m)=>{const e=(m?m.clone().multiply(o.matrixWorld):o.matrixWorld).elements;return [e[12],e[13],e[14]].map(x=>Math.round(x*50)).join()+(o.isInstancedMesh?'x':'')}
+    const A=compter(k.props,o=>pos(o,inv)),B=compter(g,o=>o.isInstancedMesh?null:pos(o));assert.equal(A.length,B.length,id)
+    const lot=[];g.traverse(o=>{if(o.isInstancedMesh)lot.push(o.count)});if(['snake','pac-man','flappy-bird','tetris'].includes(id))assert.ok(lot.length,id)
+    g.traverse(o=>{assert.ok(!o.userData.action,id);if(o.isMesh)assert.ok(o.position.toArray().every(Number.isFinite))})
+    c.vider();assert.equal(c.nombre,0)
+  }
+})
+test('une image trafiquée ne casse rien chez l’observateur',()=>{
+  const k=kit(T,new T.Group()),c=copie(T,k,k.group(k.root)),un=[0,0,0,0,0,0,1000,10000,10000,10000]
+  for(const f of [null,{},{g:[['Function',['x']],['constructor',[]],['SphereGeometry',[1,1e9]],['s',[[5,0,Array(16).fill(0)]]],['BoxGeometry',[1,1,1]]]},{o:[[1,0,['c',1],0,un,[]],[2,3,['v'],0,un,[]],[3,4,['c',255],0,[1,2],[]],[4,4,['c',255],999,un,[]],[5,4,['c',255],0,un,[]],'x']},{t:[[5,[0,...Array(10).fill(NaN)]],[5,[7,...un]],[99,[]]]},{x:[42]}])c.image(f)
+  c.tick(.1);assert.equal(c.nombre,1)
 })

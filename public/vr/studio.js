@@ -14,6 +14,7 @@ import {bruit,reglage,choisirMusique,taire} from './sons.js'
 import {compagnons,lirePose} from './compagnons.js'
 import {partie,avecHasard,enRang,genre,PAGES} from './duo.js'
 import {nomDe} from './lien.js'
+import {diffuseur,spectateur} from './miroir.js'
 const modes=new Map()
 for(const [fn,ids] of [
   [chess,'chess'],[parch,'parchesi'],
@@ -59,7 +60,7 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
   async function emmener(id,appel){if(appel)lien.dire('aller',id);bruit('zip');await lien.partir();data.partir(PAGES[id])}
   if(lien){
     const on=(t,f)=>debrancher.push(lien.sur(t,f))
-    on('membres',()=>{const avant=copains.tous.size;copains.maj(lien.membres);if(copains.tous.size!==avant||!jeu)asseoir()})
+    on('membres',()=>{if(obs)return;const avant=copains.tous.size;copains.maj(lien.membres);if(copains.tous.size!==avant||!jeu)asseoir()})
     on('pose',copains.poser)
     on('relie',id=>{
       const o=lien.membres.find(m=>m.id===id);bruit('bravo',.5);if(o)copains.bulle(id,'Allo !');if(!jeu)setTimeout(()=>copains.bulle(id,''),4000)
@@ -76,9 +77,56 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
       else if(t==='m')active?.duo?.recevoir(de,Array.isArray(d)?d:[])
       else if(t==='note'&&jeu&&typeof d==='string')copains.bulle(de,d)
       else if(t==='galerie'&&jeu)update()
+      else if(t==='yeux'){const o=copains.tous.get(de);if(o)copains.voirYeux(d,{x:o.g.position.x,z:o.g.position.z,r:o.g.rotation.y})}
       else if(t==='aller'&&Object.hasOwn(PAGES,d))emmener(d)
     })
     copains.maj(lien.membres);auSalon()
+  }
+  // ---------- Regarder, ou être regardé ----------
+  let obs=null,affichette=null,yeuxVus=0
+  const emission=lien&&diffuseur(T,{lien,
+    photo:()=>({racine:game&&active?active.props:null,rig,info:{jeu:game?.id||'',theme:game?theme||mondeDe(game.id):'',texte:game&&active?.texte||''},gens:[[lien.animal,0,0,0,lirePose(tete,mains),''],...copains.places()]}),
+    recevoirYeux(l){copains.voirYeux(l);if(lien.ensemble)lien.dire('yeux',l)}})
+  function compterYeux(){
+    const n=obs?0:copains.nombreYeux,k=active;if(n===yeuxVus&&(!n||!k||affichette?.parent===k.ui))return
+    if(n>yeuxVus)bruit('pop',.4);yeuxVus=n;affichette?.removeFromParent();affichette=null
+    if(n&&k&&game)affichette=k.tag(k.ui,'👀 '+n+(n>1?' regardent':' regarde'),.86,.83,-1.62,.42,.09,'#3a2a78')
+  }
+  // Les places autour de la table : [x, z]. On regarde toujours vers le milieu.
+  const PLACES=[[1.12,-.7],[-1.12,-.7],[.95,.25],[-.95,.25],[.9,-1.5],[-.9,-1.5]]
+  function observer(vitrine,fin){
+    const k=begin();vider();k.ui.scale.setScalar(.66);bot.g.visible=false;copains.maj([])
+    const monde=k.group(k.root),S=new T.Vector3(),haut=new T.Vector3(0,1,0),v=new T.Vector3(),q=new T.Quaternion();let place=Math.random()*PLACES.length|0,r=0,titre=null,info={},dernier='',texte=''
+    const asseoirIci=()=>{const [x,z]=PLACES[place];S.set(x,0,z);r=Math.atan2(x,z+.55)}
+    asseoirIci()
+    const titrer=t=>{if(t===dernier)return;dernier=t;titre?.removeFromParent();titre=k.tag(k.ui,t,0,.687,-1.61,1.35,.119,'#ffffff',null,false,'#3a2a78')}
+    k.tag(k.ui,'Quitter',-.32,.535,-1.6,.6,.105,'#3a3f9e',()=>update());k.tag(k.ui,'Autre place →',.32,.535,-1.6,.6,.105,'#b4457f',()=>{place=(place+1)%PLACES.length;asseoirIci()})
+    titrer('On ouvre les yeux…')
+    const s=spectateur(T,k,monde,{lien,vitrine,
+      oeil(){v.copy(tete.p).applyAxisAngle(haut,r).add(S);q.setFromAxisAngle(haut,r).multiply(tete.q);return [v.x,v.y,v.z,q.x,q.y,q.z,q.w].map(n=>Math.round(n*1000))},
+      surYeux(l){copains.voirYeux(l)},surFin(m){if(obs?.s!==s)return;fin?.(m);update()},
+      surImage(f){
+        if(f.i){
+          const id=supports(f.i.jeu)?f.i.jeu:'',th=Object.hasOwn(MONDES,f.i.theme)?f.i.theme:'jardin'
+          if(th!==info.theme){paysage?.fermer();lobby.clear();paysage=decorer(lobby,th);light.color.set(paysage.lumiere);light.intensity=2.1}
+          if(id!==info.jeu){musique.couper();if(id)musique.mettre(id)}
+          info={jeu:id,theme:th};const item=data.games.find(g=>g.id===id);titrer(item?'Tu regardes · '+display(item):'Ils choisissent un jeu…');texte=String(f.i.texte||'').slice(0,90)
+        }
+        if(Array.isArray(f.a)){
+          const l=f.a.slice(0,4).filter(Array.isArray);copains.maj(l.map((g,i)=>({id:'o'+i,animal:nomDe(g[0])?g[0]:'renard'})))
+          l.forEach((g,i)=>{const o=copains.tous.get('o'+i);if(!o||![g[1],g[2],g[3]].every(Number.isFinite))return;copains.placer(o,g[1]/1000,g[2]/1000,g[3]/1000);if(g[4])copains.poser('o'+i,g[4]);copains.bulle('o'+i,i?typeof g[5]==='string'?g[5]:'':texte)})
+        }
+      }})
+    obs={s,vitrine,oeil:new T.Vector3(),tick(t,dt,sources){
+      // Le bâton de la manette promène les yeux, dans le sens où l'on regarde. Jamais au milieu de la table.
+      let x=0,y=0;for(const c of sources){const a=c.gamepad?.axes;if(a?.length>=2&&Math.hypot(a.at(-2),a.at(-1))>Math.hypot(x,y)){x=a.at(-2);y=a.at(-1)}}
+      if(Math.hypot(x,y)>.2){v.set(x,0,y).applyQuaternion(tete.q).setY(0).applyAxisAngle(haut,r).setLength(Math.min(1,Math.hypot(x,y))*dt*1.3);S.add(v)}
+      v.copy(tete.p).setY(0).applyAxisAngle(haut,r).add(S);v.z+=.55;const d=v.length();if(d<.98)S.addScaledVector(d>.01?v.divideScalar(d):v.set(0,0,1),.98-d);else if(d>5)S.addScaledVector(v.divideScalar(d),5-d)
+      for(const g of [monde,lobby.root,kitAmis.root]){g.rotation.y=-r;g.position.copy(S).multiplyScalar(-1).applyAxisAngle(haut,-r)}
+      this.oeil.copy(tete.p).applyAxisAngle(haut,r).add(S)
+      s.tick(t,dt)
+    },fermer(){s.fermer();lien.detourner(vitrine);for(const g of [lobby.root,kitAmis.root]){g.rotation.y=0;g.position.set(0,0,0)}copains.voirYeux([]);copains.maj([]);copains.maj(lien.membres)}}
+    screen.visible=false;if(salle)salle.visible=false;paysage?.fermer();lobby.clear();paysage=decorer(lobby,'jardin');info.theme='jardin'
   }
   function scenery(){
     bot.g.position.x=game?1.42:1.06;bot.g.position.z=game?-1.3:-1.15
@@ -120,7 +168,7 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
     guide(helper,game?'jeu '+display(game):'accueil',talk)
   }
   function close(){
-    helper?.close();active?.close();helper=active=game=undefined;jeu=null;auSalon();bot.g.visible=true;paused=false;theme='';taire();musique.couper();musique.baisser(false);scenery()
+    obs?.fermer();obs=null;helper?.close();active?.close();helper=active=game=undefined;jeu=null;lien?.jouer('');auSalon();bot.g.visible=!data.meta;paused=false;theme='';taire();musique.couper();musique.baisser(false);scenery()
   }
   function begin(){
     close();active=kit(T,rig,mains);recenter()
@@ -137,7 +185,7 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
     if(annonce)vider()
     const k=begin()
     theme=annonce?.theme||garde;jeu=annonce&&{...annonce,ids:[...annonce.ids],etat:null}
-    bot.g.visible=!jeu||jeu.ids.length<3
+    bot.g.visible=!data.meta&&(!jeu||jeu.ids.length<3)
     const duel=jeu&&genre(item.id)==='duel'?partie(lien,{...annonce,ids:jeu.ids},copains):null;if(duel?.joue)k.duo=duel
     game=item;scenery()
     // Le panneau et les anciens plateaux sont rapprochés de l'œil : même image, mais à portée de main.
@@ -163,6 +211,7 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
     if(jeu)avecHasard(jeu.graine,()=>modes.get(item.id)(k,item.id));else modes.get(item.id)(k,item.id)
     derniereNote='';asseoir()
     if(!data.meta)musique.mettre(item.id)
+    lien?.jouer(item.id)
   }
   // On cogne pendant une partie : une pancarte, deux boutons, sans quitter le jeu.
   let pancarte=null,visiteur=''
@@ -219,7 +268,7 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
   const bout=new T.Vector3()
   function toucher(){
     const racine=(helper||active)?.root
-    if(!racine||!mains)return
+    if(!racine||!mains||obs)return
     for(const h of mains.cotes){
       h.occupe=false
       if(!h.vue||h.tient){h.arme=false;h.serreAvant=h.ferme;continue}
@@ -251,7 +300,7 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
   }
   return {
     get jeuEnsemble(){return jeu},get busy(){return !!(active||helper)},get game(){return game},
-    close,launch,cinemaList,web,press,talk,porte,
+    close,launch,observer,cinemaList,web,press,talk,porte,
     dispose(){debrancher.forEach(f=>f());close();copains.fermer();kitAmis.close();taire();musique.couper();bot.k.close();paysage?.fermer();lobby.close()},
     hit(ray){
       const group=helper?.root||active?.root
@@ -270,12 +319,12 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle,vider
       active.aim?.(ray,c.userData.side)
       if(grip)active.contact?.(active.root.worldToLocal(grip.clone()))
     },
-    mains(trame,espace,sources,dt){mains?.lire(trame,espace,sources,dt);if(mains)mains.racine.visible=true;envoyerPose(trame,espace)},
+    mains(trame,espace,sources,dt){mains?.lire(trame,espace,sources,dt);if(mains)mains.racine.visible=!obs;envoyerPose(trame,espace)},
     tick(t,sources){
       const dt=Math.min(.05,Math.max(0,(t-(old??t))/1000));old=t
       bot.animate(t/1000);paysage?.tick(dt);musique.battre()
       if(!paused)active?.step(dt,sources)
-      copains.tick(dt,tete.p);noter(t)
+      obs?.tick(t,dt,sources);copains.tick(dt,obs?obs.oeil:tete.p);noter(t);emission?.tick(t);compterYeux()
       helper?.step(dt,sources)
       toucher()
     }

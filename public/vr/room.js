@@ -1,12 +1,13 @@
-import {studio,display,supports} from './studio.js?v=10'
+import {studio,display,supports} from './studio.js?v=11'
 import {mains} from './mains.js'
 import {salle as coin,pourNous} from './salle.js'
 import {genre} from './duo.js'
+import {SEUL} from './lien.js'
 // Les textures et objets des pages précédentes sont libérés à chaque changement.
 export async function enterRoom(session,state,data) {
   let stage, gants, renderer, scene, rig, panels, controllers=[], lastPage, result, leaving=false, ended=false
   let delayed, recenter=true, pending=false, resetStick=true, ensemble
-  const lien=data.lien,debrancher=[]
+  const lien=data.lien||SEUL,debrancher=[]
   const closed=new Promise(resolve=>session.addEventListener('end',()=>{
     ended=true
     debrancher.forEach(f=>f())
@@ -207,7 +208,7 @@ export async function enterRoom(session,state,data) {
         button(-1.12,-.965,.76,'← Avant',()=>move(-1))
         label((clips?'Cinéma NOWIS':'Arcade')+'   '+(state.page+1)+' / '+(lastPage+1),-.965,1.24)
         button(1.12,-.965,.76,'Après →',()=>move(1))
-        if(!clips)button(0,-1.23,2.2,lien.ensemble?'👥 : l’un contre l’autre · les autres : côte à côte':lien.etat==='ensemble'?'Mon salon · on attend un ami':'Jouer ensemble',()=>go('ensemble'))
+        if(!clips&&data.lien)button(0,-1.23,2.2,lien.ensemble?'👥 : l’un contre l’autre · les autres : côte à côte':lien.etat==='ensemble'?'Mon salon · on attend un ami':'Jouer ensemble',()=>go('ensemble'))
         if(clips){
           button(-.68,-1.23,1.29,'Cinéma 3D',()=>enter(()=>stage.cinemaList()))
           button(.68,-1.23,1.29,'Discographie →',()=>leave({url:'/musique'}))
@@ -260,7 +261,7 @@ export async function enterRoom(session,state,data) {
       scene.add(controller)
     }
     gants=mains(T,rig)
-    ensemble=coin({lien,panel,button,label,text,accent,update,go})
+    ensemble=coin({lien,panel,button,label,text,accent,update,go,nomJeu:id=>{const g=data.games.find(x=>x.id===id);return g?display(g):'Un jeu'},visiter:(v,fin)=>enter(()=>stage.observer(v,fin))})
     stage=studio(T,rig,data,update,leave,()=>{recenter=true},screen,gants,salle,reset)
     const redessiner=()=>{if(!stage.busy&&!leaving&&(state.room==='ensemble'||state.room==='accueil'||state.room==='jeux'))update()}
     debrancher.push(lien.sur('membres',()=>{

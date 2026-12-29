@@ -9,11 +9,14 @@ const hasard=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefg
 const garde=(boite,cle,v)=>{try{if(v===undefined)return JSON.parse(boite().getItem(cle)||'null');if(v===null)boite().removeItem(cle);else boite().setItem(cle,JSON.stringify(v))}catch{return null}}
 const L=()=>localStorage,S=()=>sessionStorage
 
+/* Une édition sans multijoueur (Meta Horizon) : le salon reste en solo. */
+export const SEUL={etat:'seul',ensemble:false,membres:[],demandes:[],relies:[],yeux:0,sur:()=>()=>{}}
+
 export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPeerConnection,delaiDirect=12000}={}){
   const inst=hasard(10),ecoute=new Map(),pairs=new Map()
   let secret=garde(L,'nowis-vr-casque');if(typeof secret!=='string'||secret.length<20){secret=hasard(32);garde(L,'nowis-vr-casque',secret)}
   let animal=garde(L,'nowis-vr-animal')||ANIMAUX[Math.random()*ANIMAUX.length|0][0],amis=garde(L,'nowis-vr-amis')||[]
-  let place=null,vue=null,etat='seul',sortie=[],ordres={},minuterie=0,enCours=false,erreurs=0,dernier=0,micro=null,monAmi='',presse=false
+  let place=null,vue=null,etat='seul',sortie=[],ordres={},minuterie=0,enCours=false,erreurs=0,dernier=0,micro=null,monAmi='',presse=false,ouvert=garde(L,'nowis-vr-regards')!==false,jeu=''
   const emettre=(t,...a)=>{for(const f of [...(ecoute.get(t)||[])])try{f(...a)}catch(e){console.warn('Salon',t,e)}}
   const poster=async corps=>{
     const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(corps),keepalive:!!corps.quitter,signal:AbortSignal.timeout?.(12000)})
@@ -23,7 +26,7 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
 
   // ---------- Se trouver ----------
   function poser(p,e){place=p;etat=e;if(p.ami)monAmi=p.ami;garde(S,'nowis-vr-salon',{...p,etat:e,t:Date.now()});erreurs=0}
-  async function creer(){fermer();const r=await poster({action:'creer',...base()});poser({code:r.salon.code,jeton:r.jeton,id:r.id},'ensemble');lireVue(r.salon);prochain(600);return r.salon.code}
+  async function creer(){fermer();const r=await poster({action:'creer',...base(),public:ouvert});poser({code:r.salon.code,jeton:r.jeton,id:r.id},'ensemble');lireVue(r.salon);prochain(600);return r.salon.code}
   async function entrer(code){fermer();const r=await poster({action:'entrer',code,...base()});poser({code,jeton:r.jeton,id:r.id},'attente');emettre('membres');prochain(700)}
   const proches=async()=>(await poster({action:'proches',ami:secret,amis})).salons
   /* Une autre page du site (Smash 50, MécaFab) reprend la place gardée dans l'onglet. */
@@ -39,7 +42,7 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
     const l=[...pairs.values()]
     if(l.some(p=>p.etat==='relais'))return 700
     if(l.some(p=>p.etat!=='direct'))return 900
-    return !l.length?2200:vue?.membres[0]?.id===place.id&&vue.membres.length<4?4500:12000
+    return !l.length?2200:vue?.membres[0]?.id===place.id&&(vue.membres.length<4||ouvert)?4500:12000
   }
   function prochain(ms){clearTimeout(minuterie);if(place)minuterie=setTimeout(battre,ms)}
   const vider=()=>{if(!presse&&!enCours){presse=true;prochain(Math.max(20,260-(Date.now()-dernier)))}}
@@ -49,7 +52,7 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
     try{
       // Les messages relayés partent groupés, un paquet par joueur.
       for(const p of pairs.values())if(p.etat==='relais'&&p.file.length)envoi.push({a:p.id,d:{k:'relais',pour:p.inst,m:p.file.splice(0,60)}})
-      const r=await poster({action:'tour',code:ici.code,jeton:ici.jeton,inst,page,animal,...o,...(envoi.length?{signaux:envoi}:{})})
+      const r=await poster({action:'tour',code:ici.code,jeton:ici.jeton,inst,page,animal,...(vue?.membres[0]?.id===ici.id?{public:ouvert,jeu}:{}),...o,...(envoi.length?{signaux:envoi}:{})})
       if(place!==ici)return
       erreurs=0;garde(S,'nowis-vr-salon',{...ici,etat,t:Date.now()})
       if(r.attente){etat='attente';return}
@@ -64,12 +67,12 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
     }finally{enCours=false;if(place)prochain(sortie.length?120:Math.min(9000,rythme()*(erreurs?1+erreurs:1)))}
   }
   function lireVue(v){
-    const avant=JSON.stringify([vue?.membres,vue?.demandes,vue?.aller]);vue=v
+    const avant=JSON.stringify([vue?.membres,vue?.demandes,vue?.aller,vue?.yeux]);vue=v
     // Un ami déjà accepté entre tout de suite.
     const connu=v.demandes.find(d=>amis.includes(d.ami));if(connu&&!ordres.accepter)repondre(connu.id,true)
     for(const m of v.membres){if(m.id===place.id)continue;const p=pairs.get(m.id);if(!p||p.inst!==m.inst){if(p)couper(p);ouvrir(m)}else if(p.animal!==m.animal)p.animal=m.animal}
     for(const [id,p] of pairs)if(!v.membres.some(m=>m.id===id)){couper(p);pairs.delete(id);emettre('parti',id,p.animal)}
-    if(avant!==JSON.stringify([v.membres,v.demandes,v.aller]))emettre('membres')
+    if(avant!==JSON.stringify([v.membres,v.demandes,v.aller,v.yeux]))emettre('membres')
   }
   function repondre(id,oui){ordres[oui?'accepter':'refuser']=id;if(vue)vue.demandes=vue.demandes.filter(d=>d.id!==id);emettre('membres');vider()}
 
@@ -147,6 +150,17 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
     dire(t,d,a){for(const p of pairs.values())if(!a||p.id===a)envoyerA(p,t,d)},
     vite(d){let s;for(const p of pairs.values())if(p.etat==='direct'&&p.vite?.readyState==='open'&&p.vite.bufferedAmount<8000)p.vite.send(s??=JSON.stringify(d))},
     annoncer(x){ordres.aller=x;vider()},
+    // ---------- Les regards ----------
+    get hote(){return etat==='ensemble'&&vue?.membres[0]?.id===place.id},
+    get ouvert(){return ouvert},ouvrir(oui){ouvert=!!oui;garde(L,'nowis-vr-regards',ouvert);if(place)vider();emettre('membres')},
+    get yeux(){return vue?.public?vue.yeux||0:0},
+    /* Vrai seulement quand quelqu'un regarde : sinon rien ne part. */
+    get diffuse(){return page==='salon'&&this.hote&&ouvert&&this.yeux>0},
+    jouer(id){if(jeu!==id){jeu=id;if(place&&vue?.membres[0]?.id===place.id)vider()}},
+    async diffuser(n,cle,d){const r=await poster({action:'diffuser',code:place?.code,jeton:place?.jeton,n,cle,d});if(vue)vue.yeux=(r.yeux||[]).length;return r},
+    ouverts:async()=>(await poster({action:'ouverts',ami:secret})).salons,
+    regarder:(vitrine,depuis,oeil)=>poster({action:'regarder',ami:secret,vitrine,depuis,oeil}),
+    detourner:vitrine=>poster({action:'regarder',ami:secret,vitrine,partir:true}).catch(()=>{}),
     get amis(){return amis.length},oublier(){amis=[];garde(L,'nowis-vr-amis',null);emettre('membres')},
     /* Attendre que les derniers messages soient partis avant de changer de page. */
     async partir(){const t=Date.now();while(Date.now()-t<1500&&[...pairs.values()].some(p=>p.file.length||p.sur?.bufferedAmount))await new Promise(r=>setTimeout(r,60));await new Promise(r=>setTimeout(r,250))}

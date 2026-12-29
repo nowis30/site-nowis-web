@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { GameError } from '@/lib/yes-no-game/engine';
 import { errorResponse, json } from '@/lib/yes-no-game/http';
 import { prismaRoomDb } from '@/lib/yes-no-game/prisma-db';
-import { creerSalon, empreinteMaison, frapper, salonsProches, tour } from '@/lib/salon-vr/service';
+import { creerSalon, diffuser, empreinteMaison, frapper, regarder, salonsOuverts, salonsProches, tour } from '@/lib/salon-vr/service';
 import { consumeRateLimit } from '@/lib/rate-limit';
 import { getTrustedClientIp } from '@/lib/trusted-client-ip';
 
@@ -10,12 +10,15 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const runtime = 'nodejs';
 
-const MAX_OCTETS = 64_000;
+const MAX_OCTETS = 100_000;
 const LIMITES = {
   creer: { limit: 12, windowMs: 10 * 60_000 },
   entrer: { limit: 30, windowMs: 10 * 60_000 }, // un code se devine mal à ce rythme, et l'hôte doit dire oui
   proches: { limit: 60, windowMs: 60_000 },
   tour: { limit: 600, windowMs: 60_000 },
+  ouverts: { limit: 60, windowMs: 60_000 },
+  regarder: { limit: 360, windowMs: 60_000 },
+  diffuser: { limit: 240, windowMs: 60_000 },
 } as const;
 
 /** Se rejoindre dans le Salon VR : creer, proches, entrer, puis tour (le battement de chaque casque). */
@@ -36,11 +39,14 @@ export async function POST(request: NextRequest) {
 
     const secret = process.env.JWT_SECRET || process.env.DATABASE_URL || 'local';
     const maison = empreinteMaison(ip, secret);
-    const entree = { ami: corps.ami, animal: corps.animal, inst: corps.inst, page: corps.page };
+    const entree = { ami: corps.ami, animal: corps.animal, inst: corps.inst, page: corps.page, public: corps.public };
     if (action === 'creer') return json(await creerSalon(prismaRoomDb, entree, maison), 201);
     if (action === 'entrer') return json(await frapper(prismaRoomDb, corps.code, entree));
     if (action === 'proches') return json({ salons: await salonsProches(prismaRoomDb, maison, corps.amis, corps.ami) });
+    if (action === 'ouverts') return json({ salons: await salonsOuverts(prismaRoomDb, corps.ami) });
+    if (action === 'regarder') return json(await regarder(prismaRoomDb, corps));
     const jeton = typeof corps.jeton === 'string' && /^[A-Za-z0-9_-]{20,64}$/.test(corps.jeton) ? corps.jeton : null;
+    if (action === 'diffuser') return json(await diffuser(prismaRoomDb, corps.code, jeton, corps));
     return json(await tour(prismaRoomDb, corps.code, jeton, corps));
   } catch (error) {
     return errorResponse(error);

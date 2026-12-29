@@ -257,7 +257,7 @@ export function visage(k,g,x,y,z,s=.03,couleur=0x3a1430){
 // Confettis et éclaboussures : un seul objet dessiné, réutilisé.
 export function confettis(k,n=110){
   const {T}=k,geo=new T.BoxGeometry(.014,.014,.003),mat=new T.MeshBasicMaterial({color:0xffffff}),m=new T.InstancedMesh(geo,mat,n)
-  m.frustumCulled=false;k.ui.add(m)
+  m.frustumCulled=false;m.userData.sansMiroir=true;k.ui.add(m)
   const zero=new T.Matrix4().makeScale(0,0,0),M=new T.Matrix4(),Q=new T.Quaternion(),E=new T.Euler(),S=new T.Vector3(),C=new T.Color(),l=Array.from({length:n},()=>({p:new T.Vector3(),v:new T.Vector3(),t:0,d:1,r:0,s:1}))
   l.forEach((_,i)=>{m.setMatrixAt(i,zero);m.setColorAt(i,C.setHex(0xffffff))})
   let i=0

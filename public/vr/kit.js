@@ -10,6 +10,23 @@ const FORMES={
   grain:T=>new T.IcosahedronGeometry(1,1),
   tube:T=>new T.CylinderGeometry(1,1,1,24,1,true)
 }
+/* Plusieurs formes colorées en une seule : [forme, matrice, couleur]. */
+export function souder(T,pieces){
+  let nv=0,ni=0,a=0,b=0
+  for(const [g] of pieces){nv+=g.attributes.position.count;ni+=g.index?.count??g.attributes.position.count}
+  const P=new Float32Array(nv*3),N=new Float32Array(nv*3),C=new Float32Array(nv*3),I=new Uint32Array(ni),v=new T.Vector3(),nm=new T.Matrix3()
+  for(const [g,m,c] of pieces){
+    const {position:p,normal:n}=g.attributes,ix=g.index;nm.getNormalMatrix(m)
+    for(let i=0;i<p.count;i++){
+      v.fromBufferAttribute(p,i).applyMatrix4(m).toArray(P,(a+i)*3);v.fromBufferAttribute(n,i).applyMatrix3(nm).normalize().toArray(N,(a+i)*3)
+      C[(a+i)*3]=c.r;C[(a+i)*3+1]=c.g;C[(a+i)*3+2]=c.b
+    }
+    const q=ix?.count??p.count;for(let i=0;i<q;i++)I[b+i]=a+(ix?ix.getX(i):i)
+    a+=p.count;b+=q
+  }
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(P,3));geo.setAttribute('normal',new T.BufferAttribute(N,3));geo.setAttribute('color',new T.BufferAttribute(C,3));geo.setIndex(new T.BufferAttribute(I,1))
+  return geo
+}
 // All dimensions in metres. One geometry and material cache per activity.
 export function kit(T,rig,mains) {
   const root=new T.Group(), props=new T.Group(), ui=new T.Group()
@@ -31,7 +48,7 @@ export function kit(T,rig,mains) {
   const box=(p,c,x,y,z,w,h,d,a)=>body(p,'box',c,x,y,z,w,h,d,a)
   const orb=(p,c,x,y,z,r,a)=>body(p,'orb',c,x,y,z,r,r,r,a)
   const disc=(p,c,x,y,z,r,h,a)=>body(p,'disc',c,x,y,z,r,h,r,a)
-  function tag(p,str,x,y,z,w,h,bg='#1c2450',fn,flat=false,fg='#fff'){
+  function etiquette(str,w,h,bg,fg){
     const key=[str,bg,w,h,fg].join('|')
     if(!labels.has(key)){
       const cv=document.createElement('canvas'),g=cv.getContext('2d')
@@ -46,9 +63,13 @@ export function kit(T,rig,mains) {
       lines.forEach((l,i)=>g.fillText(l,W/2,58+(i-(lines.length-1)/2)*49,W-15))
       const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace
       labels.set(key,new T.MeshBasicMaterial({map,transparent:true,alphaTest:.18,side:T.DoubleSide,forceSinglePass:true}))
+      labels.get(key).userData.etiquette=[str,w,h,bg,fg]
     }
+    return labels.get(key)
+  }
+  function tag(p,str,x,y,z,w,h,bg='#1c2450',fn,flat=false,fg='#fff'){
     if(!shapes.has('label'))shapes.set('label',new T.PlaneGeometry())
-    const m=new T.Mesh(shapes.get('label'),labels.get(key))
+    const m=new T.Mesh(shapes.get('label'),etiquette(str,w,h,bg,fg))
     m.position.set(x,y,z);m.scale.set(w,h,1);if(flat)m.rotation.x=-Math.PI/2
     if(fn)m.userData.action=fn
     p.add(m);return m
@@ -114,20 +135,8 @@ export function kit(T,rig,mains) {
     if(pieces.length<2)return g
     let geo=cle&&shapes.get(cle)
     if(!geo){
-      let nv=0,ni=0
-      for(const [f] of pieces){nv+=f.geometry.attributes.position.count;ni+=f.geometry.index?.count??f.geometry.attributes.position.count}
-      const P=new Float32Array(nv*3),N=new Float32Array(nv*3),C=new Float32Array(nv*3),I=new Uint32Array(ni),v=new T.Vector3(),nm=new T.Matrix3()
-      let a=0,b=0
-      for(const [f,m] of pieces){
-        const {position:p,normal:n}=f.geometry.attributes,c=f.material.color,ix=f.geometry.index;nm.getNormalMatrix(m)
-        for(let i=0;i<p.count;i++){
-          v.fromBufferAttribute(p,i).applyMatrix4(m).toArray(P,(a+i)*3);v.fromBufferAttribute(n,i).applyMatrix3(nm).normalize().toArray(N,(a+i)*3)
-          C[(a+i)*3]=c.r;C[(a+i)*3+1]=c.g;C[(a+i)*3+2]=c.b
-        }
-        const q=ix?.count??p.count;for(let i=0;i<q;i++)I[b+i]=a+(ix?ix.getX(i):i)
-        a+=p.count;b+=q
-      }
-      geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(P,3));geo.setAttribute('normal',new T.BufferAttribute(N,3));geo.setAttribute('color',new T.BufferAttribute(C,3));geo.setIndex(new T.BufferAttribute(I,1))
+      geo=souder(T,pieces.map(([f,m])=>[f.geometry,m,f.material.color]))
+      geo.userData.recette=pieces.map(([f,m])=>[f.geometry,f.material.color.getHex(),m.toArray().map(v=>+v.toFixed(5))])
       if(cle)shapes.set(cle,geo);else fondus.push(geo)
     }
     if(!mats.has('fondu'))mats.set('fondu',new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.5,metalness:.03}))
@@ -142,8 +151,8 @@ export function kit(T,rig,mains) {
     box(p,0x2fae93,0,-.007,0,w+.03,.014,d+.03)
     return p
   }
-  const k={T,rig,props,root,ui,mains,group,body,box,disc,orb,tag,btn,msg,draw,table,
-    batch,clear,fondre,
+  const k={T,rig,props,root,ui,mains,group,body,box,disc,orb,tag,etiquette,btn,msg,draw,table,
+    batch,clear,fondre,trim,
     get time(){return clock},get alive(){return !dead},
     step(dt,sources){
       clock+=dt

@@ -32,7 +32,7 @@ export function compagnons(T,rig,k){
   function placer(o,x,z,angle,y=0){o.g.position.set(x,y,z);o.g.rotation.y=angle}
   function poser(id,d){
     const o=tous.get(id);if(!o||!poseValide(d))return
-    const t=d.t,neuf=o.temps-o.recu>1.5;o.recu=o.temps;o.but.p.set(t[0]/1000,t[1]/1000,t[2]/1000).clampLength(0,3);o.but.q.set(t[3],t[4],t[5],t[6]).normalize()
+    const t=d.t,neuf=o.temps-o.recu>1.5;o.recu=o.temps;o.brut={t:d.t,m:d.m};o.but.p.set(t[0]/1000,t[1]/1000,t[2]/1000).clampLength(0,3);o.but.q.set(t[3],t[4],t[5],t[6]).normalize()
     if(neuf){o.tete.position.copy(o.but.p);o.tete.quaternion.copy(o.but.q)}
     d.m.forEach((m,i)=>{
       const h=o.mains[i],avant=h.vue;h.vue=!!m;if(!m)return
@@ -53,7 +53,40 @@ export function compagnons(T,rig,k){
     let t=String(texte).slice(0,90);if(t.length>30){const m=t.indexOf(' · ',12),i=m>0&&m<46?m:t.lastIndexOf(' ',Math.ceil(t.length/2)+4);if(i>0)t=t.slice(0,i)+'\n'+t.slice(i).replace(/^ (· )?/,'')}
     o.bulle=k.tag(o.nom,t,0,t.includes('\n')?.27:.25,0,.62,t.includes('\n')?.13:.08,'#ffffff',null,false,'#3a2a78')
   }
+  // ---------- Les observateurs : rien que des yeux, qui clignent et se promènent ----------
+  const regards=new Map(),PAUPIERES=[0xff8fb8,0x8fd3ff,0xa7e88f,0xffd166,0xc9a5ff,0xffab7a]
+  /* place : où se trouve, chez moi, le repère de celui qui diffuse. */
+  function voirYeux(liste,place){
+    const vus=new Set()
+    for(const r of (Array.isArray(liste)?liste:[]).slice(0,8)){
+      if(typeof r?.id!=='string'||!Array.isArray(r.p))continue
+      vus.add(r.id);let o=regards.get(r.id)
+      if(!o){
+        const g=k.group(k.props),t=k.group(g),c=PAUPIERES[(r.c|0)%6]||PAUPIERES[0],paup=[]
+        for(const s of [-1,1]){k.orb(t,0xffffff,s*.052,0,0,1).scale.set(.047,.056,.04);k.orb(t,0x1b1030,s*.049,-.004,-.028,1).scale.set(.021,.025,.018);k.orb(t,0xffffff,s*.049-.007,.008,-.043,.0065);const p=k.orb(t,c,s*.052,0,0,1);p.scale.set(.05,.059,.044);paup.push(p)}
+        o={g,t,paup,file:[],de:null,vers:null,u:1,clin:1+Math.random()*3,neuf:true};g.visible=false;regards.set(r.id,o)
+      }
+      o.g.position.set(place?.x||0,place?.y||0,place?.z||0);o.g.rotation.y=place?.r||0;o.parti=0
+      for(const p of r.p)if(Array.isArray(p)&&p.length===7&&p.every(Number.isFinite))o.file.push({p:new T.Vector3(p[0]/1000,p[1]/1000,p[2]/1000).clampLength(0,8),q:new T.Quaternion(p[3],p[4],p[5],p[6]).normalize()})
+      if(o.file.length>24)o.file.splice(0,o.file.length-12)
+    }
+    for(const [id,o] of regards)if(!vus.has(id)){o.g.removeFromParent();regards.delete(id)}
+  }
+  function promener(dt){
+    for(const o of regards.values()){
+      o.u+=dt*8*(o.file.length>12?1.4:1)
+      while(o.u>=1&&o.file.length){o.de=o.vers||o.file[0];o.vers=o.file.shift();o.u-=1}
+      if(!o.vers)continue
+      if(o.neuf){o.neuf=false;o.g.visible=true;o.t.position.copy(o.vers.p)}
+      const u=Math.min(1,Math.max(0,o.u)),e=1-Math.exp(-10*dt);a.copy(o.de.p).lerp(o.vers.p,u);o.t.position.lerp(a,e);q.copy(o.de.q).slerp(o.vers.q,u);o.t.quaternion.slerp(q,e)
+      o.clin-=dt;if(o.clin<-.16)o.clin=1.5+Math.random()*4
+      const f=o.clin<0?1:0;for(const p of o.paup){p.position.y=f?0:.034;p.position.z=f?-.006:.008;p.scale.y=f?.06:.036}
+    }
+  }
+  /* Ce qu'il faut envoyer pour qu'un observateur voie les mêmes personnes que moi. */
+  const places=()=>[...tous.values()].map(o=>[o.animal,Math.round(o.g.position.x*1000),Math.round(o.g.position.z*1000),Math.round(o.g.rotation.y*1000),o.temps-o.recu<1.5?o.brut:null,o.texte])
   function tick(dt,oeil){
+    promener(dt)
     const e=1-Math.exp(-18*dt)
     for(const o of tous.values()){
       o.temps+=dt;const muet=o.temps-o.recu>1.5
@@ -75,11 +108,11 @@ export function compagnons(T,rig,k){
       o.os.instanceMatrix.needsUpdate=o.boules.instanceMatrix.needsUpdate=true
     }
   }
-  return {tous,poser,placer,bulle,objet,tick,
+  return {voirYeux,places,get nombreYeux(){return regards.size},tous,poser,placer,bulle,objet,tick,
     maj(membres){
       membres.forEach((m,i)=>{if(m.moi)return;const o=tous.get(m.id);if(o&&o.animal===m.animal&&o.couleur===COULEURS[i%4])return;const x=o&&[o.g.position.x,o.g.position.z,o.g.rotation.y,o.g.position.y];if(o)oter(o);const n=creer(m.id,m.animal,COULEURS[i%4]);if(x)placer(n,...x)})
       for(const o of [...tous.values()])if(!membres.some(m=>m.id===o.id&&!m.moi))oter(o)
     },
-    fermer(){for(const o of [...tous.values()])oter(o);capsule.dispose();boule.dispose()}
+    fermer(){voirYeux([]);for(const o of [...tous.values()])oter(o);capsule.dispose();boule.dispose()}
   }
 }

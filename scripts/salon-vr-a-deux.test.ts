@@ -3,7 +3,7 @@ import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { yesNoSchemaSqlForTests } from '../src/lib/yes-no-game/prisma-db';
 import type { RoomDb } from '../src/lib/yes-no-game/service';
-import { PARTI_MS, creerSalon, empreinteAmi, empreinteMaison, frapper, salonsProches, tour } from '../src/lib/salon-vr/service';
+import { MAX_YEUX, PARTI_MS, creerSalon, diffuser, regarder, salonsOuverts, empreinteAmi, empreinteMaison, frapper, salonsProches, tour } from '../src/lib/salon-vr/service';
 
 async function base(): Promise<RoomDb> {
   const pg = new PGlite();
@@ -66,4 +66,37 @@ test('l’adresse de la maison reste une empreinte, et l’IPv6 se compare par r
   const e = (ip: string | null) => empreinteMaison(ip, 's');
   assert.equal(e(null), ''); assert.notEqual(e('1.2.3.4'), e('1.2.3.5')); assert.ok(!e('1.2.3.4').includes('1.2'));
   assert.equal(e('2607:fa49:1:2::5'), e('2607:fa49:1:2:aaaa:bbbb:cccc:dddd')); assert.notEqual(e('2607:fa49:1:2::5'), e('2607:fa49:1:3::5'));
+});
+
+test('regarder : la partie et les yeux passent, jamais le code ni les jetons', async () => {
+  const db = await base();
+  const a = await creerSalon(db, { ami: A, animal: 'ours', public: true }, 'maison1');
+  await tour(db, a.salon.code, a.jeton, { jeu: 'chess' });
+  const [o] = await salonsOuverts(db, B);
+  assert.deepEqual([o.animaux, o.jeu, o.yeux], [['ours'], 'chess', 0]);
+  assert.ok(!JSON.stringify(o).includes(a.salon.code)); assert.deepEqual(await salonsOuverts(db, A), [], 'pas le sien');
+  assert.deepEqual((await diffuser(db, a.salon.code, a.jeton, { n: 8, cle: true, d: 'AAAA' })), { yeux: [] }, 'personne ne regarde : rien ne part');
+  type R = { paquets: { n: number }[]; yeux: { p: number[][] }[] };
+  let r = await regarder(db, { vitrine: o.vitrine, ami: B, depuis: -1, oeil: [[1, 2, 3, 0, 0, 0, 1000], ['x'], [1e9, 0, 0, 0, 0, 0, 0]] }) as R;
+  assert.equal(r.paquets.length, 0);
+  assert.deepEqual((await diffuser(db, a.salon.code, a.jeton, { n: 8, cle: true, d: 'AAAA' })).yeux[0].p, [[1, 2, 3, 0, 0, 0, 1000]]);
+  for (let n = 9; n < 60; n += 1) await diffuser(db, a.salon.code, a.jeton, { n, cle: n % 8 === 0, d: 'BBBB' });
+  r = await regarder(db, { vitrine: o.vitrine, ami: B, depuis: 57 }) as R; assert.deepEqual(r.paquets.map((p) => p.n), [58, 59]);
+  r = await regarder(db, { vitrine: o.vitrine, ami: C, depuis: -1 }) as R; assert.deepEqual(r.paquets.map((p) => p.n), [56, 57, 58, 59], 'le nouveau part de la dernière table entière');
+  assert.equal(r.yeux.length, 1, 'il voit les autres yeux, pas les siens'); assert.ok(!JSON.stringify(r).includes(a.salon.code));
+  assert.equal(((await tour(db, a.salon.code, a.jeton, {})) as unknown as { salon: { yeux: number } }).salon.yeux, 2);
+  await regarder(db, { vitrine: o.vitrine, ami: C, partir: true });
+  await assert.rejects(diffuser(db, a.salon.code, 'z'.repeat(32), { n: 60, d: 'AAAA' }), /ouvert aux regards/);
+  await assert.rejects(diffuser(db, a.salon.code, a.jeton, { n: 60, d: '<script>' }), /invalide/);
+});
+test('l’hôte ferme les regards : plus de liste, plus d’image, et les places sont comptées', async () => {
+  const db = await base(), t = Date.now();
+  const a = await creerSalon(db, { ami: A, public: true }, '');
+  const v = (await salonsOuverts(db, B))[0].vitrine;
+  for (let i = 0; i < MAX_YEUX; i += 1) await regarder(db, { vitrine: v, ami: String.fromCharCode(98 + i).repeat(24) });
+  await assert.rejects(regarder(db, { vitrine: v, ami: 'y'.repeat(24) }), /beaucoup d’yeux/);
+  assert.deepEqual(await salonsOuverts(db, B, t + 40_000), [], 'un hôte muet n’est plus proposé');
+  await tour(db, a.salon.code, a.jeton, { public: false });
+  assert.deepEqual(await salonsOuverts(db, B), []); await assert.rejects(regarder(db, { vitrine: v, ami: B }), /plus ouverte/);
+  const ferme = await creerSalon(db, { ami: C }, ''); assert.equal(ferme.salon.public, false, 'fermé si le casque ne dit rien');
 });
