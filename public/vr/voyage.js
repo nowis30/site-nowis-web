@@ -170,7 +170,7 @@ function menteur(k){
   // Ici « 0 » est toujours moi. Sur le fil, les chaises gardent leur vrai numéro.
   const D=k.duo,ici=c=>D?(c-D.moi+3)%3:c,vrai=l=>D?(l+D.moi)%3:l,ami=l=>!!D&&l>0&&vrai(l)<D.n&&D.present(vrai(l)),chef=()=>!D||D.arbitre
   if(D){
-    D.asseoir(s=>{const l=ici(s);return l===1?[.62,-1.35,Math.PI-.42]:[-.62,-1.35,Math.PI+.42]})
+    D.asseoir(s=>{const l=ici(s);return l===1?[-.55,-1.3,Math.PI+.42]:[.55,-1.3,Math.PI-.42]})
     for(const l of [1,2])if(vrai(l)<D.n){J[l].nom=D.nom(vrai(l));J[l].g.visible=false}else J[l].nom='Le robot'
     D.sur('carte',(b,qui)=>{const l=ici(qui);if(!chef()||tour!==l||phase!=='jouer'||fini)return;const i=J[l].main.indexOf(b);if(i<0)return;J[l].main.splice(i,1);deposer(l,b);mot=J[l].nom+' dit : '+NOM[B[annonce]]})
     D.sur('accuse',(x,qui)=>{if(chef())accuser(ici(qui))})
