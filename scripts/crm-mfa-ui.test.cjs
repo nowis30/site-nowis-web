@@ -4,14 +4,15 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 
-function loginUi(replies) {
+function loginUi(replies, search = '') {
   const states = ['admin@example.test', 'TestStaffPassword1'], navigation = [], requests = [];
-  let cursor = 0;
+  let cursor = 0, mounted = false;
   const code = ts.transpileModule(fs.readFileSync('src/app/crm/login/page.tsx', 'utf8'), { compilerOptions: {
     jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true,
   } }).outputText;
   const exported = {}, module = { exports: exported };
   vm.runInNewContext(code, { module, exports: exported,
+    URLSearchParams, window: { location: { search }, history: { replaceState() {} } },
     fetch: async (url, options) => {
       requests.push({ url, body: JSON.parse(options.body) });
       const reply = replies.shift();
@@ -19,7 +20,7 @@ function loginUi(replies) {
       return { ok: reply.status < 400, json: async () => reply.body };
     },
     require: name => {
-      if (name === 'react') return { useEffect: () => {}, useState: initial => {
+      if (name === 'react') return { useEffect: callback => { if (!mounted) { mounted = true; callback(); } }, useState: initial => {
         const index = cursor++;
         if (!(index in states)) states[index] = initial;
         return [states[index], value => { states[index] = value; }];
@@ -76,4 +77,24 @@ test('CRM delivery failure leaves the login form visible without navigation or a
   assert.deepEqual(ui.navigation, []);
   assert.match(ui.text(ui.render()), /momentanément indisponible/);
   assert.equal(ui.find(ui.render(), node => node.type === 'input' && node.props.autoComplete === 'one-time-code'), null);
+});
+
+test('Google email challenge points to work inbox only and preserves the existing OTP form', () => {
+  for (const channel of ['email', 'sms']) {
+    const ui = loginUi([], '?google=' + channel);
+    ui.render();
+    const page = ui.render();
+    const link = ui.find(page, n => n.props?.href === 'https://privateemail.com/');
+    assert.equal(Boolean(link), channel === 'email');
+    if (link) {
+      assert.match(ui.text(page), /@nowis\.store/);
+      assert.equal(link.props.target, '_blank');
+      assert.match(link.props.rel, /noreferrer/);
+    }
+    assert.ok(ui.find(page, n => n.props?.autoComplete === 'one-time-code'));
+    assert.ok(ui.find(page, n => n.props?.href === '/api/crm/auth/google/start'));
+    assert.equal(ui.requests.length, 0);
+    ui.find(page, n => n.props?.type === 'button').props.onClick();
+    assert.equal(ui.find(ui.render(), n => n.props?.href === 'https://privateemail.com/'), null);
+  }
 });
