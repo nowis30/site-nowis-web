@@ -15,6 +15,7 @@ const staticPages = [
   { path: '/communaute-ia', priority: 0.9 },
   { path: '/immobilier', priority: 0.85 },
   { path: '/jeux/mecafab', priority: 0.8 },
+  { path: '/jeux/smash-50', priority: 0.8 },
   { path: '/creations', priority: 0.85 },
   { path: '/portfolio', priority: 0.85 },
   { path: '/jeux', priority: 0.95 },

@@ -1,0 +1,77 @@
+/* Smash 50 : le menu est une table de ping-pong vue d'en haut. */
+@font-face{font-family:"Bowlby One";src:url(titre.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Barlow;font-weight:600;src:url(barlow-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Barlow;font-weight:700;src:url(barlow-700.woff2) format("woff2");font-display:swap}
+:root{--table:#0f5a45;--creux:#0a3b2e;--ligne:#f7f2e4;--encre:#17231e;--rouge:#d7263d;--noir:#1b1c22;--balle:#ff9d1e;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--creux);color:#fff;font:600 16px/1.35 Barlow,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible{outline:4px solid #ffd23f;outline-offset:2px}
+[hidden]{display:none!important}
+#vue{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#charge{position:fixed;inset:0;display:grid;place-items:center;background:var(--table);font:40px "Bowlby One",sans-serif}
+
+#hud{position:fixed;inset:0 0 auto;padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+#hud>*{pointer-events:auto}
+#sortie{color:#fff;text-decoration:none;font-weight:700;background:#14161ccc;padding:11px 16px;border-radius:22px}
+#pointage,#pause{display:none}
+[data-jeu]:not([data-jeu=""]) #sortie{display:none}
+[data-jeu]:not([data-jeu=""]) #pause{display:flex}
+[data-jeu]:not([data-jeu=""]) #pointage{display:grid}
+#pause{width:48px;height:48px;border-radius:24px;background:#14161ccc;align-items:center;justify-content:center;gap:6px;position:absolute;right:calc(12px + env(safe-area-inset-right))}
+#pause i{width:6px;height:18px;background:#fff;border-radius:2px}
+#pointage{margin:0 auto;grid-template-columns:auto auto;gap:4px;background:#14161c;padding:6px;border-radius:12px;pointer-events:none}
+#pointage div{display:flex;flex-direction:column;align-items:center;width:104px;position:relative}
+#lui{flex-direction:column-reverse!important}
+#pointage b{font:44px/62px "Bowlby One",sans-serif;width:88px;text-align:center;border-radius:6px;background:linear-gradient(#0000 49%,#0006 49% 51%,#0000 51%),var(--rouge)}
+#lui b{background:linear-gradient(#0000 49%,#0008 49% 51%,#0000 51%),#3a3c47}
+#pointage span{font-size:13px;font-weight:700;line-height:20px;max-width:104px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sert::after{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:var(--balle);bottom:6px;right:14px}
+#moi.sert::after{right:auto;left:14px}
+#pointage p{grid-column:1/-1;margin:0;text-align:center;font-size:13px;color:#ffd23f}
+.tourne b{animation:tourne .3s}
+@keyframes tourne{from{transform:rotateX(80deg)}}
+#annonce{position:fixed;left:0;right:0;top:27%;text-align:center;pointer-events:none;opacity:0;padding:0 16px}
+#annonce.va{opacity:1;animation:tombe .28s cubic-bezier(.2,1.6,.5,1)}
+#annonce b{display:block;font:clamp(28px,8.5vw,56px)/1.05 "Bowlby One",sans-serif;color:#ffd23f;-webkit-text-stroke:8px #14161c;paint-order:stroke fill;text-wrap:balance}
+#annonce span{display:inline-block;margin-top:8px;font-size:17px;font-weight:700;background:#14161ce6;border-radius:8px;padding:5px 12px;text-wrap:balance}
+#annonce span:empty{display:none}
+@keyframes tombe{from{transform:translateY(-30px) scale(.8);opacity:0}}
+#conseil{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,440px);background:var(--ligne);color:var(--encre);padding:12px 16px;border-radius:12px;text-align:center;pointer-events:none}
+
+#panneau{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--table);padding:calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(14px + env(safe-area-inset-left))}
+#panneau::before{content:"";position:absolute;inset:5px;border:3px solid var(--ligne);opacity:.9;pointer-events:none;border-radius:3px}
+/* Marge de 6 px voulue : un panneau opaque pleine largeur fait disparaître la 3D dans certains Chrome. */
+#panneau.accueil,#panneau.fin{inset:auto 6px 6px;max-height:78%;border-radius:4px;padding-bottom:max(6px,env(safe-area-inset-bottom))}
+#panneau header{display:flex;align-items:center;gap:12px;padding:4px 6px 10px}
+.titres{flex:1}
+h1{font:400 clamp(21px,6vw,30px)/1.08 "Bowlby One",sans-serif;margin:0;text-wrap:balance}
+.accueil h1{font-size:clamp(30px,9.5vw,44px)}
+header p{margin:3px 0 0;font-size:15px;color:#d5eadf}
+.retour{flex:none;width:46px;height:46px;border-radius:12px;background:var(--creux);font:30px/40px "Bowlby One",sans-serif}
+.argent{flex:none;background:var(--balle);color:#1b1206;font:17px/38px "Bowlby One",sans-serif;padding:0 14px;border-radius:19px;white-space:nowrap}
+#panneau nav{display:flex;gap:6px;padding:0 6px 10px}
+#panneau nav button{flex:1;min-height:44px;border-radius:8px;background:var(--creux);font-weight:700;font-size:15px;padding:0 2px}
+#panneau nav .on{background:var(--ligne);color:var(--encre)}
+#liste{flex:1;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;grid-auto-rows:max-content;align-content:start;padding:2px 6px 20px;touch-action:pan-y;scrollbar-width:thin}
+.item{display:flex;align-items:center;gap:10px;text-align:left;min-height:58px;padding:9px 14px;border-radius:10px;background:var(--ligne);color:var(--encre);width:100%}
+button.item:active{transform:translateY(2px)}
+button.item:disabled{opacity:.5;cursor:default}
+.item.rouge{background:var(--rouge);color:#fff}.item.noir{background:var(--noir);color:#fff}.item.or{background:var(--balle);color:#1b1206}.item.vert{background:#cfe8d5;color:#123c2e}
+.item canvas{width:58px;height:58px;flex:none;margin:-4px 0 -4px -6px}
+.txt{flex:1}
+.item strong{display:block;font-size:18px;font-weight:700;line-height:1.2}
+.item small{display:block;text-wrap:pretty;font-size:14.5px;line-height:1.28;margin-top:2px}
+.item em{font-style:normal;font-weight:700;white-space:nowrap;flex:none}
+.pyr{width:100%;max-width:620px;margin:0 auto;display:block}
+.accueil #liste{grid-template-columns:repeat(2,minmax(0,1fr))}
+.accueil .rouge,.accueil .noir,.accueil .or{grid-column:1/-1}
+.accueil .item small{font-size:14px}
+@media (min-width:760px){
+  #panneau,#panneau.accueil,#panneau.fin{inset:0 auto 0 0;width:min(480px,56vw);max-height:none}
+}
+@media (orientation:landscape) and (max-height:520px){
+  #panneau,#panneau.accueil,#panneau.fin{inset:0 auto 0 0;width:58vw;max-height:none}
+  #pointage b{font-size:26px;line-height:34px;width:64px}#pointage div{width:84px}#annonce{top:34%}#pointage{margin:0}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

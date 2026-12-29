@@ -39,6 +39,22 @@ type FeaturedGame = {
 
 const featuredGames: FeaturedGame[] = [
   {
+    slug: 'smash-50',
+    name: 'Smash 50',
+    eyebrow: 'Ping-pong 3D · Casque VR',
+    description:
+      'Bats 50 adversaires de plus en plus forts dans des tournois en pyramide et gagne de l’argent pour t’équiper. En mode arcade, joue avec une poêle à frire et un canard de bain. Sur cellulaire, ordinateur ou casque VR.',
+    href: '/jeux/smash-50',
+    cta: 'Jouer à Smash 50',
+    image: '/jeux/smash-50/icone.png',
+    staticDocument: true,
+    border: 'border-orange-300/25 hover:border-orange-200/55',
+    glow: 'from-emerald-500/25 via-orange-400/10 to-transparent',
+    iconStyle: 'border-orange-200/30 bg-emerald-300/15 text-orange-100',
+    badgeStyle: 'border-orange-200/20 bg-orange-300/10 text-orange-100',
+    buttonStyle: 'bg-orange-300 text-orange-950 hover:bg-orange-200',
+  },
+  {
     slug: 'terre',
     name: 'La Terre',
     eyebrow: 'Monde 3D partagé · Casque VR',

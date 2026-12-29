@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#0f5a45"><title>Smash 50 – Ping-pong 3D et VR | NOWIS</title>
+<script defer src="/nowis-audience.js"></script>
+<meta name="description" content="Cinquante adversaires, quinze tournois en pyramide et un mode arcade complètement niaiseux. Un jeu de ping-pong 3D gratuit sur cellulaire, ordinateur ou casque VR.">
+<link rel="canonical" href="https://nowis.store/jeux/smash-50">
+<link rel="icon" type="image/png" href="/jeux/smash-50/icone.png"><link rel="apple-touch-icon" href="/jeux/smash-50/icone.png">
+<meta property="og:title" content="Smash 50 – Ping-pong 3D et VR"><meta property="og:image" content="https://nowis.store/jeux/smash-50/icone.png">
+<link rel="stylesheet" href="/jeux/smash-50/style.css"></head>
+<body>
+<canvas id="vue" aria-label="Table de ping-pong en trois dimensions"></canvas>
+<div id="hud">
+  <a href="/jeux" id="sortie" aria-label="Retour aux jeux NOWIS">Jeux NOWIS</a>
+  <div id="pointage" role="status"><div id="moi"><span>Toi</span><b>0</b></div><div id="lui"><b>0</b><span></span></div><p id="info"></p></div>
+  <button id="pause" aria-label="Pause"><i></i><i></i></button>
+</div>
+<div id="annonce" aria-live="polite"></div>
+<div id="conseil" role="status" hidden></div>
+<section id="panneau" hidden></section>
+<div id="charge">Smash 50</div>
+<noscript>Ce jeu a besoin de JavaScript.</noscript>
+<script type="module" src="/jeux/smash-50/app.js"></script>
+</body></html>

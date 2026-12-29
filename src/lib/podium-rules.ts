@@ -11,6 +11,7 @@ const rules = new Map<string, [string, number]>([
   ['terre', ['Défis des habitants · /100', 100]],
   ['mecafab', ['Plans terminés', 36]],
   ['snatcher', ['Défi 60 s · étoiles', 600]],
+  ['smash-50', ['Joueurs battus · /50', 50]],
   ['combien-de-oui', ['Points par partie', 60]],
   ['parchesi', ['Victoire · moins de tours', 10000]],
   ['riposte', ['Points par morceau', 5000000]],

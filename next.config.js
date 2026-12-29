@@ -89,6 +89,7 @@ const nextConfig = {
     return [
       { source: '/jeux/mecafab', destination: '/jeux/mecafab/index.html' },
       { source: '/jeux/snatcher', destination: '/jeux/snatcher/index.html' },
+      { source: '/jeux/smash-50', destination: '/jeux/smash-50/index.html' },
       // La Terre : monde 3D autonome (une page et ses corps 3D).
       { source: '/terre', destination: '/terre/index.html' },
       ...radioTracks.filter((track) => track.src.startsWith('/audio/nowis-radio-suno/')).map((track) => ({
