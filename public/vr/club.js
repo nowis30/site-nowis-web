@@ -7,7 +7,7 @@ const get = async name => {
   return response.json()
 }
 const icons = id => '/vr/art/' + id + '.webp'
-const thumbnail = item => item.duration ? 'https://i.ytimg.com/vi/' + item.id + '/mqdefault.jpg' : icons(item.id)
+const thumbnail = item => item.duration ? 'https://i.ytimg.com/vi/' + item.id + (item.posterFrame===2?'/mq2.jpg':'/mqdefault.jpg') : icons(item.id)
 const gameURL = id => {
   if (id==='terre') return '/terre'
   if (['village','poker','heritier','riposte'].includes(id)) return '/api/jeux/lancer?jeu='+id
@@ -158,7 +158,7 @@ function render() {
     return button
   }))
   if(isVideo) {
-    for(const [text,href] of [['Discographie ↗','/musique'],['L’amour de Nowis ↗','/album'],['La chaîne ↗','https://www.youtube.com/@nowis30/videos']]){
+    for(const [text,href] of [['Discographie →','/musique'],['L’amour de Nowis →','/album'],['La chaîne →','https://www.youtube.com/@nowis30/videos']]){
       const a=make('a',text);a.href=href;a.className='outline';$('options').append(a)
     }
   }

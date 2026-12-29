@@ -174,7 +174,7 @@ export async function enterRoom(session,state,data) {
           },meaning?null:data.icons('tarot'))
         })
         button(-.64,-.93,1.16,'Nouveau tirage',()=>{data.shuffle();update()})
-        button(.64,-.93,1.16,'Oracle complet ↗',()=>leave({url:'/tarot'}))
+        button(.64,-.93,1.16,'Oracle complet →',()=>leave({url:'/tarot'}))
       } else {
         const clips=state.room==='clips'
         lastPage=Math.max(0,Math.ceil(state.items.length/8)-1)
@@ -187,7 +187,7 @@ export async function enterRoom(session,state,data) {
         button(-1.12,-.965,.76,'← Avant',()=>move(-1))
         label((clips?'YouTube':'Arcade')+'   '+(state.page+1)+' / '+(lastPage+1),-.965,1.24)
         button(1.12,-.965,.76,'Après →',()=>move(1))
-        if(clips)button(0,-1.23,1.24,'Discographie ↗',()=>leave({url:'/musique'}))
+        if(clips)button(0,-1.23,1.24,'Discographie →',()=>leave({url:'/musique'}))
       }
     }
 

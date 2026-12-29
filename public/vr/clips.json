@@ -44,25 +44,29 @@
       "id": "hkE_O3JqJs0",
       "title": "Joue encore, Yvon",
       "duration": "4:29",
-      "short": false
+      "short": false,
+      "posterFrame": 2
     },
     {
       "id": "NDDclVSIvQw",
       "title": "Es-tu prêt à transformer ta vie ?",
       "duration": "3:31",
-      "short": false
+      "short": false,
+      "posterFrame": 2
     },
     {
       "id": "xPurPmvyAF4",
       "title": "À soir avec mes chums (Mon cœur est magané, mais il bat encore) | Chanson québécoise",
       "duration": "4:34",
-      "short": false
+      "short": false,
+      "posterFrame": 2
     },
     {
       "id": "S0zY5BgE7gY",
       "title": "Sous la lumière artificielle",
       "duration": "5:14",
-      "short": false
+      "short": false,
+      "posterFrame": 2
     },
     {
       "id": "U2VI-Jd0AN8",
@@ -74,7 +78,8 @@
       "id": "Klgou6ZpRO0",
       "title": "Le feu dans mes rêves",
       "duration": "3:04",
-      "short": false
+      "short": false,
+      "posterFrame": 2
     },
     {
       "id": "MuH9CheYGEU",
