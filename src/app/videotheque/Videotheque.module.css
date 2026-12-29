@@ -23,8 +23,11 @@
 .library .count { font-weight: 650; margin: 22px 0 15px; color: #694d3d; }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 20px; }
 .library .clip { text-align: left; align-self: start; padding: 0; background: transparent; color: var(--ink); border: none; border-radius: 14px; }
-.cover { position: relative; display: block; aspect-ratio: 16/9; background: #221429 center/cover; border-radius: 14px; overflow: hidden; box-shadow: 0 5px 15px #31172018; }
-.time { position: absolute; bottom: 10%; right: 5%; background: #110b16cf; color: white; padding: 2px 7px; font-size: .8rem; border-radius: 5px; }
+.cover { position: relative; display: block; aspect-ratio: 16/9; background: linear-gradient(115deg,#4d253e,#1d1c35); border-radius: 14px; overflow: hidden; box-shadow: 0 5px 15px #31172018; }
+.still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.play { display: grid; place-items: center; padding-left: 2px; position: absolute; bottom: 8%; left: 5%; border: 1px solid #ffffffa8; background: #100b16aa; color: white; border-radius: 50%; width: clamp(26px, 3vw, 36px); aspect-ratio: 1; }
+.clip:hover .play, .clip:focus-visible .play { background: var(--rust); }
+.time { position: absolute; bottom: 8%; right: 5%; background: #110b16cf; color: white; padding: 2px 7px; font-size: .8rem; border-radius: 5px; }
 .clip strong { display: block; margin-top: 10px; font-size: 1.03rem; line-height: 1.35; overflow-wrap: anywhere; }
 .library .clip:hover, .library .clip:focus-visible { color: var(--rust); }
 .library .more:hover { background: var(--rust); color: white; }

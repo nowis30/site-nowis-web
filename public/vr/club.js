@@ -1,6 +1,6 @@
 import { enterRoom } from './room.js?v=9'
 import {reveiller} from './sons.js'
-import {collection,sleeve,mountFilm} from './library.mjs'
+import {collection,sleeve,mountFilm} from './library.mjs?v=10'
 import {films} from './cinema.js'
 const local=[]
 const requested=new URLSearchParams(location.search).get('jeu')

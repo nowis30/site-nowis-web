@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Play, Search, X } from 'lucide-react';
 import { useRadio } from '@/components/radio/RadioProvider';
 import { collection, mountFilm, sleeve } from '../../../public/vr/library.mjs';
 import { films } from '../../../public/vr/cinema.js';
@@ -19,9 +19,11 @@ async function read(url: string, signal: AbortSignal) {
 }
 
 const Cover = memo(function Cover({ clip }: { clip: Clip }) {
-  // Same local artwork as the cinema. No video is fetched until playback.
   return (
-    <span className={styles.cover} style={{ backgroundImage: 'url(' + sleeve(clip) + ')' }}>
+    <span className={styles.cover}>
+      <img className={styles.still} src={sleeve(clip)} width={640} height={360} alt=""
+        loading="lazy" decoding="async" onError={event => { event.currentTarget.hidden = true; }} />
+      <span className={styles.play} aria-hidden="true"><Play size={15} fill="currentColor" /></span>
       {clip.duration && <span className={styles.time}>{clip.duration}</span>}
     </span>
   );
