@@ -51,4 +51,13 @@ test('Une chanson avec version 360 recréée offre le choix VR 360 ou 2D origina
   assert.equal(clips.length, 1)
   assert.equal(clips[0].video, '/api/vr/cinema?id=n8LPysVfMog')
   assert.equal(clips[0].vr360, '/api/vr/cinema?id=nowis360001')
+  // Les trois chansons recréées sont déclarées.
+  assert.deepEqual(Object.keys(vr360Versions).sort(),
+    ['BJeLpZptHlU', 'XSieRmVdeIw', 'n8LPysVfMog'])
+  // Lutins : seule la version 360 est publiée, le 2D retombe sur YouTube.
+  clips = collection([{id: 'BJeLpZptHlU', title: 'Les farces des lutins du Pôle Nord'}],
+    ['nowis360003'], [])
+  assert.equal(clips.length, 1)
+  assert.equal(clips[0].vr360, '/api/vr/cinema?id=nowis360003')
+  assert.equal(clips[0].youtube, 'BJeLpZptHlU')
 })

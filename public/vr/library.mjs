@@ -4,14 +4,21 @@
 // Add one line here (and the matching cinema-imports entry) per new song.
 export const vr360Versions = {
   'n8LPysVfMog': 'nowis360001', // Un plaster sur l’âme
+  'XSieRmVdeIw': 'nowis360002', // J'ai cru à nous
+  'BJeLpZptHlU': 'nowis360003', // Les farces des lutins du Pôle Nord
 }
 
 // Only server-confirmed MP4s and the original in-house films are playable.
 export function collection(catalog, ids, originals) {
   const available = new Set(ids)
   const variants = new Set(Object.values(vr360Versions))
-  const published = catalog.filter(v=>available.has(v.id) && !variants.has(v.id)).map(v=>({
-    ...v, immersive:true, video:'/api/vr/cinema?id='+encodeURIComponent(v.id),
+  // A song appears when its 2D clip is published, or when only its recreated
+  // 360 version is (the 2D choice then falls back to the YouTube original).
+  const published = catalog.filter(v=>!variants.has(v.id) &&
+    (available.has(v.id) || (vr360Versions[v.id] && available.has(vr360Versions[v.id])))).map(v=>({
+    ...v, immersive:true,
+    video:available.has(v.id) ? '/api/vr/cinema?id='+encodeURIComponent(v.id) : '',
+    ...(available.has(v.id) ? {} : {youtube:v.id}),
     ...(vr360Versions[v.id] && available.has(vr360Versions[v.id])
       ? {vr360:'/api/vr/cinema?id='+encodeURIComponent(vr360Versions[v.id])} : {})
   }))
@@ -28,6 +35,14 @@ export function sleeve(item) {
 // mode '360' plays the recreated equirectangular version when one exists;
 // the spherical metadata lets headset browsers offer their 360 player.
 export function mountFilm(host,item,mode='2d') {
+  if(mode!=='360' && !item.video && item.youtube){
+    const frame=document.createElement('iframe')
+    frame.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(item.youtube)+'?autoplay=1&rel=0'
+    frame.title=item.title;frame.allow='autoplay; encrypted-media; fullscreen'
+    frame.allowFullscreen=true;frame.style.cssText='width:100%;aspect-ratio:16/9;border:0'
+    host.replaceChildren(frame)
+    return ()=>host.replaceChildren()
+  }
   const movie=document.createElement('video')
   movie.controls=true;movie.playsInline=true;movie.preload='metadata'
   movie.setAttribute('aria-label',item.title)
