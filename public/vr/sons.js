@@ -107,3 +107,14 @@ export function bruit(nom,force=.5,x=0){
   dernier=n
   B[nom](sortie(x*1.2),Math.max(0,Math.min(1,force)))
 }
+// Une voix lit les consignes et les questions, quand le navigateur en a une : pratique avant de savoir lire.
+export function dire(texte){
+  const s=globalThis.speechSynthesis
+  if(!s||!globalThis.SpeechSynthesisUtterance||!A)return
+  try{
+    s.cancel();const u=new SpeechSynthesisUtterance(texte);u.lang='fr-CA';u.rate=.95;u.pitch=1.15
+    const v=s.getVoices().filter(v=>v.lang?.startsWith('fr'));u.voice=v.find(v=>/CA/.test(v.lang))||v[0]||null
+    s.speak(u)
+  }catch{/* sans voix, le texte reste affiché */}
+}
+export function taire(){try{globalThis.speechSynthesis?.cancel()}catch{/* rien à arrêter */}}

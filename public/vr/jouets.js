@@ -171,7 +171,8 @@ export function jouets(k,{gravite=9.82}={}){
         else if(!h.ferme)lacher(h)
         continue
       }
-      const j=proche(h.p,.05)
+      let j=proche(h.p,.05)
+      if(serre&&!j&&h.nue&&h.pres&&liste.includes(h.pres)&&!h.pres.main)j=h.pres
       if(j!==h.pres){h.pres=j;if(j&&!j.main)k.mains.sentir(h,.1,14)}
       // On peut fermer la main un peu trop tôt et attraper au vol quand même.
       if(j&&h.ferme&&temps-(h.serre??-9)<(j.vole?.4:.14))prendre(j,h)

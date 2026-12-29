@@ -1,6 +1,7 @@
 // Frapper, trancher, attraper, chatouiller : les jeux d'adresse refaits pour les mains.
 import {pick,colors} from './kit.js'
 import {jouets,visage,confettis} from './jouets.js'
+import {tombe} from './prises.js'
 import {bruit} from './sons.js'
 const borne=(n,a,b)=>Math.max(a,Math.min(b,n)),au=(a,b)=>a+Math.random()*(b-a)
 export function adresse(k,id){
@@ -406,9 +407,9 @@ function tambours(k){
     bras.forEach((b,i)=>{b.leve=(b.leve||0)*Math.exp(-6*dt);b.secoue=(b.secoue||0)*Math.exp(-2*dt);b.rotation.x=-1.9*b.leve-.4;b.rotation.z=(i?1:-1)*(.35+Math.sin(k.time*18)*b.secoue)});singe.position.y=-.2+Math.abs(Math.sin(k.time*2.6))*.012;singe.rotation.z=Math.sin(k.time*1.3)*.05
     for(const h of j.mains){
       if(!h.vue){h.haut=null;continue}
-      // Le plus bas de la main : paume ou bout du doigt, comme sur un vrai djembé.
-      const p=h.pointe.y<h.p.y?h.pointe:h.p;h.haut??=[true,true,true,true]
-      L.forEach((o,i)=>{const d=Math.hypot(p.x-o.g.position.x,p.z-o.g.position.z),y=p.y-Y;if(y>.045||d>.16)h.haut[i]=true;else if(y<.018&&y>-.12&&d<.115&&h.haut[i]&&h.v.y<-.18){h.haut[i]=false;taper(o,h,borne(-h.v.y/2.2,.25,1))}})
+      // Paume ou bout du doigt, comme sur un vrai djembé.
+      h.haut??=[true,true,true,true]
+      L.forEach((o,i)=>{const c=tombe(h,o.g.position.x,o.g.position.z),d=c.d,y=c.y-Y;if(y>.045||d>.16)h.haut[i]=true;else if(y<.018&&y>-.12&&d<.115&&h.haut[i]&&h.v.y<-.18){h.haut[i]=false;taper(o,h,borne(-h.v.y/2.2,.25,1))}})
     }
     for(const o of L){o.lueur*=Math.exp(-5*dt);o.creux*=Math.exp(-14*dt);o.g.scale.set(1+o.lueur*.14,1-o.creux*.12,1+o.lueur*.14);o.g.position.y=Y+o.lueur*.02}
     k.msg(mot+' · record '+record)

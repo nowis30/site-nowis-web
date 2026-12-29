@@ -78,9 +78,10 @@ export function mains(T,rig){
     const poing=(h.plis[1]+h.plis[2]+h.plis[3])/3
     h.ferme=h.pince||poing>(h.poing?.4:.62);h.poing=!h.pince&&h.ferme
     h.force=h.ferme?1:poing;h.gachette=h.pince?1:0;h.poignee=poing
-    // Le point de prise : entre les doigts qui pincent, sinon au creux de la paume.
-    if(h.pince)h.p.copy(pouce[3]).add(index[3]).multiplyScalar(.5)
-    else h.p.copy(majeur[0]).lerp(h.poignet,.25).add(a.set(-s*taille*.38,0,0).applyQuaternion(h.q))
+    // Le point de prise glisse de la paume vers le bout des doigts dès que la main s'apprête à pincer.
+    h.p.copy(majeur[0]).lerp(h.poignet,.25).add(a.set(-s*taille*.38,0,0).applyQuaternion(h.q))
+    const vers=h.pince?1:h.poing?0:borne((.1-pouce[3].distanceTo(index[3]))/.045,0,1)*borne(1-poing*2,0,1)
+    h.p.lerp(b.copy(pouce[3]).add(index[3]).multiplyScalar(.5),vers)
     return true
   }
   const D=new T.Matrix4(),dq=new T.Quaternion(),dp=V(),ds=V()

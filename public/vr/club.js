@@ -1,4 +1,4 @@
-import { enterRoom } from './room.js?v=8'
+import { enterRoom } from './room.js?v=9'
 import {reveiller} from './sons.js'
 import {collection,sleeve,mountFilm} from './library.mjs'
 import {films} from './cinema.js'

@@ -45,7 +45,7 @@ export function kit(T,rig,mains) {
       g.font='bold '+(lines.length>1?40:68)+'px system-ui'
       lines.forEach((l,i)=>g.fillText(l,W/2,58+(i-(lines.length-1)/2)*49,W-15))
       const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace
-      labels.set(key,new T.MeshBasicMaterial({map,transparent:true,alphaTest:.18,side:T.DoubleSide}))
+      labels.set(key,new T.MeshBasicMaterial({map,transparent:true,alphaTest:.18,side:T.DoubleSide,forceSinglePass:true}))
     }
     if(!shapes.has('label'))shapes.set('label',new T.PlaneGeometry())
     const m=new T.Mesh(shapes.get('label'),labels.get(key))
@@ -57,7 +57,13 @@ export function kit(T,rig,mains) {
   function msg(value){
     if(tip?.userData.text===value)return
     tip?.removeFromParent()
-    tip=tag(ui,value,0,.32,-1.51,1.52,.104,'#101831',null,false,'#aaffef')
+    // Une consigne longue passe sur deux lignes, coupée à un point ou une espace près du milieu.
+    let lignes=value,mi=value.length/2
+    if(value.length>56){
+      let c=-1;for(const s of [' · ',' '])for(let i=value.indexOf(s);i>=0&&c<0||i>=0;i=value.indexOf(s,i+1))if(Math.abs(i-mi)<(s===' '?mi:mi*.45)&&(c<0||Math.abs(i-mi)<Math.abs(c-mi))&&!(s===' '&&c>=0&&value.startsWith(' · ',c)))c=i
+      if(c>0)lignes=value.slice(0,c)+'\n'+value.slice(c).replace(/^ (· )?/,'')
+    }
+    tip=tag(ui,lignes,0,lignes===value?.32:.3,-1.51,1.52,lignes===value?.104:.155,'#101831',null,false,'#aaffef')
     tip.userData.text=value;trim()
   }
   function trim(){

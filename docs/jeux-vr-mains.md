@@ -9,6 +9,10 @@ Page : `/vr`. Tout le code est dans `public/vr/`, sans étape de compilation.
 | Un bruit (taupe, vache, bois…) | `sons.js` : `B` |
 | Les règles et les textes d'un jeu de table (tour, Glouton, dés, hamster…) | `atelier.js` |
 | Les règles et les textes d'un jeu d'adresse (salade, taupes, arc, Pistache…) | `adresse.js` |
+| Bonbons, briques, tuiles, sudoku, mouffettes, cartes | `casse.js` |
+| Lettres, chiffres, quiz, machine à oui | `mots.js`, et les listes de mots et de questions dans `mots-liste.js` |
+| Planète, serpent, poule, nuages, oiseau, Menteur, village | `voyage.js` |
+| Prendre et ranger sans physique (cartes, lettres) | `prises.js` |
 | L'allure des gants, la sensibilité de la prise | `mains.js` |
 | Le poids, le rebond, le lancer, l'aide à la visée | `jouets.js` |
 | La musique de Smash 50 et de MécaFab | `ambiance.js` (elle suit le bouton de son du jeu) |

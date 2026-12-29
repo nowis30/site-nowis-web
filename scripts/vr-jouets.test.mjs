@@ -5,6 +5,8 @@ import * as T from '../public/jeux/mecafab/three.js'
 import {AIRS,composer} from '../public/vr/musique.js'
 import {kit} from '../public/vr/kit.js'
 import {jouets} from '../public/vr/jouets.js'
+import {pions} from '../public/vr/prises.js'
+import {MOTS5,BALLON,ENFANTS} from '../public/vr/mots-liste.js'
 import {bruits} from '../public/vr/sons.js'
 globalThis.document??={createElement:()=>({getContext:()=>({beginPath(){},roundRect(){},fill(){},fillText(){}})})}
 const jeux=JSON.parse(readFileSync('public/vr/games.json')).map(g=>g.id)
@@ -57,4 +59,20 @@ test('L’aide au lancer ramène une balle trop forte dans la cible',()=>{
 })
 test('Tous les bruits demandés par les jeux existent',()=>{
   for(const f of ['atelier','adresse','studio','jouets'])for(const [,n] of readFileSync('public/vr/'+f+'.js','utf8').matchAll(/bruit\('([a-z0-9]+)'\s*[,)]/g))assert.ok(bruits.includes(n),f+' : '+n)
+})
+
+for(const moteur of ['jouets','pions'])test('À mains nues, la pièce allumée est prise même si le pincement déplace la main : '+moteur,()=>{
+  const cotes=[main(0),main(1)],h=cotes[1],k=kit(T,new T.Group(),{cotes,sentir(){},vibrer(){}}),m=moteur==='jouets'?jouets(k):pions(k)
+  const avancer=s=>{for(let t=0;t<s;t+=1/72)m.tick(1/72)},g=k.group(k.props,0,-.2,-.4);k.box(g,0xffffff,0,0,0,.04,.04,.04)
+  const p=moteur==='jouets'?m.jouet(g,{masse:.1,r:.03}):m.pion(g,{r:.03})
+  h.nue=true;h.p.copy(g.position);avancer(.05);assert.equal(h.pres,p)
+  h.ferme=true;h.p.x+=.12;avancer(.05);assert.equal(h.tient,p)
+  h.p.y+=.2;avancer(.4);assert.ok(g.position.y>-.1)
+  h.ferme=false;avancer(.05);assert.ok(!h.tient)
+})
+test('Les listes de mots et de questions sont jouables',()=>{
+  const mots=Array.isArray(MOTS5)?MOTS5:MOTS5.split(' ');assert.ok(mots.length>=60);assert.equal(new Set(mots).size,mots.length)
+  for(const m of mots)assert.match(m,/^[A-Z]{5}$/)
+  for(const l of BALLON)assert.match(Array.isArray(l)?l[0]:l.mot,/^[A-Z]+$/)
+  for(const q of ENFANTS){const r=Array.isArray(q)?q.slice(1).flat():q.answers;assert.equal(new Set(r).size,r.length,String(q))}
 })

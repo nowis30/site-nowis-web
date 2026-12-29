@@ -1,33 +1,29 @@
 import {kit} from './kit.js'
 import {guide,robot} from './guide.js'
 import {chess,parch} from './royal.js'
-import {boards} from './boards.js'
-import {orbit,targets,pathGame} from './motion.js'
-import {rally,stacks,flight,toys} from './arcade.js'
-import {wordsGame,trivia,bluff} from './words.js'
+import {casse} from './casse.js'
+import {mots} from './mots.js'
+import {voyage} from './voyage.js'
 import {cinema} from './cinema.js'
 import {adresse} from './adresse.js'
 import {atelier} from './atelier.js'
 import {MONDES,mondeDe,decorer} from './decor.js'
 import {toucheur} from './mains.js'
 import * as musique from './musique.js'
-import {bruit,reglage,choisirMusique} from './sons.js'
+import {bruit,reglage,choisirMusique,taire} from './sons.js'
 const modes=new Map()
 for(const [fn,ids] of [
-  [chess,'chess'],[parch,'parchesi'],[orbit,'pac-man'],
-  [boards,'tic-tac-toe connect-four memory-card sudoku minesweeper sliding-puzzle 2048 candy-crush solitaire'],
-  [wordsGame,'wordle hangman type-number-guessing speak-number-guessing typing typing-challenge speed-typing'],
-  [trivia,'quiz combien-de-oui heritier'],[bluff,'poker'],
-  [targets,'snatcher fruit-slicer archery shape-clicker insect-catch whack-a-mole emoji-catcher'],
-  [pathGame,'snake tilting-maze crossy-road'],[rally,'ping-pong breakout'],[stacks,'tower-blocks tetris'],
-  [flight,'doodle-jump flappy-bird'],
-  // Les jeux refaits pour les mains : on prend, on lance, on frappe pour vrai.
+  [chess,'chess'],[parch,'parchesi'],
+  // Tous les jeux du salon se jouent avec les mains : on prend, on lance, on frappe, on range.
   [atelier,'tower-blocks shape-clicker memory-card connect-four tic-tac-toe dice-roll-simulator tilting-maze 2048'],
-  [adresse,'fruit-slicer whack-a-mole insect-catch emoji-catcher archery snatcher simon-says rock-paper-scissors breakout ping-pong']
+  [adresse,'fruit-slicer whack-a-mole insect-catch emoji-catcher archery snatcher simon-says rock-paper-scissors breakout ping-pong'],
+  [casse,'candy-crush tetris sliding-puzzle sudoku minesweeper solitaire'],
+  [mots,'wordle hangman speed-typing typing typing-challenge type-number-guessing speak-number-guessing quiz combien-de-oui'],
+  [voyage,'pac-man snake crossy-road doodle-jump flappy-bird poker heritier']
 ])for(const id of ids.split(' '))modes.set(id,fn)
-const refaits=new Set([...modes].filter(([,f])=>f===atelier||f===adresse).map(([id])=>id))
+const refaits=new Set([...modes].filter(([,f])=>f!==chess&&f!==parch).map(([id])=>id))
 export const supports=id=>modes.has(id)
-const names={'pac-man':'Orbite · Chasseur de cristaux','candy-crush':'Accords de perles','flappy-bird':'Portails cosmiques','doodle-jump':'Nuages électriques',tetris:'Puits de cristaux',solitaire:'Pyramide',heritier:'Défi immobilier',poker:'Duel de bluff',snatcher:'Pistache et les golems','2048':'Petits monstres','tilting-maze':'Le hamster','shape-clicker':'Glouton','tic-tac-toe':'Coussins volants',breakout:'Le goûter des souris','insect-catch':'Les lucioles','fruit-slicer':'Salade volante','tower-blocks':'La tour du frigo'}
+const names={'pac-man':'Tour de planète','candy-crush':'Berlingots','flappy-bird':'Lunettes d’aviateur','doodle-jump':'De nuage en nuage',tetris:'Les briques dansent',solitaire:'Thé au jardin',heritier:'Le petit village',poker:'Menteur !',sudoku:'Neuf nuages',minesweeper:'La mouffette dort','sliding-puzzle':'Tout glisse',snake:'Serpentin','crossy-road':'La poule voyage',wordle:'Cinq lettres',hangman:'La montgolfière','speed-typing':'Champignons chanteurs',typing:'L’alphabet en pyjama','typing-challenge':'Le tapis roulant','type-number-guessing':'Le coffre-fort','speak-number-guessing':'Le perroquet distrait',quiz:'La bonne idée','combien-de-oui':'La machine à oui',snatcher:'Pistache et les golems','2048':'Petits monstres','tilting-maze':'Le hamster','shape-clicker':'Glouton','tic-tac-toe':'Coussins volants',breakout:'Le goûter des souris','insect-catch':'Les lucioles','fruit-slicer':'Salade volante','tower-blocks':'La tour du frigo'}
 export const display=item=>names[item.id]||item.title
 export function studio(T,rig,data,update,leave,recenter,screen,mains,salle){
   let active,game,helper,theme='',old,paused=false,paysage
@@ -78,7 +74,7 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle){
     guide(helper,game?'jeu '+display(game):'accueil',talk)
   }
   function close(){
-    helper?.close();active?.close();helper=active=game=undefined;paused=false;theme='';musique.couper();musique.baisser(false);scenery()
+    helper?.close();active?.close();helper=active=game=undefined;paused=false;theme='';taire();musique.couper();musique.baisser(false);scenery()
   }
   function begin(){
     close();active=kit(T,rig,mains);recenter()
@@ -165,7 +161,7 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle){
       if(!v){h.arme=true;h.vise=null;continue}
       h.occupe=true
       if(h.vise!==v.objet){h.vise=v.objet;mains.sentir(h,.08,12,'effleure')}
-      if(v.distance<.011&&h.arme&&!h.pres&&(!h.ferme||h.pince)){h.arme=false;presser(h,v)}
+      if(v.distance<.011&&h.arme&&(!h.pres||h.pres.tape)&&(!h.ferme||h.pince)){h.arme=false;presser(h,v)}
     }
   }
   function presser(h,v){
@@ -174,7 +170,7 @@ export function studio(T,rig,data,update,leave,recenter,screen,mains,salle){
   return {
     get busy(){return !!(active||helper)},get game(){return game},
     close,launch,cinemaList,web,press,talk,
-    dispose(){close();musique.couper();bot.k.close();paysage?.fermer();lobby.close()},
+    dispose(){close();taire();musique.couper();bot.k.close();paysage?.fermer();lobby.close()},
     hit(ray){
       const group=helper?.root||active?.root
       const hits=ray.intersectObjects(group?[group,bot.g]:[bot.g],true)

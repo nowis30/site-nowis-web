@@ -1,4 +1,4 @@
-import {studio,display,supports} from './studio.js?v=8'
+import {studio,display,supports} from './studio.js?v=9'
 import {mains} from './mains.js'
 // Les textures et objets des pages précédentes sont libérés à chaque changement.
 export async function enterRoom(session,state,data) {
