@@ -11,7 +11,7 @@ type GameDetailScreenProps = {
   game: GameEntry;
 };
 
-const SOURCE_GAME_SHELL = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"></head><body></body></html>';
+const sourceGameShell = (slug: string) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><script src="/jeux/arcade-xr.js" data-game="${encodeURIComponent(slug)}"></script></head><body></body></html>`;
 const VILLAGE_URL = process.env.NEXT_PUBLIC_VILLAGE_URL || 'https://village-ia.vercel.app';
 
 export function GameDetailScreen({ game }: GameDetailScreenProps) {
@@ -61,6 +61,7 @@ export function GameDetailScreen({ game }: GameDetailScreenProps) {
             if (iframeRef.current?.contentDocument === doc) reportResult(game.slug, (event as CustomEvent<number>).detail);
           });
           initializedDocuments.current.add(doc);
+          doc.dispatchEvent(new Event('nowis:ready'));
         }
         finished = true;
         window.clearTimeout(timeout);
@@ -85,10 +86,10 @@ export function GameDetailScreen({ game }: GameDetailScreenProps) {
       <iframe
         key={`${game.slug}-${attempt}`}
         ref={iframeRef}
-        srcDoc={SOURCE_GAME_SHELL}
+        srcDoc={sourceGameShell(game.slug)}
         title={game.name}
         className="absolute inset-0 h-full w-full border-0 bg-black"
-        allow={allowMicrophone ? 'microphone' : undefined}
+        allow={allowMicrophone ? 'xr-spatial-tracking; microphone' : 'xr-spatial-tracking'}
       />
 
       {!isReady ? (

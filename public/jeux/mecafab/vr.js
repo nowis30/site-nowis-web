@@ -37,7 +37,8 @@ export async function enterXR(api){
   })
  }
  await renderer.xr.setSession(session)
- renderer.xr.setFoveation?.(.25)
+ let foveation=.25,framesSampled=0,late=0
+ renderer.xr.setFoveation?.(foveation)
  scene=new T.Scene();lights(scene);rig=new T.Group();cam=new T.PerspectiveCamera(70,1,.045,1200);rig.add(cam);scene.add(rig)
  const cv=document.createElement('canvas');cv.width=1600;cv.height=920
  const ctx=cv.getContext('2d'),tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())
@@ -360,6 +361,15 @@ export async function enterXR(api){
  else refresh()
  renderer.setAnimationLoop((t,xrFrame)=>{
  const dt=clamp((t-last)/1000,0,.09);last=t
+ // Conserver les petites pièces nettes au centre, en adaptant la périphérie.
+ if(dt>0 && dt<.09 && session.visibilityState==='visible'){
+  if(dt>1.35/(session.frameRate||72))late++
+  if(++framesSampled>=120){
+   const next=late>=8?Math.min(.75,foveation+.125):late<=1?Math.max(.125,foveation-.125):foveation
+   if(next!==foveation)renderer.xr.setFoveation?.(foveation=next)
+   framesSampled=late=0
+  }
+ }
  let l,r
  const sources=[null,null]
  for(const src of session.inputSources){

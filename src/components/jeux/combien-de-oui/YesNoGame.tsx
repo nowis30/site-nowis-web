@@ -657,6 +657,16 @@ function readInitialState(): { session: Session | null; code: string } {
 
 /** Rendu uniquement dans le navigateur (voir YesNoGameLoader). */
 export function YesNoGame() {
+  useEffect(() => {
+    if (!('xr' in navigator)) return;
+    const script = document.createElement('script');
+    script.src = '/jeux/arcade-xr.js';
+    script.dataset.game = 'combien-de-oui';
+    script.dataset.transient = 'true';
+    document.head.append(script);
+    return () => script.remove();
+  }, []);
+
   const [initial] = useState(readInitialState);
   const [session, setSession] = useState<Session | null>(initial.session);
   const [room, setRoom] = useState<RoomView | null>(null);

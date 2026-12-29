@@ -13,6 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Parchési des Arcanes</title>
+<script src="/jeux/arcade-xr.js" data-game="parchesi"></script>
 <script defer src="/nowis-audience.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2195,6 +2196,9 @@ function onResize() {
 }
 addEventListener('resize', onResize);
 addEventListener('orientationchange', () => setTimeout(onResize, 250));
+const desktopScale = renderer.getPixelRatio();
+addEventListener('nowis-vr-start', () => { renderer.setPixelRatio(Math.min(desktopScale, 1.15)); onResize(); });
+addEventListener('nowis-vr-end', () => { renderer.setPixelRatio(desktopScale); onResize(); });
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; frames++;
@@ -2220,7 +2224,7 @@ function animate() {
   controls.autoRotate = camMode === 1 || !game;
   controls.update();
   scene.fog.density = 0.018 * Math.min(1, 30 / camera.position.distanceTo(controls.target));
-  if (bloomOn && composer) composer.render(); else renderer.render(scene, camera);
+  if (bloomOn && composer && !document.documentElement.dataset.nowisVr) composer.render(); else renderer.render(scene, camera);
 }
 function tweensBusy() { return tweens.length > 0; }
 function baseY(col, i) { const pl = game && game.players.find(p => p.color === col); if (!pl || !pl.pawns[i]) return 0.12; const p = pl.pawns[i].p; return p < 0 ? 0.12 : p >= E.META ? 0.42 : 0.02; }

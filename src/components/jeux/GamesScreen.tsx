@@ -291,15 +291,23 @@ export function GamesScreen() {
           </h1>
 
           <p className="mx-auto mt-5 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base sm:leading-7">
-            {featuredGames.length} grandes expériences NOWIS et {gameCatalog.length} mini-jeux rapides, colorés et pensés pour le téléphone.
+            {featuredGames.length} grandes expériences NOWIS et {gameCatalog.length} mini-jeux à découvrir sur téléphone, ordinateur ou casque VR.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 text-xs font-bold text-slate-200">
             <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-2">🎮 {featuredGames.length + gameCatalog.length} expériences</span>
             <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-2">⭐ {featuredGames.length} univers vedettes</span>
-            <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-2">📱 Téléphone d’abord</span>
+            <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-2">🥽 Mode VR</span>
             <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-2">⚡ {gameCatalog.length} mini-jeux instantanés</span>
           </div>
+          <details className="mx-auto mt-5 max-w-2xl rounded-2xl border border-cyan-300/20 bg-cyan-950/30 px-5 text-left text-sm leading-6 text-cyan-50">
+            <summary className="cursor-pointer py-3 font-bold text-cyan-200">Comment jouer avec mon casque VR ?</summary>
+            <div className="space-y-2 pb-4">
+              <p>Dans le navigateur du casque, ouvre un jeu et touche « Entrer en VR ». Le bouton apparaît si le navigateur accepte WebXR.</p>
+              <p>Sur l’écran virtuel, pointe avec une manette et presse la gâchette. Utilise le manche droit pour défiler et Y pour recentrer. Les commandes du jeu, le clavier et la sortie se trouvent au-dessus de l’écran.</p>
+              <p>La Terre et MécaFab ont leur propre mode immersif. Dans Riposte, ouvre Partition puis Concert VR pour jouer de la batterie.</p>
+            </div>
+          </details>
         </section>
 
         <Podiums>
