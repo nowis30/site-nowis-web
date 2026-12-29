@@ -1,19 +1,20 @@
 import {readSources,exactMatch,duration,transfer} from './transfer.mjs'
-import {groupFiles} from './match.mjs'
+import {groupFiles,normalize} from './match.mjs'
 const $=id=>document.getElementById(id)
 const el=(tag,s,css='')=>{const n=document.createElement(tag);n.textContent=s;n.className=css;return n}
 const files=[[],[]],assigned=new Map(),chosen=new Map(),online=new Set()
 let videos=[],groups=new Map(),limit=0,busy=false
 const size=n=>n>=1073741824&&n%1073741824===0?(n/1073741824)+' Go':n<1048576?Math.ceil(n/1024)+' ko':(n/1048576).toLocaleString('fr-CA',{maximumFractionDigits:1})+' Mo'
-const path=row=>'Dossier '+(row.source+1)+' · '+(row.file.webkitRelativePath||row.file.name)+' · '+size(row.file.size)
-const usable=row=>row.file.size>=4096&&row.file.size<=limit
+const path=row=>(row.source===-1?'MP4 choisi · ':'Dossier '+(row.source+1)+' · ')+(row.file.webkitRelativePath||row.file.name)+' · '+size(row.file.size)
+const usable=row=>!issue(row)
 function update(){
   $('launch').disabled=busy||!limit||!window.showDirectoryPicker
   if(!window.showDirectoryPicker)$('result').textContent='Utilise Chrome ou Edge sur ton PC pour le mode automatique. Le mode manuel reste accessible ci-dessous.'
   $('send').textContent='Publier la sélection ('+chosen.size+')'
   $('send').disabled=busy||!chosen.size||!limit
-  $('unique').disabled=busy||!groups.size||!limit
+  $('unique').disabled=busy||![...groups].some(([id,rows])=>!online.has(id)&&rows.length===1&&usable(rows[0]))
   $('none').disabled=busy||!chosen.size
+  $('actions').hidden=!chosen.size&&$('unique').disabled
   for(let i=0;i<2;i++)$('pick'+i).disabled=busy
 }
 function preview(row){
@@ -38,6 +39,77 @@ hints.forEach((value,i)=>{
   })
   $('pick'+i).before(hint,copy,' ')
 })
+const direct=new Map(),reviewNotes=new Map()
+let target=null,unmatched=[]
+const searchKey=s=>normalize(s.replace(/œ/gi,'oe'))
+const caption=v=>v.title+' · '+v.duration+(videos.some(w=>w.id!==v.id&&searchKey(w.title)===searchKey(v.title))?' · '+v.id:'')
+function issue(row){
+  if(row.file.size<4096)return 'Fichier vide ou incomplet. Choisis un autre MP4.'
+  if(limit&&row.file.size>limit)return 'Ce fichier dépasse la limite de '+size(limit)+'. Choisis un MP4 plus petit.'
+  return ''
+}
+function applyFilter(){
+  const key=searchKey($('search').value)
+  let shown=0
+  for(const item of $('matches').children){
+    item.hidden=!item.dataset.key.includes(key)
+    if(!item.hidden)shown++
+  }
+  $('empty').hidden=shown>0
+  $('unique').textContent=key?'Cocher les résultats uniques':'Cocher les fichiers uniques'
+}
+$('search').oninput=applyFilter
+function attach(v,row,local=false){
+  if(!v||busy||online.has(v.id))return
+  if(!/\.mp4$/i.test(row.file.name)){alert('Choisis un fichier MP4.');return}
+  if(issue(row)){alert(issue(row));return}
+  if(local)direct.set(v.id,row)
+  else assigned.set(row.file,v.id)
+  chosen.set(v.id,row.file)
+  if($('choose').open)$('choose').close()
+  if(!searchKey(v.title+' '+v.id).includes(searchKey($('search').value)))$('search').value=''
+  render()
+  document.getElementById('song-'+v.id)?.scrollIntoView({block:'center'})
+}
+function browse(){
+  $('direct').value=''
+  $('direct').click()
+}
+$('direct').onchange=()=>{
+  const file=$('direct').files[0]
+  if(file)attach(target,{file,source:-1},true)
+}
+$('browse').onclick=browse
+$('close').onclick=()=>$('choose').close()
+function listChoices(){
+  const key=searchKey($('fileSearch').value)
+  const title=searchKey(target.title)
+  const list=$('choices')
+  list.replaceChildren()
+  const rank=row=>{
+    const k=searchKey(row.file.name.slice(0,-4))
+    return k===title?2:k.length>=5&&(title.includes(k)||k.includes(title))?1:0
+  }
+  for(const row of unmatched.filter(r=>searchKey(r.file.name).includes(key)).sort((a,b)=>rank(b)-rank(a))){
+    const item=el('div','','row')
+    const pick=button('Choisir et cocher',()=>attach(target,row))
+    pick.disabled=!!issue(row)
+    item.append(el('p',path(row),rank(row)?'mint':'file'),pick,button('Aperçu',()=>preview(row)))
+    if(issue(row))item.append(el('p',issue(row),'bad'))
+    list.append(item)
+  }
+  if(!list.childElementCount)list.append(el('p','Aucun fichier disponible avec ce nom.'))
+}
+$('fileSearch').oninput=listChoices
+function choose(v){
+  if(busy||online.has(v.id))return
+  target=v
+  if(!unmatched.length){browse();return}
+  $('chooseTitle').textContent=caption(v)
+  $('fileSearch').value=''
+  listChoices()
+  $('choose').showModal()
+}
 function render(){
   const {groups:found,other}=groupFiles(files,videos)
   for(const row of other){
@@ -46,49 +118,81 @@ function render(){
     if(!found.has(id))found.set(id,[])
     found.get(id).push(row)
   }
+  for(const [id,row] of direct){
+    if(!found.has(id))found.set(id,[])
+    found.get(id).push(row)
+  }
   groups=found
-  const absent=videos.filter(v=>!groups.has(v.id)&&!online.has(v.id))
-  const duplicate=[...groups.values()].filter(rows=>rows.length>1).length
-  $('summary').textContent=groups.size+' titres reconnus sur '+videos.length+' · '+duplicate+' avec plusieurs fichiers · '+online.size+' en ligne en VR'
+  unmatched=other.filter(r=>!assigned.has(r.file))
+  for(const [id,file] of chosen){
+    if(online.has(id)||!groups.get(id)?.some(row=>row.file===file&&!issue(row)))chosen.delete(id)
+  }
+  const pending=videos.filter(v=>!online.has(v.id))
+  const ready=pending.filter(v=>groups.get(v.id)?.some(row=>!issue(row)))
+  const published=videos.filter(v=>online.has(v.id))
+  $('summary').textContent=published.length+' en ligne sur '+videos.length+' · '+pending.length+' à publier · '+ready.length+' avec un MP4 associé'
+  $('done').hidden=!published.length
+  $('done').querySelector('summary').textContent='Déjà en ligne ('+published.length+') · aucun remplacement'
+  $('done').querySelector('div').replaceChildren(...published.map(v=>el('p','✓ '+caption(v),'mint')))
+  $('help').textContent=busy?'Transfert en cours. Les cases seront disponibles à la fin de l’opération.':
+    unmatched.length?unmatched.length+' MP4 sans titre associé. Coche un titre pour choisir le bon fichier.':''
   $('matches').replaceChildren()
-  for(const v of videos){
-    const rows=groups.get(v.id)
-    if(!rows)continue
+  for(const v of [...pending].sort((a,b)=>Number(groups.has(b.id))-Number(groups.has(a.id)))){
+    const rows=groups.get(v.id)||[]
     const card=el('article','')
-    card.append(el('h3',v.title+' · '+v.duration))
-    if(online.has(v.id))card.append(el('p','Déjà publié · aucun remplacement'))
-    else if(rows.length>1)card.append(el('p','Plusieurs fichiers. Vérifie les aperçus et choisis une seule version.','bad'))
-    for(const row of rows){
-      const label=el('label',''),box=el('input','')
-      box.type='checkbox';box.checked=chosen.get(v.id)===row.file
-      box.disabled=busy||online.has(v.id)||!usable(row)
-      box.onchange=()=>{
-        if(box.checked)chosen.set(v.id,row.file);else chosen.delete(v.id)
-        card.querySelectorAll('input').forEach(input=>{if(input!==box)input.checked=false})
-        update()
+    card.id='song-'+v.id
+    card.dataset.key=searchKey(v.title+' '+v.id)
+    card.classList.toggle('selected',chosen.has(v.id))
+    if(!rows.length){
+      const label=el('label',''),pick=el('input','')
+      pick.type='checkbox';pick.disabled=busy
+      pick.onclick=e=>{e.preventDefault();choose(v)}
+      label.append(pick,el('strong',caption(v)))
+      card.append(label,button('Choisir le MP4',()=>choose(v)))
+    }else{
+      card.append(el('h3',caption(v)))
+      if(rows.length>1)card.append(el('p','Plusieurs fichiers. Vérifie les aperçus et coche une seule version.','bad'))
+      for(const row of rows){
+        const label=el('label',''),box=el('input','')
+        box.type='checkbox';box.checked=chosen.get(v.id)===row.file
+        box.disabled=busy||!!issue(row)
+        box.onchange=()=>{
+          if(box.checked)chosen.set(v.id,row.file);else chosen.delete(v.id)
+          card.querySelectorAll('input').forEach(input=>{if(input!==box)input.checked=false})
+          card.classList.toggle('selected',chosen.has(v.id))
+          update()
+        }
+        label.append(box,el('span',path(row),'file'))
+        const actions=el('div','','row')
+        actions.append(button('Aperçu',()=>preview(row)))
+        if(assigned.has(row.file)||row.source===-1){
+          actions.append(button('Retirer l’association',()=>{
+            if(row.source===-1)direct.delete(v.id);else assigned.delete(row.file)
+            if(chosen.get(v.id)===row.file)chosen.delete(v.id)
+            render()
+          }))
+        }
+        card.append(label,actions)
+        const note=issue(row)||reviewNotes.get(row.file)
+        if(note)card.append(el('p',note,'bad'))
       }
-      label.append(box,el('span',path(row),'file'))
-      card.append(label,button('Aperçu',()=>preview(row)))
-      if(limit&&!usable(row))card.append(el('p','Taille non admise. Maximum '+size(limit)+'.','bad'))
-      if(assigned.has(row.file))card.append(button('Retirer l’association',()=>{assigned.delete(row.file);chosen.delete(v.id);render()}))
+      card.append(button('Choisir un autre MP4',()=>choose(v)))
     }
     $('matches').append(card)
   }
-  const unmatched=other.filter(r=>!assigned.has(r.file))
   $('unknown').hidden=!unmatched.length
-  $('unknown').querySelector('summary').textContent=unmatched.length+' fichiers à associer manuellement'
+  $('unknown').querySelector('summary').textContent=unmatched.length+' MP4 sans titre associé'
   const box=$('unknown').querySelector('div');box.replaceChildren()
   for(const row of unmatched){
-    const select=el('select','');select.disabled=busy
+    const select=el('select','');select.disabled=busy||!!issue(row)
     select.setAttribute('aria-label','Associer '+row.file.name)
-    select.add(new Option('Choisir le titre YouTube…',''))
-    for(const v of videos)if(!online.has(v.id))select.add(new Option(v.title,v.id))
-    select.onchange=()=>{if(select.value){chosen.delete(select.value);assigned.set(row.file,select.value);render()}}
+    select.add(new Option('Choisir le titre et le cocher…',''))
+    for(const v of pending)select.add(new Option(caption(v),v.id))
+    select.onchange=()=>{if(select.value)attach(videos.find(v=>v.id===select.value),row)}
     box.append(el('p',path(row),'file'),select,button('Aperçu',()=>preview(row)))
+    if(issue(row))box.append(el('p',issue(row),'bad'))
   }
-  $('missing').hidden=!absent.length
-  $('missing').querySelector('summary').textContent=absent.length+' titres sans original associé'
-  $('missing').querySelector('div').replaceChildren(...absent.map(v=>el('p',v.title)))
+  applyFilter()
   update()
 }
 for(let i=0;i<2;i++){
@@ -96,15 +200,15 @@ for(let i=0;i<2;i++){
   $('pick'+i).onclick=()=>{input.value='';input.click()}
   input.onchange=()=>{
     if(!input.files.length||busy)return
-    files[i].forEach(f=>assigned.delete(f))
+    files[i].forEach(f=>{assigned.delete(f);reviewNotes.delete(f)})
     files[i]=Array.from(input.files).filter(f=>/\.mp4$/i.test(f.name))
     $('status'+i).textContent=files[i].length+' MP4 · autres fichiers ignorés ('+(input.files.length-files[i].length)+')'
-    chosen.clear();$('current').textContent='';render()
+    $('current').textContent='';render()
   }
 }
 $('none').onclick=()=>{chosen.clear();render()}
 $('unique').onclick=()=>{
-  for(const [id,rows] of groups)if(!online.has(id)&&rows.length===1&&usable(rows[0])&&!assigned.has(rows[0].file))chosen.set(id,rows[0].file)
+  for(const [id,rows] of groups)if(!online.has(id)&&rows.length===1&&usable(rows[0])&&!document.getElementById('song-'+id)?.hidden)chosen.set(id,rows[0].file)
   render()
 }
 async function post(body){
@@ -125,6 +229,7 @@ let stop=false
 $('stop').onclick=()=>{stop=true;$('stop').disabled=true}
 $('launch').onclick=async()=>{
   if(busy||!limit)return
+  if(chosen.size&&!confirm('Recommencer l’analyse automatique effacera la sélection manuelle. Continuer ?'))return
   busy=true;stop=false;render()
   $('stop').hidden=false;$('stop').disabled=false
   const result=$('result')
@@ -139,7 +244,8 @@ $('launch').onclick=async()=>{
     for(const id of (await status.json()).ids)online.add(id)
     result.textContent='Lecture des deux dossiers sur ce PC…'
     const sources=await readSources(parent,()=>stop)
-    chosen.clear();assigned.clear()
+    chosen.clear();assigned.clear();direct.clear();reviewNotes.clear()
+    $('search').value=''
     sources.forEach((list,i)=>{
       files[i]=list
       $('status'+i).textContent=list.length+' MP4'
@@ -152,7 +258,15 @@ $('launch').onclick=async()=>{
       const rows=groups.get(v.id)
       const state=(i+1)+' / '+candidates.length+' · '+v.title
       result.textContent=state+' · contrôle local'
-      if(rows.length!==1||!usable(rows[0])||!exactMatch(v,rows[0].file,await duration(rows[0].file))){
+      if(rows.length!==1||!usable(rows[0])){
+        review+=rows.length
+        continue
+      }
+      const seconds=await duration(rows[0].file)
+      if(!exactMatch(v,rows[0].file,seconds)){
+        reviewNotes.set(rows[0].file,Number.isFinite(seconds)?
+          'Titre ou durée à vérifier. Vidéo de '+Math.round(seconds)+' s. Vérifie l’aperçu puis coche le fichier si c’est la bonne version.':
+          'Durée illisible. Vérifie que la vidéo est disponible sur ce PC et lisible dans l’aperçu.')
         review+=rows.length
         continue
       }
@@ -171,25 +285,47 @@ $('launch').onclick=async()=>{
 $('send').onclick=async()=>{
   if(!chosen.size||busy)return
   const total=chosen.size
-  const titles=videos.filter(v=>chosen.has(v.id)).map(v=>v.title)
+  const titles=videos.filter(v=>chosen.has(v.id)).map(v=>caption(v)+' ← '+chosen.get(v.id).name)
   if(!confirm('Rendre publiques sur NOWIS les '+total+' vidéos sélectionnées ? Vérifie les droits et chaque version avant de confirmer.\n\n'+titles.slice(0,10).join('\n')+(total>10?'\n…':'')))return
   busy=true;render()
-  let count=0
+  let count=0,skipped=0
   try{
     for(const [id,file] of [...chosen]){
-      const state=(count+1)+' / '+total+' · '+videos.find(v=>v.id===id).title
-      await publishOne(id,file,state)
-      count++
+      const state=(count+skipped+1)+' / '+total+' · '+videos.find(v=>v.id===id).title
+      try{await publishOne(id,file,state);count++}
+      catch(e){
+        if(e.status!==409)throw e
+        online.add(id);chosen.delete(id);skipped++
+      }
     }
-    $('current').textContent=count+(count===1?' vidéo publiée':' vidéos publiées')+'. Recharge le salon dans le casque dans une minute.'
+    $('current').textContent=count+(count===1?' vidéo publiée':' vidéos publiées')+(skipped?' · '+skipped+' déjà en ligne':'')+'. Recharge le salon dans le casque dans une minute.'
   }catch(e){$('current').textContent=count+' sur '+total+' publiées. '+e.message}
   finally{busy=false;render()}
 }
-try{
-  const res=await fetch('/vr/clips.json')
-  videos=(await res.json()).videos
-  const status=await fetch('/api/vr/cinema',{cache:'no-store'}).catch(()=>null)
-  if(status?.ok){const data=await status.json();limit=data.limit;$('capacity').textContent+=' · Maximum '+size(limit)+' par vidéo';data.ids.forEach(id=>online.add(id))}
-  else $('notice').textContent='Comparaison locale disponible. Publication indisponible tant que le stockage ne répond pas.'
-  render()
-}catch{$('summary').textContent='Catalogue indisponible. Recharge cette page.'}
+async function loadCatalog(){
+  $('retry').disabled=true
+  try{
+    if(!videos.length){
+      const res=await fetch('/vr/clips.json')
+      if(!res.ok)throw Error()
+      videos=(await res.json()).videos
+    }
+    const status=await fetch('/api/vr/cinema',{cache:'no-store'})
+    if(!status.ok)throw Error()
+    const data=await status.json()
+    limit=data.limit
+    data.ids.forEach(id=>online.add(id))
+    $('capacity').textContent='MP4 avec son intégré · H.264 et AAC recommandés · Maximum '+size(limit)+' par vidéo'
+    $('notice').textContent=''
+    $('retry').hidden=true
+  }catch{
+    $('notice').textContent=videos.length?'Stockage indisponible. Tu peux préparer tes choix et actualiser le catalogue avant de publier.':'Catalogue indisponible. Réessaie dans un instant.'
+    $('retry').hidden=false
+  }finally{
+    $('retry').disabled=false
+    if(videos.length)render()
+    else $('summary').textContent=''
+  }
+}
+$('retry').onclick=loadCatalog
+await loadCatalog()

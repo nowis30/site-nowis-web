@@ -1,7 +1,7 @@
 <!doctype html><html lang="fr-CA"><head>
 <meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>NOWIS · Import du cinéma 3D</title>
-<link rel="stylesheet" href="/vr/club.css"><script type="module" src="/vr/import.js?v=4"></script>
+<link rel="stylesheet" href="/vr/club.css"><script type="module" src="/vr/import.js?v=5"></script>
 <style>
 .wrap{max-width:1030px;padding-bottom:60px}header{padding:22px 0}header .wrap{padding:0;min-height:0!important}
 header a{color:#8dffea}main h1{font-size:clamp(2.2rem,6vw,4.3rem);letter-spacing:-.05em;margin:32px 0 12px;line-height:1.1}
@@ -14,6 +14,25 @@ select{color:white;background:#13112b;border:1px solid #adc6dd88;padding:10px;ma
 .bad{color:#ffcf8c}.file{color:#bfc8e2;font-size:.92rem}video{max-width:100%;max-height:55vh;display:block;margin:15px auto}summary{cursor:pointer}
 #current{position:sticky;top:0;bottom:0;z-index:2;display:block;background:#100e24;color:#84ffe3;padding:16px}#current:empty{display:none}#preview{width:min(680px,95vw)}
 @media(max-width:690px){#sources{grid-template-columns:1fr}article{padding:12px}header .row{flex-direction:row!important}#actions{display:grid}}
+
+#actions{position:sticky;bottom:0;padding:10px 0;background:#0b091bf7;z-index:1;border-top:1px solid #ffffff26;justify-content:flex-end}
+#search,#fileSearch{width:100%;background:#0e1027;color:white;min-width:0}
+#matches article{scroll-margin-top:105px;overflow-wrap:anywhere}
+article.selected{border-color:#75f9e1;background:#122935}
+article .row{justify-content:flex-start;gap:9px;margin:8px 0}
+article button{min-height:38px;font-size:.88rem;padding:8px 14px}
+article input[type=checkbox]{cursor:pointer;width:25px;height:25px}
+article input:disabled{cursor:default}
+article label{cursor:pointer}
+.mint{color:#88eadf}
+#choose{width:min(660px,94vw);max-height:85vh;overflow:auto;padding:20px;background:#171631;color:white;border:1px solid var(--edge);border-radius:18px}
+#choose::backdrop{background:#03030bc9}
+#choices .row{border-top:1px solid #ffffff25;padding:12px 0}
+#choices p{width:100%;overflow-wrap:anywhere}
+#done p{overflow-wrap:anywhere}
+#unique{margin-right:auto}
+#help{margin:14px 0}
+@media(max-width:690px){#actions{display:flex;gap:8px}#actions button{padding:7px 11px;font-size:.85rem;flex:1}#actions #send{flex:2}#summary{font-size:1rem}}
 </style></head><body>
 <header><div class="wrap row"><a href="/vr">← NOWIS VR</a><a href="/crm/login" target="_blank" rel="noopener">Connexion administrateur →</a></div></header>
 <main class="wrap">
@@ -23,24 +42,36 @@ select{color:white;background:#13112b;border:1px solid #adc6dd88;padding:10px;ma
 <fieldset id="auto"><small>TRANSFERT AUTOMATIQUE</small>
 <h3>Les deux dossiers en un seul passage</h3>
 <p>Connecte-toi comme administrateur sur le PC. Choisis <strong>Vidéos</strong> dans OneDrive. Seuls les sous-dossiers <strong>USB_16GB → vidéo</strong> et <strong>vidéo</strong> seront analysés.</p>
-<p>Le mode automatique vérifie le titre ou l’identifiant, puis la durée. Les MP4 reconnus sans doublon seront <strong>rendus publics dès le choix du dossier</strong>. Les autres resteront à vérifier. Garde cet onglet ouvert.</p>
+<p>Le mode automatique vérifie le titre ou l’identifiant, puis la durée. Les MP4 reconnus sans doublon seront <strong>rendus publics dès le choix du dossier</strong>. Les autres resteront à vérifier. Un écart de plus de 3 secondes exige une sélection manuelle. Garde cet onglet ouvert.</p>
 <button id="launch" class="primary" disabled>Choisir Vidéos et publier automatiquement</button>
 <button id="stop" class="outline" hidden>Arrêter après le fichier en cours</button>
 <p id="result" role="status"></p></fieldset>
-<h2 style="margin-top:28px">Import manuel</h2>
-<p>Sur le PC, choisis les deux dossiers de vidéos, un à la fois. Tu peux coller leur chemin dans la barre d’adresse du sélecteur Windows. Les sous-dossiers sont inclus.</p>
-<p>L’analyse des noms se fait sur ton appareil. En mode manuel, seules les vidéos que tu coches et confirmes sont publiées.</p>
+<h2 style="margin-top:28px">Publier les autres vidéos</h2>
+<p>Coche un titre pour choisir son MP4, même si le fichier porte un autre nom. Tu peux aussi charger un ou deux dossiers. Vérifie les aperçus avant de publier ta sélection.</p>
+<details id="folders"><summary>Charger des dossiers sans publier</summary>
 <div id="sources">
 <fieldset><small>SOURCE 01</small><h3>Premier dossier</h3><button class="outline" id="pick0" disabled>Choisir le dossier 1</button><input type="file" id="files0" webkitdirectory multiple hidden><p id="status0">Aucun dossier choisi</p></fieldset>
 <fieldset><small>SOURCE 02</small><h3>Deuxième dossier</h3><button class="outline" id="pick1" disabled>Choisir le dossier 2</button><input type="file" id="files1" webkitdirectory multiple hidden><p id="status1">Aucun dossier choisi</p></fieldset>
 </div>
-<h2>Vérifier les correspondances</h2>
+</details>
 <p id="summary" role="status">Chargement du catalogue…</p>
 <p id="notice" class="bad"></p>
-<div id="actions"><button id="unique" class="outline" disabled>Cocher les titres sans doublon</button><button id="none" class="outline" disabled>Tout décocher</button><button id="send" class="primary" disabled>Publier la sélection</button></div>
+<button id="retry" class="outline" hidden>Actualiser le catalogue</button>
+<details id="done" hidden><summary></summary><div></div></details>
+<label for="search">Rechercher un titre à publier</label>
+<input id="search" type="search" placeholder="Titre ou identifiant YouTube" autocomplete="off">
+<p id="help" class="mint" role="status"></p>
 <div id="matches"></div>
+<p id="empty" hidden>Aucun titre à publier pour cette recherche.</p>
+<div id="actions"><button id="unique" class="outline" disabled>Cocher les fichiers uniques</button><button id="none" class="outline" disabled>Tout décocher</button><button id="send" class="primary" disabled>Publier la sélection</button></div>
 <details id="unknown" hidden><summary></summary><div></div></details>
-<details id="missing" hidden><summary></summary><div></div></details>
-
+<input id="direct" type="file" accept="video/mp4,.mp4" hidden>
+<dialog id="choose" aria-labelledby="chooseTitle">
+<h3 id="chooseTitle"></h3>
+<div class="row"><button id="browse" class="primary">Parcourir mon appareil</button><button class="outline" id="close">Annuler</button></div>
+<label for="fileSearch">Ou chercher un MP4 dans les dossiers chargés</label>
+<input id="fileSearch" type="search" placeholder="Nom du fichier" autocomplete="off">
+<div id="choices"></div>
+</dialog>
 <dialog id="preview"><h3></h3><video controls playsinline></video><form method="dialog"><button>Fermer</button></form></dialog>
 </main></body></html>
