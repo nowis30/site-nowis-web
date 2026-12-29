@@ -2,19 +2,33 @@
 
 The Meta-specific catalogue lives at `/vr/meta/index.html`; the existing public lounge at `/vr` is unchanged. The separate release intentionally starts with six NOWIS titles and does not include the wider branded arcade catalogue, the video library or the AI assistant. Review rights and device compatibility before adding anything else.
 
-## Browser WebXR feature submission
+## Browser WebXR feature submissions
 
 - Project: **Riposte VR**
+- Direct experience: `https://riposte-nowis.nowismorin.chatgpt.site/quest`
 - Publisher: Creation NOWIS, Canada
 - Developer contact: publisher's approved business email (entered in Meta's form).
 - Price: free
 - Short description: `Play a virtual drum kit on a concert stage in an original WebXR rhythm game.`
-- Long description: `Take the drummer's seat in Riposte VR, an original free rhythm game by NOWIS. Play an eight-instrument virtual drum kit with Meta Quest controllers, follow timed cues, adjust the kit distance, and perform on a concert stage. Choose a song and difficulty and aim for a new high score.`
+- Long description: `Take the drummer's seat in Riposte VR, an original free rhythm game by NOWIS. Play an eight-instrument virtual drum kit with Meta Quest controllers, follow timed cues and perform on a concert stage. Choose trigger pedals or a stick-played kick drum. The VR chart never requires more than two simultaneous strikes. Choose a song and difficulty and aim for a new high score.`
 - Hand tracking: no; the current concert uses tracked motion controllers.
 - IWSDK: no; the game currently uses Three.js and WebXR.
 - Banner (2560 × 1440 JPEG, based on the existing concert preview): `/vr/meta/riposte-banner.jpg`
 - The submitted project URL must open the single Riposte game, not the general NOWIS homepage or a game collection.
 - Official form: https://fb.me/ntp
+
+### Smash 50 VR
+
+- Project: **Smash 50 VR**
+- Direct experience: `https://nowis.store/jeux/smash-50`
+- Publisher: Creation NOWIS, Canada
+- Price: free (guest play available)
+- Short description: `Play free 3D table tennis in VR against 50 opponents.`
+- Long description: `Smash 50 VR is an original free table tennis game by NOWIS. Pick up your paddle with Meta Quest motion controllers, practice your shots, challenge 50 opponents and advance through 15 tournaments. Choose realistic or assisted physics and enjoy a playful arcade mode. Start from the game's own VR menu.`
+- Hand tracking: no; supported play uses tracked motion controllers.
+- IWSDK: no; the game uses Three.js and WebXR.
+- Banner (2560 × 1440 JPEG, illustrative promotional art based on the existing game artwork): `/vr/meta/smash-50-banner.jpg`
+- Review the game in a physical Quest before release; the browser submissions do not guarantee selection or Horizon Store listing approval.
 
 ## Meta Horizon Store configuration
 
