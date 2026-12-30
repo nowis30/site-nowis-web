@@ -4,12 +4,12 @@ import {bruit} from './sons.js'
 const DOIGTS=['index-finger','middle-finger','ring-finger','pinky-finger']
 const borne=(n,a,b)=>Math.max(a,Math.min(b,n))
 const L=[[.036,.024,.02],[.041,.027,.022],[.038,.025,.021],[.03,.02,.018]]
-export function mains(T,rig){
+export function mains(T,rig,{gant:cGant=0xfff6df,lueur:cLueur=0xffc93c,poignets:cPoignets=[0x2fc4ff,0xff6b4a],fini={}}={}){
   const racine=new T.Group();racine.visible=false;rig.add(racine)
   const capsule=new T.CapsuleGeometry(1,1,3,8),boule=new T.SphereGeometry(1,16,12)
   // Les deux mains tiennent en deux objets dessinés.
-  const cuir=new T.MeshStandardMaterial({color:0xffffff,roughness:.55}),os=new T.InstancedMesh(capsule,cuir,30),boules=new T.InstancedMesh(boule,cuir,4)
-  const gant=new T.Color(0xfff6df),lueur=new T.Color(0xffc93c),poignets=[new T.Color(0x2fc4ff),new T.Color(0xff6b4a)],zero=new T.Matrix4().makeScale(0,0,0)
+  const cuir=new T.MeshStandardMaterial({color:0xffffff,roughness:.55,...fini}),os=new T.InstancedMesh(capsule,cuir,30),boules=new T.InstancedMesh(boule,cuir,4)
+  const gant=new T.Color(cGant),lueur=new T.Color(cLueur),poignets=cPoignets.map(x=>new T.Color(x)),zero=new T.Matrix4().makeScale(0,0,0)
   for(const m of [os,boules]){m.frustumCulled=false;racine.add(m);for(let i=0;i<m.count;i++){m.setMatrixAt(i,zero);m.setColorAt(i,gant)}}
   poignets.forEach((c,i)=>boules.setColorAt(i*2+1,c))
   const V=()=>new T.Vector3(),inv=new T.Matrix4(),M=new T.Matrix4(),qr=new T.Quaternion(),haut=new T.Vector3(0,1,0)

@@ -35,3 +35,13 @@ Page : `/vr`. Tout le code est dans `public/vr/`, sans étape de compilation.
 - `lutins-rythme.js` contient les battements mesurés, les passages doux et la finale. Si la chanson change, ces temps sont à remesurer.
 - `caler(f)` dit à la musique où le jeu est rendu : une chanson coupée puis remise reprend au bon endroit.
 - `.gitignore` écarte les `.mp3`, sauf ceux de `public/vr/chansons/`.
+
+## Vertige : un monde réaliste à part
+
+- `vertige.js` (le jeu), `vertige-ville.js` (la ville), `vertige-corps.js` (le laveur, la nacelle). Le jeu a sa propre scène et sa propre lumière; tout est remis en place dans `k.dispose`.
+- 1 unité = 1 mètre, le vrai plancher du joueur est le plancher du jeu. On ne tourne jamais la tête du joueur à sa place.
+- Les pièces derrière les vitres, les reflets et la rue mouillée sont calculés dans la carte graphique. Le reflet du joueur est un double retourné derrière la vitre.
+- `refleter()` photographie la ville pour les miroirs : toujours entre deux images, jamais pendant.
+- Si le casque passe sous 60 images par seconde, les pièces derrière les vitres se simplifient toutes seules.
+- Il n'est offert que dans le Salon VR : aucune carte sur la page Jeux.
+- Le jeu se joue seul : il est dans `FERMES` (`studio.js`), on ne peut pas encore s'y rejoindre.

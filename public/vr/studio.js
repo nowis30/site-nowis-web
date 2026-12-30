@@ -6,8 +6,8 @@ import {casse} from './casse.js'
 import {mots} from './mots.js'
 import {voyage} from './voyage.js'
 import {lutins} from './lutins.js'
-import {cinema} from './cinema.js?v=22'
-import {special} from './special.js?v=22'
+import {cinema} from './cinema.js?v=23'
+import {special} from './special.js?v=23'
 import {adresse} from './adresse.js'
 import {atelier} from './atelier.js'
 import {MONDES,mondeDe,decorer} from './decor.js'
@@ -15,13 +15,13 @@ import {toucheur} from './mains.js'
 import * as musique from './musique.js'
 import {bruit,reglage,choisirMusique,taire} from './sons.js'
 import {compagnons,lirePose} from './compagnons.js'
-import {partie,avecHasard,enRang,genre,DUELS} from './duo.js?v=22'
+import {partie,avecHasard,enRang,genre,DUELS} from './duo.js?v=23'
 import {nomDe,imageDe} from './lien.js'
 import {diffuseur,spectateur,feuilles} from './miroir.js'
 import {creerHall,HALL,enCercle,surLesCotes} from './hall.js'
 const modes=new Map()
 for(const [fn,ids] of [
-  [special,'smash-50 mecafab terre riposte'],[chess,'chess'],[parch,'parchesi'],
+  [special,'vertige smash-50 mecafab terre riposte'],[chess,'chess'],[parch,'parchesi'],
   // Tous les jeux du salon se jouent avec les mains : on prend, on lance, on frappe, on range.
   [atelier,'tower-blocks shape-clicker memory-card connect-four tic-tac-toe dice-roll-simulator tilting-maze 2048'],
   [adresse,'fruit-slicer whack-a-mole insect-catch emoji-catcher archery snatcher simon-says rock-paper-scissors breakout ping-pong'],
@@ -48,7 +48,7 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
   const lien=data.lien,kitAmis=kit(T,rig),copains=compagnons(T,rig,kitAmis),debrancher=[],tete={p:new T.Vector3(),q:new T.Quaternion()},M=new T.Matrix4(),E=new T.Vector3()
   // Chacun est à un endroit : le hall, un film, ou une table. On ne partage un jeu qu'avec ceux de sa table.
   let jeu=null,compteur=0,seul=0,prochainePose=0,prochaineNote=0,derniereNote='',enFilm=false,parcourt=false,obs=null,avec=[],bouge=false
-  const FERMES=new Set(['mecafab','terre']) // ces deux-là prennent toute la place : on ne peut pas s'y joindre d'ici
+  const FERMES=new Set(['mecafab','terre','vertige']) // ces deux-là prennent toute la place : on ne peut pas s'y joindre d'ici
   const absents=new Set(),arrivee=new Map(),public_=new Map(),nomJeu=id=>{const g=data.games.find(x=>x.id===id);return g?display(g):'un jeu'},animalDe=id=>lien?.membres.find(m=>m.id===id)?.animal||'renard'
   const tablee={get moi(){return lien.moi},get membres(){return lien.membres},get lent(){return lien.lent},
     get relies(){return jeu?lien.relies.filter(q=>jeu.ids.includes(q)&&!absents.has(q)):[]},

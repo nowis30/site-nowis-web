@@ -9,7 +9,10 @@ const slugs = file => Array.from(read('src/components/jeux/'+file).matchAll(/slu
 test('Le salon reprend chaque jeu et chaque illustration une seule fois', () => {
   const featured = slugs('GamesScreen.tsx')
   const expected = [...featured,...slugs('gameCatalog.ts')]
-  assert.deepEqual(games.map(g=>g.id),expected)
+  // « Vertige » n'existe qu'en VR : il est dans le salon, jamais sur la page Jeux.
+  const vrSeulement = ['vertige']
+  for (const id of vrSeulement) assert.ok(games.some(g=>g.id===id)&&!expected.includes(id),id)
+  assert.deepEqual(games.map(g=>g.id).filter(id=>!vrSeulement.includes(id)),expected)
   assert.equal(new Set(expected).size,expected.length)
   const covers = new Set()
   for (const game of games) {

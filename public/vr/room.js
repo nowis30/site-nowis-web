@@ -1,8 +1,8 @@
-import {studio,display,supports} from './studio.js?v=22'
+import {studio,display,supports} from './studio.js?v=23'
 export {supports}
 import {mains} from './mains.js'
-import {salle as coin,pourNous} from './salle.js?v=22'
-import {genre} from './duo.js?v=22'
+import {salle as coin,pourNous} from './salle.js?v=23'
+import {genre} from './duo.js?v=23'
 import {SEUL} from './lien.js'
 // Les textures et objets des pages précédentes sont libérés à chaque changement.
 export async function enterRoom(session,state,data) {

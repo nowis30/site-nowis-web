@@ -12,7 +12,7 @@ globalThis.document??={createElement:()=>({getContext:()=>({beginPath(){},roundR
 const jeux=JSON.parse(readFileSync('public/vr/games.json')).map(g=>g.id)
 
 test('Chaque jeu du salon a son propre air, dans un registre doux',()=>{
-  const sansAir=['riposte','terre','village'] // musique, ambiance ou page à part
+  const sansAir=['vertige','riposte','terre','village'] // musique, ambiance ou page à part
   for(const id of jeux)if(!sansAir.includes(id))assert.ok(AIRS[id],id+' n’a pas de musique')
   const vus=new Set(),titres=new Set()
   for(const id in AIRS){
@@ -81,4 +81,11 @@ test('Les lutins suivent la chanson de Nowis',async()=>{
   assert.ok(existsSync('public'+CHANSONS['lutins-tannants'].url));for(let i=1;i<TEMPS.length;i++)assert.ok(TEMPS[i]>TEMPS[i-1]);assert.ok(TEMPS.at(-1)<=DUREE+1)
   for(const [a,b] of DOUX)assert.ok(a<b&&b<FINALE);assert.ok(calme(DOUX[0][0]+1)&&!calme(30));assert.equal(battement(TEMPS[10]+.01).n,10);assert.ok(battement(TEMPS[10]).pouls>.99)
   const texte=readFileSync('public/vr/lutins.js','utf8');for(const [,l] of texte.matchAll(/bruit\(([^;]*?),\.?\d/g))for(const [,n] of l.matchAll(/'([a-z]+)'/g))assert.ok(bruits.includes(n),n)
+})
+test('Vertige : la ville est à l’échelle, les arrêts et le fil tombent au bon endroit',async()=>{
+  const {ARRETS,NY,LIGNES,SOL_JEU}=await import('../public/vr/vertige.js'),{HAUT,ETAGE,TOUR_A,TOUR_B,FACE,hasard}=await import('../public/vr/vertige-ville.js')
+  assert.ok(HAUT>300&&Math.abs(HAUT-88*ETAGE)<1e-9);assert.ok(ARRETS.every((y,i)=>y>(ARRETS[i-1]||SOL_JEU)));assert.equal(NY,ARRETS[2])
+  assert.ok(LIGNES.fil.b>TOUR_B.x1-1e-9&&LIGNES.fil.a<0&&TOUR_A.z1===FACE,'le fil relie la nacelle à la terrasse, au-dessus du vide')
+  const a=hasard(88),b=hasard(88);for(let i=0;i<9;i++)assert.equal(a(),b(),'la même ville pour tout le monde')
+  const t=readFileSync('public/vr/vertige.js','utf8');for(const [,l] of t.matchAll(/bruit\(([^;]*?),\.?\d/g))for(const [,n] of l.matchAll(/'([a-z]+)'/g))assert.ok(bruits.includes(n),n)
 })

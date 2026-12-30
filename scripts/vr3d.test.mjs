@@ -8,7 +8,7 @@ import {Engine as P} from '../public/vr/parchesi.js'
 globalThis.document={createElement:()=>({getContext:()=>({beginPath(){},roundRect(){},fill(){},fillText(){}})})}
 globalThis.window={}
 const games=JSON.parse(readFileSync('public/vr/games.json'))
-const own=['smash-50','riposte','terre','mecafab','village']
+const own=['vertige','smash-50','riposte','terre','mecafab','village']
 for(const game of games){
  if(own.includes(game.id))continue
  test(game.id+' · scène 3D, actions, manche, sortie',()=>{
