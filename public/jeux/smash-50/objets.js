@@ -1,7 +1,7 @@
 // Palettes, engins arcade et balles.
 // Repère d'une palette : centre de frappe à l'origine, manche vers le bas, face vers +z.
 import { piece, boite, boule, tube, pilule, anneau, dome, plaque } from './formes.js';
-import * as T from './three.js';
+import * as T from '../mecafab/three.js';
 const PI = Math.PI;
 export function palette(def) {
   const R = .078, w = def.bois, b = def.rouge;

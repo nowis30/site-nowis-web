@@ -1,6 +1,6 @@
 // Un écran = une description simple. Elle est affichée en HTML sur cellulaire, ou peinte sur un panneau 3D dans le casque.
 // { titre, sous, argent, retour, onglets:[{l,on,a}], pyr, items:[{l,s,d,a,ton,img,coche,off}], colonnes }
-import * as T from './three.js';
+import * as T from '../mecafab/three.js';
 import { son } from './sons.js';
 import { scene, tete } from './monde.js';
 import { JOUEURS } from './data.js';

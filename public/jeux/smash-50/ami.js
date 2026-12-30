@@ -1,5 +1,5 @@
 // Smash 50 contre un ami du Salon VR : les deux casques jouent sur la même table, chacun de son bout.
-import { creerLien, nomDe } from '/vr/lien.js';
+import { creerLien, nomDe } from '../../vr/lien.js';
 
 export function ami({ surChange, surDuel, surFrappe, surPoint, surPose, surDepart }) {
   const lien = creerLien({ page: 'smash-50' });

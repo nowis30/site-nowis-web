@@ -1,4 +1,3 @@
-import {play as smash} from '../public/vr/smash.js'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -18,7 +17,7 @@ import {creerHall,enCercle,lireLieu,MUET_MS} from '../public/vr/hall.js'
 import {casse} from '../public/vr/casse.js'
 import {Match} from '../public/jeux/smash-50/engine.js'
 globalThis.document??={createElement:()=>({getContext:()=>({beginPath(){},roundRect(){},fill(){},fillText(){}})})}
-const JEU={'smash-50':k=>smash(k,()=>{}),chess,parchesi:parch,poker:voyage,quiz:mots,'combien-de-oui':mots,'rock-paper-scissors':adresse,'ping-pong':adresse}
+const JEU={chess,parchesi:parch,poker:voyage,quiz:mots,'combien-de-oui':mots,'rock-paper-scissors':adresse,'ping-pong':adresse}
 /* Une table de n casques reliés par un fil instantané. */
 function table(id,n,graine=7,tour=1){
   const liens=[],ids=Array.from({length:n},(_,i)=>String(i+1)),D=[],K=[]
@@ -31,6 +30,9 @@ function table(id,n,graine=7,tour=1){
 test('chaque jeu à adversaire démarre à deux et à trois, et un ami peut revenir en pleine partie',async()=>{
   for(const id of Object.keys(DUELS)){
     assert.ok(supports(id),id)
+    // Smash now owns a full scene and uses the host XR frame instead of kit.step.
+    // Its complete game and peer protocol are exercised by smash-salon-original.test.mjs.
+    if(id==='smash-50')continue
     for(const n of [2,Math.min(3,DUELS[id])]){
       const t=table(id,n);t.avancer(3);await null
       const photo=t.D[0].photo();if(photo)JSON.stringify(photo)
