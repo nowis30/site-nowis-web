@@ -28,3 +28,10 @@ Page : `/vr`. Tout le code est dans `public/vr/`, sans étape de compilation.
 - Les objets immobiles d'un jouet sont fusionnés (`k.fondre`). Une partie animée doit porter `userData.libre=true`.
 - `physique.js` est cannon-es 0.20 (licence MIT, `LICENSE-cannon-es.txt`), réduit avec esbuild.
 - Tests : `npm run test:vr`.
+
+## Les lutins tannants : un jeu sur une vraie chanson
+
+- La chanson de Nowis est dans `public/vr/chansons/lutins.mp3`; `CHANSONS`, dans `musique.js`, dit quel jeu joue quelle chanson. Si elle ne charge pas, le petit air du jeu (`AIRS`) prend le relais.
+- `lutins-rythme.js` contient les battements mesurés, les passages doux et la finale. Si la chanson change, ces temps sont à remesurer.
+- `caler(f)` dit à la musique où le jeu est rendu : une chanson coupée puis remise reprend au bon endroit.
+- `.gitignore` écarte les `.mp3`, sauf ceux de `public/vr/chansons/`.

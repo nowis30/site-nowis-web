@@ -5,8 +5,9 @@ import {chess,parch} from './royal.js'
 import {casse} from './casse.js'
 import {mots} from './mots.js'
 import {voyage} from './voyage.js'
-import {cinema} from './cinema.js?v=18'
-import {special} from './special.js?v=18'
+import {lutins} from './lutins.js'
+import {cinema} from './cinema.js?v=20'
+import {special} from './special.js?v=20'
 import {adresse} from './adresse.js'
 import {atelier} from './atelier.js'
 import {MONDES,mondeDe,decorer} from './decor.js'
@@ -14,7 +15,7 @@ import {toucheur} from './mains.js'
 import * as musique from './musique.js'
 import {bruit,reglage,choisirMusique,taire} from './sons.js'
 import {compagnons,lirePose} from './compagnons.js'
-import {partie,avecHasard,enRang,genre} from './duo.js?v=18'
+import {partie,avecHasard,enRang,genre} from './duo.js?v=20'
 import {nomDe} from './lien.js'
 import {diffuseur,spectateur} from './miroir.js'
 const modes=new Map()
@@ -25,6 +26,7 @@ for(const [fn,ids] of [
   [adresse,'fruit-slicer whack-a-mole insect-catch emoji-catcher archery snatcher simon-says rock-paper-scissors breakout ping-pong'],
   [casse,'candy-crush tetris sliding-puzzle sudoku minesweeper solitaire'],
   [mots,'wordle hangman speed-typing typing typing-challenge type-number-guessing speak-number-guessing quiz combien-de-oui'],
+  [lutins,'lutins-tannants'],
   [voyage,'pac-man snake crossy-road doodle-jump flappy-bird poker heritier']
 ])for(const id of ids.split(' '))modes.set(id,fn)
 const refaits=new Set([...modes].filter(([,f])=>f!==chess&&f!==parch).map(([id])=>id))
@@ -98,7 +100,7 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
   function observer(vitrine,fin){
     const k=begin();vider();k.ui.scale.setScalar(.66);bot.g.visible=false;copains.maj([])
     const monde=k.group(k.root),S=new T.Vector3(),haut=new T.Vector3(0,1,0),v=new T.Vector3(),q=new T.Quaternion();let place=Math.random()*PLACES.length|0,r=0,titre=null,info={},dernier='',texte=''
-    const asseoirIci=()=>{const [x,z]=PLACES[place];S.set(x,0,z);r=Math.atan2(x,z+.55)}
+    const asseoirIci=()=>{while(info.jeu==='lutins-tannants'&&PLACES[place][1]<-1)place=(place+1)%PLACES.length;const [x,z]=PLACES[place];S.set(x,0,z);r=Math.atan2(x,z+.55)}
     asseoirIci()
     const titrer=t=>{if(t===dernier)return;dernier=t;titre?.removeFromParent();titre=k.tag(k.ui,t,0,.687,-1.61,1.35,.119,'#ffffff',null,false,'#3a2a78')}
     k.tag(k.ui,'Quitter',-.32,.535,-1.6,.6,.105,'#3a3f9e',()=>update());k.tag(k.ui,'Autre place →',.32,.535,-1.6,.6,.105,'#b4457f',()=>{place=(place+1)%PLACES.length;asseoirIci()})
@@ -111,7 +113,7 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
           const id=supports(f.i.jeu)?f.i.jeu:'',th=Object.hasOwn(MONDES,f.i.theme)?f.i.theme:'jardin'
           if(th!==info.theme){paysage?.fermer();lobby.clear();paysage=decorer(lobby,th);light.color.set(paysage.lumiere);light.intensity=2.1}
           if(id!==info.jeu){musique.couper();if(id)musique.mettre(id)}
-          info={jeu:id,theme:th};const item=data.games.find(g=>g.id===id);titrer(item?'Tu regardes · '+display(item):'Ils choisissent un jeu…');texte=String(f.i.texte||'').slice(0,90)
+          info={jeu:id,theme:th};asseoirIci();const item=data.games.find(g=>g.id===id);titrer(item?'Tu regardes · '+display(item):'Ils choisissent un jeu…');texte=String(f.i.texte||'').slice(0,90)
         }
         if(Array.isArray(f.a)){
           const l=f.a.slice(0,4).filter(Array.isArray);copains.maj(l.map((g,i)=>({id:'o'+i,animal:nomDe(g[0])?g[0]:'renard'})))

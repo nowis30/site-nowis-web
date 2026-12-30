@@ -4,9 +4,10 @@ export const MONDES={
   plage:{nom:'Plage',ciel:['#22c1f1','#fff1c9'],sol:0xffe09a,colline:[0x35c8d8,0x55dbe3],arbre:'palmier',feuille:[0x35b36b,0x2fa05f,0x58c77f],lumiere:0xfff0c4},
   bonbons:{nom:'Bonbons',ciel:['#ff9fd6','#fff0fa'],sol:0xffc4e6,colline:[0xb79bff,0xffa5b8],arbre:'sucette',feuille:[0xff5b8d,0x59d0ff,0xffd23f],lumiere:0xffeef8},
   banquise:{nom:'Banquise',ciel:['#5a8dff','#d8f6ff'],sol:0xf3fbff,colline:[0xc7ecff,0xa7dcff],arbre:'sapin',feuille:[0x4cc7c0,0x63b8ff,0x9be8dd],lumiere:0xf0f8ff},
+  noel:{nom:'Nuit de Noël',ciel:['#101a4a','#3d5aa8'],sol:0xeaf4ff,colline:[0xcfe3ff,0xb4cdf2],arbre:'sapin',feuille:[0x2f8f5b,0x3aa56a,0x287a4d],lumiere:0xffe6c4,etoiles:true},
   nuit:{nom:'Belle étoile',ciel:['#241a63','#7a5bd0'],sol:0x3f7f6a,colline:[0x3b5f8f,0x4a4a9c],arbre:'boule',feuille:[0x44b08a,0x7d6bd6,0xf59ac0],lumiere:0xd9d4ff,etoiles:true}
 }
-const PLACES={snatcher:'nuit','insect-catch':'nuit','pac-man':'nuit','flappy-bird':'plage','fruit-slicer':'plage','connect-four':'plage',breakout:'bonbons','candy-crush':'bonbons','emoji-catcher':'bonbons','shape-clicker':'bonbons','2048':'banquise','tower-blocks':'jardin','tilting-maze':'banquise',hangman:'plage','doodle-jump':'bonbons','sliding-puzzle':'banquise',tetris:'bonbons','ping-pong':'plage',poker:'nuit',sudoku:'banquise'}
+const PLACES={'lutins-tannants':'noel',snatcher:'nuit','insect-catch':'nuit','pac-man':'nuit','flappy-bird':'plage','fruit-slicer':'plage','connect-four':'plage',breakout:'bonbons','candy-crush':'bonbons','emoji-catcher':'bonbons','shape-clicker':'bonbons','2048':'banquise','tower-blocks':'jardin','tilting-maze':'banquise',hangman:'plage','doodle-jump':'bonbons','sliding-puzzle':'banquise',tetris:'bonbons','ping-pong':'plage',poker:'nuit',sudoku:'banquise'}
 export const mondeDe=id=>PLACES[id]||'jardin'
 export function decorer(kit,nom){
   const {T,props,disc,body,group}=kit,orb=(p,c,x,y,z,r)=>body(p,'orb',c,x,y,z,r,r,r),grain=(p,c,x,y,z,r)=>body(p,'grain',c,x,y,z,r,r,r),m=MONDES[nom]
@@ -33,7 +34,7 @@ export function decorer(kit,nom){
       for(let j=0;j<6;j++){const q=group(t,.2,1.5,0);q.rotation.y=j*1.047;orb(q,f,.3,-.04,0,1).scale.set(.34,.04,.1);q.rotation.z=-.22}
     }else{disc(t,0x8a5a3c,0,h*.35,0,.075,h*.7);orb(t,f,0,h,0,.42);orb(t,f,.24,h-.12,.1,.27);orb(t,f,-.22,h-.1,-.05,.29)}
   }
-  for(let i=0;i<30;i++){
+  if(nom!=='noel')for(let i=0;i<30;i++){
     const a=i*2.4,r=2.6+(i*29%23)*.11,x=Math.sin(a)*r,z=-Math.cos(a)*r,col=[0xff6f91,0xffd23f,0xffffff,0xb388ff][i%4]
     disc(fixe,0x4fae4b,x,-1.58,z,.009,.16)
     for(let j=0;j<5;j++)grain(fixe,col,x+Math.cos(j*1.257)*.036,-1.49,z+Math.sin(j*1.257)*.036,1).scale.set(.03,.014,.03)

@@ -31,6 +31,7 @@ public/games/
 *.wav
 *.mp3
 !tests/fixtures/radio-short.mp3
+!public/vr/chansons/*.mp3
 *.jks
 
 ### Misc

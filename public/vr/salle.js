@@ -1,7 +1,7 @@
 // Le coin « Jouer ensemble » de la galerie : choisir son animal, ouvrir ou trouver un salon, dire oui à un ami.
 // Rien à taper : le code d'un salon est fait de quatre animaux qu'on se dit de vive voix.
 import {ANIMAUX,nomDe,imageDe} from './lien.js'
-import {genre} from './duo.js?v=18'
+import {genre} from './duo.js?v=20'
 export function salle({lien,panel,button,label,text,accent,update,go,nomJeu,visiter}){
   let vue='accueil',saisie='',proches=[],mot='',occupe=false,prochain=0,cherche=false,ouverts=null
   const code=c=>[...c].map(n=>ANIMAUX[n])

@@ -1,7 +1,7 @@
 // Table du salon. Même moteur de trajectoires, de points et de duels que Smash 50.
 import {Match,H,DL,DW} from '../jeux/smash-50/engine.js'
 import {JOUEURS} from '../jeux/smash-50/data.js'
-import {enFace} from './duo.js?v=18'
+import {enFace} from './duo.js?v=20'
 const clamp=x=>Math.max(-1,Math.min(1,x))
 export function play(k,bruit){
   const {T,props,box,disc,orb,group,tag,duo}=k

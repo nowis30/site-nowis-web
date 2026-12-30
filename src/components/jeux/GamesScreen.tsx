@@ -55,6 +55,22 @@ const featuredGames: FeaturedGame[] = [
     buttonStyle: 'bg-orange-300 text-orange-950 hover:bg-orange-200',
   },
   {
+    slug: 'lutins-tannants',
+    name: 'Les lutins tannants',
+    eyebrow: 'Noël · Casque VR',
+    description:
+      'Les lutins du Pôle Nord sortent du bol, du pot à café et des cadeaux ! Attrape-les avec les mains, lance-les dans le passage secret et range leurs farces, sur la chanson de Nowis Morin.',
+    href: '/vr?jeu=lutins-tannants',
+    cta: 'Attraper les lutins',
+    image: '/vr/art/lutins-tannants.webp',
+    staticDocument: true,
+    border: 'border-red-300/25 hover:border-red-200/55',
+    glow: 'from-red-500/25 via-emerald-400/10 to-transparent',
+    iconStyle: 'border-red-200/30 bg-emerald-300/15 text-red-100',
+    badgeStyle: 'border-red-200/20 bg-red-300/10 text-red-100',
+    buttonStyle: 'bg-red-300 text-red-950 hover:bg-red-200',
+  },
+  {
     slug: 'terre',
     name: 'La Terre',
     eyebrow: 'Monde 3D partagé · Casque VR',

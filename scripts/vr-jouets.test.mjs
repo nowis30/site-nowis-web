@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
 import * as T from '../public/jeux/mecafab/three.js'
 import {AIRS,composer} from '../public/vr/musique.js'
 import {kit} from '../public/vr/kit.js'
@@ -75,4 +75,10 @@ test('Les listes de mots et de questions sont jouables',()=>{
   for(const m of mots)assert.match(m,/^[A-Z]{5}$/)
   for(const l of BALLON)assert.match(Array.isArray(l)?l[0]:l.mot,/^[A-Z]+$/)
   for(const q of ENFANTS){const r=Array.isArray(q)?q.slice(1).flat():q.answers;assert.equal(new Set(r).size,r.length,String(q))}
+})
+test('Les lutins suivent la chanson de Nowis',async()=>{
+  const {TEMPS,DOUX,FINALE,DUREE}=await import('../public/vr/lutins-rythme.js'),{battement,calme}=await import('../public/vr/lutins.js'),{CHANSONS}=await import('../public/vr/musique.js')
+  assert.ok(existsSync('public'+CHANSONS['lutins-tannants'].url));for(let i=1;i<TEMPS.length;i++)assert.ok(TEMPS[i]>TEMPS[i-1]);assert.ok(TEMPS.at(-1)<=DUREE+1)
+  for(const [a,b] of DOUX)assert.ok(a<b&&b<FINALE);assert.ok(calme(DOUX[0][0]+1)&&!calme(30));assert.equal(battement(TEMPS[10]+.01).n,10);assert.ok(battement(TEMPS[10]).pouls>.99)
+  const texte=readFileSync('public/vr/lutins.js','utf8');for(const [,l] of texte.matchAll(/bruit\(([^;]*?),\.?\d/g))for(const [,n] of l.matchAll(/'([a-z]+)'/g))assert.ok(bruits.includes(n),n)
 })

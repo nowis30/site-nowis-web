@@ -27,6 +27,7 @@ export const AIRS={
   'sliding-puzzle':['Tout glisse',78,60,'lydien',4,'harpe','arpege',3,211],
   chess:['Le cavalier trotte',88,62,'dorien',4,'clarinette','marche',4,223],
   parchesi:['Le petit château',92,65,'dorien',3,'flute','harpe',7,227],
+  'lutins-tannants':['Pas de lutin',92,64,'majeur',4,'glock','pompe',2,257],
   solitaire:['Thé au jardin',74,66,'majeur',3,'jouet','berceuse',6,233],
   sudoku:['Neuf nuages',70,64,'penta',4,'boite','berceuse',1,239],
   minesweeper:['La mouffette dort',80,57,'dorien',4,'marimba','bossa',5,251],
@@ -184,15 +185,38 @@ export function lecteur(A,sortie,id){
     setTimeout(()=>g.disconnect(),2500)
   }}
 }
+// ---------- Les vraies chansons de Nowis ----------
+// Un jeu peut jouer une chanson enregistrée au lieu d'un petit air. Si elle ne charge pas, l'air du jeu prend le relais.
+export const CHANSONS={'lutins-tannants':{url:'/vr/chansons/lutins.mp3',volume:.85}}
+const ratees=new Set();let calage=null
+function disque(A,sortie,id){
+  if(!globalThis.Audio||!A.createMediaElementSource)return null
+  const el=new Audio(CHANSONS[id].url),g=A.createGain();el.preload='auto';g.gain.value=CHANSONS[id].volume
+  A.createMediaElementSource(el).connect(g).connect(sortie)
+  let fini=false
+  const rate=()=>{if(fini)return;ratees.add(id);if(en===moi){moi.arreter();en=null}}
+  el.addEventListener('error',rate)
+  // Musique coupée puis remise : la chanson reprend où le jeu est rendu.
+  const debut=calage?.()||0;if(debut>.5)el.currentTime=debut
+  el.play().catch(e=>{if(e?.name!=='AbortError')rate()})
+  const moi={chanson:true,avancer(){},get temps(){return el.currentTime},get joue(){return !el.paused&&!el.ended&&el.currentTime>0},
+    recommencer(){el.currentTime=0;el.play().catch(()=>{})},
+    arreter(){fini=true;const n=A.currentTime;g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(0,n+.5);setTimeout(()=>{el.pause();el.removeAttribute('src');el.load();g.disconnect()},700)}}
+  return moi
+}
+/* La chanson en cours, pour qu'un jeu suive son rythme. */
+export const chanson=()=>en?.chanson?en:null
+/* Le jeu dit où il est rendu, en secondes. */
+export const caler=f=>{calage=f}
 let en,voulu
 export const titreDe=id=>AIRS[id]?.[0]||''
-export function mettre(id){if(voulu===id&&en)return;couper();voulu=id;battre()}
-export function couper(){en?.arreter();en=null;voulu=null}
+export function mettre(id){if(voulu===id&&en)return;const c=calage;couper();calage=c;voulu=id;battre()}
+export function couper(){calage=null;en?.arreter();en=null;voulu=null}
 export function battre(){
   const A=contexte()
   if(en&&!reglage.musique){en.arreter();en=null}
   if(!A||A.state!=='running'||!reglage.musique||!AIRS[voulu])return
-  en??=lecteur(A,busMusique(),voulu)
+  en??=CHANSONS[voulu]&&!ratees.has(voulu)&&disque(A,busMusique(),voulu)||lecteur(A,busMusique(),voulu)
   en.avancer()
 }
 // Boulon parle ou un film joue : la musique se fait toute petite.
