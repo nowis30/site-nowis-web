@@ -13,7 +13,8 @@ import {atelier} from '../public/vr/atelier.js'
 import {adresse} from '../public/vr/adresse.js'
 import {voyage} from '../public/vr/voyage.js'
 import {mots} from '../public/vr/mots.js'
-import {photographe,copie,tasser,deplier} from '../public/vr/miroir.js'
+import {photographe,copie,tasser,deplier,feuilles,relieur} from '../public/vr/miroir.js'
+import {creerHall,enCercle,lireLieu,MUET_MS} from '../public/vr/hall.js'
 import {casse} from '../public/vr/casse.js'
 import {Match} from '../public/jeux/smash-50/engine.js'
 globalThis.document??={createElement:()=>({getContext:()=>({beginPath(){},roundRect(){},fill(){},fillText(){}})})}
@@ -113,4 +114,40 @@ test('un seul point d’entrée immersif pour tous les jeux du salon',()=>{
     if(name!=='club.js')assert.doesNotMatch(source,/requestSession\(/)
     if(name!=='room.js')assert.doesNotMatch(source,/session\.end\(/)
   }
+})
+
+/* Des halls reliés par un fil instantané. */
+function halls(n){
+  let h=0;const L=[],ids=Array.from({length:n},(_,i)=>String(i+1)),oui=[],non=[]
+  for(const id of ids){const f=new Map();L.push({moi:id,micro:false,entend:()=>false,f,membres:ids.map(x=>({id:x,animal:'chat',moi:x===id})),sur(t,g){f.set(t,g);return()=>f.delete(t)},entendre(g){this.entend=g},
+    dire(t,d,a){for(const x of L)if(x.moi!==id&&(!a||x.moi===a))x.f.get('message')?.(id,t,JSON.parse(JSON.stringify(d??null)))}})}
+  const H=L.map((l,i)=>creerHall(l,{horloge:()=>h,surOui:q=>oui.push([ids[i],q]),surNon:q=>non.push([ids[i],q])}))
+  for(const l of L)for(const q of ids)if(q!==l.moi)l.f.get('relie')(q)
+  return {H,L,oui,non,avancer:ms=>{h+=ms},fermer:()=>H.forEach(x=>x.fermer())}
+}
+test('hall : on se voit et on s’entend seulement au même endroit',()=>{
+  const {H:[a,b,c],L,fermer}=halls(3);assert.equal(a.gens.length,2);assert.ok(L[0].entend('2')&&L[1].entend('1'))
+  a.aller({t:'s1-1',j:'chess',v:true});assert.equal(b.gens[0].j,'chess');assert.ok(!L[1].entend('1')&&!L[0].entend('2')&&L[1].entend('3'))
+  b.aller({t:'s1-1',j:'chess',y:true});assert.ok(L[0].entend('2')&&L[1].entend('1')&&!L[2].entend('1'))
+  a.couperSon('2');assert.ok(!L[0].entend('2'));a.couperSon('2');a.bloquer('2');assert.ok(!L[0].entend('2')&&!a.gens.some(g=>g.id==='2'))
+  b.demander('1');assert.equal(a.appel,null,'une personne bloquée ne dérange plus');assert.ok(c.gens.length===2);fermer()
+})
+test('hall : rien ne se passe sans un oui, dans un sens comme dans l’autre',()=>{
+  const {H:[a,b],oui,non,avancer,fermer}=halls(2)
+  b.demander('1');assert.deepEqual(non,[['2','1']],'personne ne joue : la réponse est non tout de suite')
+  a.aller({t:'s1-1',j:'chess',v:true});b.demander('1');b.demander('1');assert.equal(a.appel.genre,'demande');assert.ok(b.attend('1'))
+  a.repondre(a.appel,true);assert.deepEqual(oui,[['1','2']]);assert.ok(b.permis('1'));assert.ok(!b.permis('1'),'une seule fois')
+  assert.ok(!a.permis('2'),'l’autre ne peut pas m’emmener');b.aller({t:'hall',j:''})
+  a.inviter('2');assert.equal(b.appel.jeu,'chess');b.repondre(b.appel,true);assert.equal(oui.length,2);assert.ok(b.permis('1'))
+  a.inviter('2');b.repondre(b.appel,false);assert.equal(non.length,2);a.inviter('2');assert.equal(b.appel,null,'on n’insiste pas');avancer(21000);a.inviter('2');assert.ok(b.appel);fermer()
+})
+test('hall : en cercle, chacun voit tout le monde devant lui et les regards se croisent',()=>{
+  for(let n=2;n<9;n++)for(let i=1;i<n;i++){const [x,z,r]=enCercle(i,0,n),[x2,z2,r2]=enCercle(0,i,n);assert.ok(z<0&&Math.hypot(x,z)>.8,n+':'+i)
+    // Ma place, vue par lui, est exactement l'inverse de la sienne vue par moi.
+    assert.ok(Math.abs(-x*Math.cos(r)+z*Math.sin(r)-x2)<1e-9&&Math.abs(-x*Math.sin(r)-z*Math.cos(r)-z2)<1e-9);assert.ok(Math.abs(Math.sin(r+r2))<1e-9)}
+  assert.deepEqual(lireLieu({t:'<b>',j:9,y:1}),{t:'hall',j:'',y:false,v:false,m:false});assert.ok(MUET_MS>8000)
+})
+test('une photo de table voyage en feuilles et se recolle, même après une perte',()=>{
+  const lu=[],lire=relieur(x=>lu.push(x)),d='A'.repeat(25000),f=feuilles(4,true,d);assert.equal(f.length,3);lire(f[1]);f.forEach(lire);assert.deepEqual(lu,[{n:4,cle:true,d}])
+  feuilles(5,false,d).filter((_,i)=>i!==1).forEach(lire);assert.equal(lu.length,1);feuilles(6,false,'QQ').forEach(lire);lire({n:7,i:0,k:1,d:'<x>'});lire(null);assert.equal(lu.length,2)
 })

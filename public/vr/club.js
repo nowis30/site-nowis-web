@@ -1,10 +1,10 @@
 import {creerLien} from './lien.js'
 import {reveiller} from './sons.js'
 import {collection,sleeve} from './library.mjs?v=13'
-import {films} from './cinema.js?v=20'
+import {films} from './cinema.js?v=22'
 const $=id=>document.getElementById(id)
 const notice=message=>$('status').textContent=message
-const names={accueil:'Salon 3D',jeux:'Jeux',clips:'Vidéothèque',tarot:'Tarot',ensemble:'Jouer ensemble'}
+const names={accueil:'Hall',jeux:'Jeux',clips:'Vidéothèque',tarot:'Tarot',ensemble:'Réglages'}
 const icons=id=>'/vr/art/'+id+'.webp'
 const thumbnail=item=>item.scene==='ramasse'?'/vr/ramasse/affiche.webp':item.scene==='lutins'?'/vr/lutins/affiche.webp':(item.video||item.vr360)?(item.local?icons('musique'):sleeve(item)):icons(item.id)
 async function get(path){
@@ -100,7 +100,9 @@ async function start(){
   try{
     try{reveiller()}catch{ /* Le casque peut refuser le son. */ }
     const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking','local-floor']})
-    lien.reprendre()
+    // Tout le monde arrive dans le même hall, à moins d'avoir choisi de rester seul.
+    lien.accueil=$('hall').checked
+    if(!lien.reprendre()&&lien.accueil)lien.hall().catch(()=>{/* le hall se réessaie de lui-même */})
     const initial=direct?film:games.some(x=>x.id===requested)?requested:''
     const room=direct?'clips':initial?'jeux':initialRoom
     const videos=[...collection([],[],films),...local]
@@ -127,14 +129,14 @@ async function prepare(){
     return
   }
   notice('Préparation du salon…')
-  const [room,list]=await Promise.all([import('./room.js?v=21'),get('/vr/games.json'),import('/jeux/mecafab/three.js')])
+  const [room,list]=await Promise.all([import('./room.js?v=22'),get('/vr/games.json'),import('/jeux/mecafab/three.js')])
   games=list.filter(g=>g.id!=='village'&&room.supports(g.id))
   startRoom=room.enterRoom
   lien=creerLien()
 
   const choice=games.find(g=>g.id===requested)
   if(choice&&!direct)$('xr').textContent='Jouer en VR · '+choice.title+' →'
-  $('setup').hidden=false
+  $('setup').hidden=false;$('hall').checked=lien.accueil
   ready=true;$('xr').disabled=false
   notice('Gâchette pour choisir · Y pour recentrer · Maintiens B une seconde pour revenir au salon.')
   if(granted)start()

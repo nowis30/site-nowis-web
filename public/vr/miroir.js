@@ -1,7 +1,7 @@
 // Regarder une partie sans y toucher. Le casque de l'hôte photographie sa table et n'envoie que ce qui change;
 // celui qui regarde reçoit des formes et des positions, jamais les règles : il n'y a rien à toucher chez lui.
 import {souder} from './kit.js'
-export const PAS=125,PAR_PAQUET=8,PAR_CLE=8
+export const PAS=125,PAR_PAQUET=5
 const FORMES={BoxGeometry:6,SphereGeometry:7,CylinderGeometry:8,ConeGeometry:7,CapsuleGeometry:4,TorusGeometry:5,CircleGeometry:4,IcosahedronGeometry:2,OctahedronGeometry:2,PlaneGeometry:4}
 const SEUIL=[2,2,2,6,6,6,6,8,8,8]
 
@@ -63,32 +63,42 @@ export function photographe(T){
     entier:()=>({g:defs,o:[...connus].map(([id,c])=>[id,c.g,JSON.parse(c.cle),c.n,c.t.flat(),c.col])})
   }
 }
-/* Photographie, tasse et envoie tant qu'il y a des yeux pour regarder. */
-export function diffuseur(T,{lien,photo,recevoirYeux}){
-  const cam=photographe(T);let actif=false,n=0,images=[],prochaine=0,cle=null,envoi=false,derniereInfo='',debut=0,dernierJeu=''
-  // Table neuve : on saute des numéros, et tous ceux qui regardent repartent d'une photo entière.
-  const recommencer=()=>{images=[];cle=null;n+=2*PAR_CLE-n%PAR_CLE;cam.oublier()}
+/* Photographie, tasse et envoie tant qu'il y a des yeux pour regarder. public() : combien ils sont; envoyer(numéro, entier, données). */
+export function diffuseur(T,{public:foule,envoyer,photo}){
+  const cam=photographe(T);let actif=false,n=0,images=[],prochaine=0,neuve=true,cle=null,envoi=false,derniereInfo='',debut=0,dernierJeu=''
+  // Table neuve ou nouveau venu : tout le monde repart d'une photo entière.
+  const recommencer=()=>{images=[];cle=null;neuve=true;n+=2;cam.oublier()}
   return {
+    recommencer,
     tick(t){
-      const oui=lien.diffuse;if(!oui){if(actif){actif=false;images=[];recevoirYeux([])}return}
-      if(!actif){actif=true;cam.oublier();n=Date.now()%1e9*10;n-=n%PAR_CLE;images=[];prochaine=0;derniereInfo='';debut=t;cle=null}
+      if(!foule()){if(actif){actif=false;images=[]}return}
+      if(!actif){actif=true;recommencer();prochaine=0;derniereInfo='';debut=t}
       if(t<prochaine)return
       prochaine=Math.max(prochaine+PAS,t+PAS*.5)
       const {racine,rig,info,gens}=photo(),i=JSON.stringify(info)
       if(info.jeu!==dernierJeu){dernierJeu=info.jeu;recommencer()}
       const f=cam.prendre(racine,rig)
       // La photo entière contient déjà cette première image : les nouveaux venus la sautent.
-      if(!images.length&&n%PAR_CLE===0)cle=JSON.parse(JSON.stringify({...cam.entier(),i:info}))
+      if(neuve&&!images.length){neuve=false;cle=JSON.parse(JSON.stringify({...cam.entier(),i:info}))}
       f.h=Math.round(t-debut);f.a=gens;if(i!==derniereInfo||cle&&!images.length){derniereInfo=i;f.i=info}
       images.push(f)
-      if(images.length<PAR_PAQUET||envoi){
-        // Réseau trop lent : on laisse tomber et on repart d'une table entière.
-        if(images.length>PAR_PAQUET*5)recommencer()
-        return
-      }
+      // La première photo part vite, la suite par petits paquets.
+      if(images.length<(cle?2:PAR_PAQUET)||envoi){if(images.length>PAR_PAQUET*5)recommencer();return}
       const paquet={f:images,...(cle?{cle}:{})},num=n++,entier=!!cle;images=[];cle=null;envoi=true
-      tasser(paquet).then(d=>lien.diffuser(num,entier,d)).then(r=>recevoirYeux(r.yeux||[])).catch(recommencer).finally(()=>{envoi=false})
+      tasser(paquet).then(d=>envoyer(num,entier,d)).catch(recommencer).finally(()=>{envoi=false})
     }
+  }
+}
+/* Un paquet voyage en feuilles assez petites pour tous les réseaux. */
+export const FEUILLE=11000
+export const feuilles=(n,cle,d)=>Array.from({length:Math.ceil(d.length/FEUILLE)||1},(_,i,k=Math.ceil(d.length/FEUILLE)||1)=>({n,c:cle?1:0,i,k,d:d.slice(i*FEUILLE,(i+1)*FEUILLE)}))
+export function relieur(surPaquet){
+  let en=null
+  return x=>{
+    if(![x?.n,x?.i,x?.k].every(Number.isSafeInteger)||typeof x.d!=='string'||x.d.length>FEUILLE||x.k<1||x.k>40||!/^[A-Za-z0-9+/=]*$/.test(x.d))return
+    if(!en||en.n!==x.n||x.i===0)en=x.i===0?{n:x.n,k:x.k,l:[]}:null
+    if(!en||x.i!==en.l.length)return
+    en.l.push(x.d);if(en.l.length===en.k){const d=en.l.join('');en=null;surPaquet({n:x.n,cle:!!x.c,d})}
   }
 }
 
@@ -148,30 +158,28 @@ export function copie(T,k,parent){
   }
 }
 /* Reçoit les paquets, garde une petite avance, et rejoue la partie d'un mouvement égal. */
-export function spectateur(T,k,parent,{lien,vitrine,oeil,surImage,surFin,surYeux}){
-  const c=copie(T,k,parent);let file=[],n=-1,tete=null,mort=false,vus=[],prochain=0,rates=0,pret=false
-  async function chercher(){
-    if(mort)return
-    try{
-      const r=await lien.regarder(vitrine,n,vus.splice(0,10));if(mort)return
-      rates=0;surYeux(r.yeux||[],r)
-      for(const x of r.paquets||[]){
-        if(n>=0&&x.n!==n+1&&!x.cle){n=-1;break}
-        const d=await deplier(x.d);if(mort)return
-        if(n<0||x.n!==n+1){if(!d.cle){n=-1;continue}file=[{h:d.f[0]?.h??0,entier:d.cle}];tete=null;for(const k of ['g','o','x','t'])if(d.f[0])delete d.f[0][k]}
-        n=x.n;for(const f of d.f||[])if(Number.isFinite(f?.h))file.push(f)
-      }
-    }catch(e){if([403,404,409].includes(e.statut)||++rates>6){mort=true;surFin(e.message);return}}
-    setTimeout(chercher,1000)
+export function spectateur(T,k,parent,{oeil,montrerYeux,redemander,surImage,surFin}){
+  const c=copie(T,k,parent);let file=[],n=-1,tete=null,mort=false,vus=[],prochain=0,envoi=0,recu=0,essais=0,pret=false,suite=Promise.resolve()
+  async function lire(x){
+    if(mort||n>=0&&x.n!==n+1&&!x.cle||n<0&&!x.cle)return
+    const d=await deplier(x.d);if(mort)return
+    if(x.cle){if(!d.cle)return;const h=d.f?.[0]?.h??0;file=[{h,entier:d.cle}];tete=null;for(const k of ['g','o','x','t'])if(d.f?.[0])delete d.f[0][k]}
+    n=x.n;essais=0;for(const f of d.f||[])if(Number.isFinite(f?.h))file.push(f)
   }
-  chercher()
+  const recevoir=relieur(x=>{suite=suite.then(()=>lire(x)).catch(()=>{n=-1})})
   return {
     get pret(){return pret},copie:c,
+    recevoir(x){recu=0;recevoir(x)},
     tick(t,dt){
+      if(mort)return
       if(t>prochain){prochain=t+PAS;const o=oeil();if(o)vus.push(o);if(vus.length>10)vus.shift()}
+      if(t>envoi){envoi=t+900;if(vus.length)montrerYeux(vus.splice(0,10))}
+      // Rien depuis un moment : on redemande la table; après trois fois, la partie est perdue.
+      recu+=dt;if(recu>6){recu=0;n=-1;if(++essais>3){mort=true;surFin('On n’arrive pas à voir cette partie. Réessaie dans un instant.');return}redemander()}
       if(file.length){
-        const fin=file.at(-1).h;tete??=fin-900;tete+=dt*1000
-        if(fin-tete>4000)tete=fin-1500;if(tete>fin)tete=fin
+        const fin=file.at(-1).h;tete??=file[0].h-150;tete+=dt*1000
+        // On garde une petite seconde d'avance, sans jamais courir loin derrière.
+        if(fin-tete>3000)tete=fin-1200;else if(fin-tete>1500)tete+=dt*250;if(tete>fin)tete=fin
         while(file.length&&file[0].h<=tete){const f=file.shift();if(f.entier){c.entier(f.entier);pret=true;surImage({i:f.entier.i})}else{c.image(f);surImage(f)}}
       }
       c.tick(dt)

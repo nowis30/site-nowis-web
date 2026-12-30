@@ -3,7 +3,7 @@ import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { yesNoSchemaSqlForTests } from '../src/lib/yes-no-game/prisma-db';
 import type { RoomDb } from '../src/lib/yes-no-game/service';
-import { MAX_YEUX, PARTI_MS, creerSalon, diffuser, regarder, salonsOuverts, empreinteAmi, empreinteMaison, frapper, salonsProches, tour } from '../src/lib/salon-vr/service';
+import { MAX_HALL, PARTI_MS, creerSalon, entrerHall, empreinteAmi, empreinteMaison, frapper, salonsProches, tour } from '../src/lib/salon-vr/service';
 
 async function base(): Promise<RoomDb> {
   const pg = new PGlite();
@@ -68,35 +68,30 @@ test('l’adresse de la maison reste une empreinte, et l’IPv6 se compare par r
   assert.equal(e('2607:fa49:1:2::5'), e('2607:fa49:1:2:aaaa:bbbb:cccc:dddd')); assert.notEqual(e('2607:fa49:1:2::5'), e('2607:fa49:1:3::5'));
 });
 
-test('regarder : la partie et les yeux passent, jamais le code ni les jetons', async () => {
-  const db = await base();
-  const a = await creerSalon(db, { ami: A, animal: 'ours', public: true }, 'maison1');
-  await tour(db, a.salon.code, a.jeton, { jeu: 'chess' });
-  const [o] = await salonsOuverts(db, B);
-  assert.deepEqual([o.animaux, o.jeu, o.yeux], [['ours'], 'chess', 0]);
-  assert.ok(!JSON.stringify(o).includes(a.salon.code)); assert.deepEqual(await salonsOuverts(db, A), [], 'pas le sien');
-  assert.deepEqual((await diffuser(db, a.salon.code, a.jeton, { n: 8, cle: true, d: 'AAAA' })), { yeux: [] }, 'personne ne regarde : rien ne part');
-  type R = { paquets: { n: number }[]; yeux: { p: number[][] }[] };
-  let r = await regarder(db, { vitrine: o.vitrine, ami: B, depuis: -1, oeil: [[1, 2, 3, 0, 0, 0, 1000], ['x'], [1e9, 0, 0, 0, 0, 0, 0]] }) as R;
-  assert.equal(r.paquets.length, 0);
-  assert.deepEqual((await diffuser(db, a.salon.code, a.jeton, { n: 8, cle: true, d: 'AAAA' })).yeux[0].p, [[1, 2, 3, 0, 0, 0, 1000]]);
-  for (let n = 9; n < 60; n += 1) await diffuser(db, a.salon.code, a.jeton, { n, cle: n % 8 === 0, d: 'BBBB' });
-  r = await regarder(db, { vitrine: o.vitrine, ami: B, depuis: 57 }) as R; assert.deepEqual(r.paquets.map((p) => p.n), [58, 59]);
-  r = await regarder(db, { vitrine: o.vitrine, ami: C, depuis: -1 }) as R; assert.deepEqual(r.paquets.map((p) => p.n), [56, 57, 58, 59], 'le nouveau part de la dernière table entière');
-  assert.equal(r.yeux.length, 1, 'il voit les autres yeux, pas les siens'); assert.ok(!JSON.stringify(r).includes(a.salon.code));
-  assert.equal(((await tour(db, a.salon.code, a.jeton, {})) as unknown as { salon: { yeux: number } }).salon.yeux, 2);
-  await regarder(db, { vitrine: o.vitrine, ami: C, partir: true });
-  await assert.rejects(diffuser(db, a.salon.code, 'z'.repeat(32), { n: 60, d: 'AAAA' }), /ouvert aux regards/);
-  await assert.rejects(diffuser(db, a.salon.code, a.jeton, { n: 60, d: '<script>' }), /invalide/);
+test('le hall commun : on entre sans code, ensemble, et un autre s’ouvre quand il est plein', async () => {
+  const db = await base(), t = Date.now(), nom = (i: number) => String.fromCharCode(97 + i).repeat(24);
+  // Deux arrivées en même temps tombent dans le même hall.
+  const [a, b] = await Promise.all([entrerHall(db, { ami: nom(0), animal: 'ours' }, '', [], t), entrerHall(db, { ami: nom(1), animal: 'chat' }, '', [], t)]);
+  assert.equal(a.salon.code, b.salon.code); assert.ok(b.salon.hall);
+  for (let i = 2; i < MAX_HALL; i += 1) assert.equal((await entrerHall(db, { ami: nom(i) }, '', [], t)).salon.code, a.salon.code);
+  const plein = await entrerHall(db, { ami: nom(20) }, 'chez-nous', [], t);
+  assert.notEqual(plein.salon.code, a.salon.code);
+  assert.equal((await tour(db, a.salon.code, a.jeton, {}, t) as Rep).salon.membres.length, MAX_HALL);
+  // Le même casque qui revient ne prend pas deux places, et une place libérée resservira.
+  assert.equal((await entrerHall(db, { ami: nom(1) }, '', [], t)).salon.membres.filter((m) => m.id === b.id).length, 0);
+  await tour(db, a.salon.code, a.jeton, { quitter: true }, t);
+  assert.equal((await entrerHall(db, { ami: nom(21) }, 'chez-nous', [], t)).salon.code, plein.salon.code, 'la même maison se retrouve');
+  assert.equal((await entrerHall(db, { ami: nom(22) }, '', [], t)).salon.code, a.salon.code);
 });
-test('l’hôte ferme les regards : plus de liste, plus d’image, et les places sont comptées', async () => {
-  const db = await base(), t = Date.now();
-  const a = await creerSalon(db, { ami: A, public: true }, '');
-  const v = (await salonsOuverts(db, B))[0].vitrine;
-  for (let i = 0; i < MAX_YEUX; i += 1) await regarder(db, { vitrine: v, ami: String.fromCharCode(98 + i).repeat(24) });
-  await assert.rejects(regarder(db, { vitrine: v, ami: 'y'.repeat(24) }), /beaucoup d’yeux/);
-  assert.deepEqual(await salonsOuverts(db, B, t + 40_000), [], 'un hôte muet n’est plus proposé');
-  await tour(db, a.salon.code, a.jeton, { public: false });
-  assert.deepEqual(await salonsOuverts(db, B), []); await assert.rejects(regarder(db, { vitrine: v, ami: B }), /plus ouverte/);
-  const ferme = await creerSalon(db, { ami: C }, ''); assert.equal(ferme.salon.public, false, 'fermé si le casque ne dit rien');
+test('le hall ne se confond pas avec un salon privé et ne dit rien de personnel', async () => {
+  const db = await base();
+  const a = await entrerHall(db, { ami: A, animal: 'ours' }, 'maison1', []);
+  await assert.rejects(frapper(db, a.salon.code, { ami: B }), /fermé/);
+  assert.deepEqual(await salonsProches(db, 'maison1', [empreinteAmi(A)], B), []);
+  const b = await entrerHall(db, { ami: B }, 'maison2', []);
+  assert.ok(!/maison|ami|cle/.test(JSON.stringify(b.salon)), JSON.stringify(b.salon));
+  assert.ok(!JSON.stringify(b).includes(empreinteAmi(A)));
+  const r = await tour(db, a.salon.code, a.jeton, { signaux: [{ a: b.id, d: 'allo' }] }) as Rep; assert.equal(r.salon.membres.length, 2);
+  assert.equal((await tour(db, a.salon.code, b.jeton, {}) as Rep).signaux[0].d, 'allo');
+  const p = await creerSalon(db, { ami: C }, ''); assert.ok(Number(p.salon.code) >= 50);
 });

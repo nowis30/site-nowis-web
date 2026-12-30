@@ -40,3 +40,4 @@ summary{cursor:pointer;font-weight:700}
   .hero.ramasse h1{font-size:clamp(2.1rem,7vw,3.25rem);max-width:16ch}
   .hero.ramasse p,.hero.ramasse .alternative{max-width:100%}
 }
+#hall{min-width:0;width:20px;height:20px;min-height:0;padding:0;vertical-align:-4px;margin-right:6px;accent-color:var(--mint)}

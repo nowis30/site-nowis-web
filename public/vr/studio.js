@@ -6,8 +6,8 @@ import {casse} from './casse.js'
 import {mots} from './mots.js'
 import {voyage} from './voyage.js'
 import {lutins} from './lutins.js'
-import {cinema} from './cinema.js?v=20'
-import {special} from './special.js?v=20'
+import {cinema} from './cinema.js?v=22'
+import {special} from './special.js?v=22'
 import {adresse} from './adresse.js'
 import {atelier} from './atelier.js'
 import {MONDES,mondeDe,decorer} from './decor.js'
@@ -15,9 +15,10 @@ import {toucheur} from './mains.js'
 import * as musique from './musique.js'
 import {bruit,reglage,choisirMusique,taire} from './sons.js'
 import {compagnons,lirePose} from './compagnons.js'
-import {partie,avecHasard,enRang,genre} from './duo.js?v=20'
-import {nomDe} from './lien.js'
-import {diffuseur,spectateur} from './miroir.js'
+import {partie,avecHasard,enRang,genre,DUELS} from './duo.js?v=22'
+import {nomDe,imageDe} from './lien.js'
+import {diffuseur,spectateur,feuilles} from './miroir.js'
+import {creerHall,HALL,enCercle,surLesCotes} from './hall.js'
 const modes=new Map()
 for(const [fn,ids] of [
   [special,'smash-50 mecafab terre riposte'],[chess,'chess'],[parch,'parchesi'],
@@ -45,82 +46,162 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
   const lobby=kit(T,rig)
   // ---------- Les amis ----------
   const lien=data.lien,kitAmis=kit(T,rig),copains=compagnons(T,rig,kitAmis),debrancher=[],tete={p:new T.Vector3(),q:new T.Quaternion()},M=new T.Matrix4(),E=new T.Vector3()
-  let jeu=null,compteur=0,prochainePose=0,prochaineNote=0,derniereNote=''
-  // Dans la galerie, les amis se tiennent de chaque côté des affiches et nous regardent.
-  const auSalon=()=>{let n=0;for(const o of copains.tous.values()){const [x,z,r]=[[-1.3,-1.35,-2.3],[1.75,-.75,2.0],[-1.85,-.35,-1.8]][n++]||[0,-2.2,Math.PI];copains.placer(o,x,z,r);copains.bulle(o.id,'')}}
-  function asseoir(){if(!jeu)return auSalon();const moi=jeu.ids.indexOf(lien.moi);if(!active?.duo)jeu.ids.forEach((q,i)=>{const o=copains.tous.get(q);if(o&&i!==moi)copains.placer(o,...enRang(i,moi))})}
-  const plusPetit=l=>[...l].sort((a,b)=>a-b)[0]
-  function convoquer(item,etat){
-    const ids=[lien.moi,...lien.relies].sort((a,b)=>a-b),a={id:item.id,tour:++compteur,ids,graine:Math.random()*2**31|0,par:lien.moi,theme:game===item?theme:''}
-    lien.dire('jeu',a);demarrer(item,a)
+  // Chacun est à un endroit : le hall, un film, ou une table. On ne partage un jeu qu'avec ceux de sa table.
+  let jeu=null,compteur=0,seul=0,prochainePose=0,prochaineNote=0,derniereNote='',enFilm=false,parcourt=false,obs=null,avec=[],bouge=false
+  const FERMES=new Set(['mecafab','terre']) // ces deux-là prennent toute la place : on ne peut pas s'y joindre d'ici
+  const absents=new Set(),arrivee=new Map(),public_=new Map(),nomJeu=id=>{const g=data.games.find(x=>x.id===id);return g?display(g):'un jeu'},animalDe=id=>lien?.membres.find(m=>m.id===id)?.animal||'renard'
+  const tablee={get moi(){return lien.moi},get membres(){return lien.membres},get lent(){return lien.lent},
+    get relies(){return jeu?lien.relies.filter(q=>jeu.ids.includes(q)&&!absents.has(q)):[]},
+    dire(t,d,a){for(const q of a?[a]:this.relies)lien.dire(t,d,q)}}
+  const maTable=()=>obs?obs.table:jeu?jeu.par+'-'+jeu.tour:game?'s'+lien.moi+'-'+seul:enFilm?'film'+lien.moi:HALL
+  const ici=()=>hall?hall.gens.filter(g=>g.t===HALL):[]
+  /* Je change d'endroit : on le dit une seule fois, quand tout est en place. */
+  function deplacer(){if(!hall||bouge)return;bouge=true;queueMicrotask(()=>{bouge=false;if(ferme)return;hall.aller({t:maTable(),j:obs?obs.jeu:game?.id||'',y:!!obs,v:!!game&&!FERMES.has(game.id)});asseoir()})}
+  let ferme=false
+  function asseoir(){
+    if(!hall||obs)return
+    const la=game?jeu?lien.membres.filter(m=>m.moi||tablee.relies.includes(m.id)):[]:enFilm?[]:lien.membres.filter(m=>m.moi||ici().some(g=>g.id===m.id))
+    copains.maj(la)
+    if(game){if(jeu&&!active?.duo)jeu.ids.forEach((q,i)=>{const o=copains.tous.get(q),moi=jeu.ids.indexOf(lien.moi);if(o&&i!==moi)copains.placer(o,...enRang(i,moi))});return}
+    const l=la.map(m=>m.id).sort((a,b)=>a-b),moi=l.indexOf(lien.moi);let n=0
+    l.forEach((q,i)=>{const o=copains.tous.get(q);if(!o)return;copains.placer(o,...(parcourt?surLesCotes(n++):enCercle(i,moi,l.length)));if(o.texte&&o.texte!=='Allo !')copains.bulle(q,'')})
+    if(!data.meta&&!active)bot.g.position.set(l.length>1&&!parcourt?2.1:1.06,bot.g.position.y,l.length>1&&!parcourt?-.7:-1.15)
   }
-  function suivre(a){
-    const item=data.games.find(g=>g.id===a?.id);if(!item||!supports(item.id)||!Array.isArray(a.ids)||!a.ids.includes(lien.moi))return
+  const plusPetit=l=>[...l].sort((a,b)=>a-b)[0]
+  function convoquer(item,ids){
+    const a={id:item.id,tour:++compteur,ids:[...ids].sort((a,b)=>a-b),graine:Math.random()*2**31|0,par:lien.moi,theme:game===item?theme:''}
+    for(const q of a.ids)if(q!==lien.moi)lien.dire('jeu',a,q)
+    demarrer(item,a)
+  }
+  function suivre(de,a){
+    const item=data.games.find(g=>g.id===a?.id);if(!item||!supports(item.id)||!Array.isArray(a.ids)||a.ids.length>8||!a.ids.every(q=>typeof q==='string')||!a.ids.includes(lien.moi)||!Number.isSafeInteger(a.tour))return
+    const deMaTable=jeu?.ids.includes(de)&&!absents.has(de)
+    // Personne ne m'emmène quelque part sans que j'aie dit oui.
+    if(!deMaTable&&!hall.permis(de))return
     // La même partie, avec un ami de plus.
-    if(jeu&&a.tour===jeu.tour&&a.id===jeu.id&&a.par===jeu.par){jeu.ids.splice(0,99,...a.ids);asseoir();return}
-    if(jeu&&(a.tour<jeu.tour||a.tour===jeu.tour&&+a.par>+jeu.par))return
+    if(jeu&&a.tour===jeu.tour&&a.id===jeu.id&&a.par===jeu.par){for(const q of a.ids)if(!jeu.ids.includes(q)||absents.has(q)){absents.delete(q);arrivee.set(q,performance.now())}jeu.ids.splice(0,99,...a.ids);deplacer();return}
+    if(deMaTable&&(a.tour<jeu.tour||a.tour===jeu.tour&&+a.par>+jeu.par))return
     compteur=Math.max(compteur,a.tour);vider();demarrer(item,a)
   }
+  /* Quelqu'un que j'ai accepté vient s'asseoir. */
+  function accueillir(id){
+    if(!game||obs)return
+    const places=DUELS[game.id]||8,la=[lien.moi,...tablee.relies.filter(q=>q!==id)]
+    // Table pleine : il regarde, et pourra redemander quand une place se libère.
+    if(la.length>=places)return lien.dire('plein',0,id)
+    bruit('bravo',.5)
+    // Un contre l'autre, ou premier ami : la partie repart, tous ensemble.
+    if(!jeu||DUELS[game.id])return convoquer(game,[...la,id])
+    // Côte à côte : il s'installe sans déranger personne.
+    absents.delete(id);arrivee.set(id,performance.now());if(!jeu.ids.includes(id))jeu.ids.push(id)
+    for(const q of tablee.relies)lien.dire('jeu',{...jeu,etat:null},q)
+    deplacer()
+  }
+  function depart(id){
+    if(obs?.de===id)return finRegard(nomDe(animalDe(id))+' est parti')
+    public_.delete(id);avec=avec.filter(q=>q!==id)
+    if(!jeu||!jeu.ids.includes(id)||absents.has(id))return
+    const i=jeu.ids.indexOf(id),duel=i<(DUELS[jeu.id]||0),item=game
+    absents.add(id);bruit('oups',.5)
+    const reste=[lien.moi,...tablee.relies]
+    if(duel){if(reste.length<2){vider();demarrer(item,null)}else if(plusPetit(reste)===lien.moi)convoquer(item,reste)}
+    deplacer()
+  }
+  const hall=lien?creerHall(lien,{
+    surLieu(id,nouveau){
+      if(ferme)return
+      const l=id&&hall.lieux.get(id)
+      if(l){
+        if(obs&&obs.de===id){if(!l.j||l.y)return finRegard(nomDe(animalDe(id))+' a quitté le jeu');if(obs.table!==l.t||obs.jeu!==l.j){obs.table=l.t;obs.jeu=l.j;lien.dire('voir',1,id)}}
+        if(public_.has(id)&&(!l.y||l.t!==maTable()))public_.delete(id)
+        if(!game&&!enFilm&&!obs&&nouveau&&l.t===HALL){bruit('bravo',.4);asseoir();copains.bulle(id,'Allo !');setTimeout(()=>copains.bulle(id,''),4000)}
+      }
+      deplacer();asseoir();data.surHall?.()
+    },
+    surParti(id){depart(id);asseoir()},
+    surAppel(){if(hall.appel)bruit('tambour1');data.surHall?.()},
+    surOui:accueillir,
+    surNon(id){avec=avec.filter(q=>q!==id);annoncerNon(nomDe(animalDe(id))+' dit : pas cette fois')}
+  }):null
   if(lien){
     const on=(t,f)=>debrancher.push(lien.sur(t,f))
-    on('membres',()=>{if(obs)return;const avant=copains.tous.size;copains.maj(lien.membres);if(copains.tous.size!==avant||!jeu)asseoir()})
-    on('pose',copains.poser)
-    on('relie',id=>{
-      const o=lien.membres.find(m=>m.id===id);bruit('bravo',.5);if(o)copains.bulle(id,'Allo !');if(!jeu)setTimeout(()=>copains.bulle(id,''),4000)
-      // Un ami arrive en pleine partie : le plus ancien lui passe le jeu et l'état de la table.
-      if(jeu&&plusPetit([lien.moi,...lien.relies.filter(x=>x!==id)])===lien.moi){if(!jeu.ids.includes(id))jeu.ids.push(id);for(const x of lien.relies)lien.dire('jeu',{...jeu,etat:active?.duo?.photo()||null},x);asseoir()}
-    })
-    on('parti',(id,animal)=>{
-      bruit('oups',.5);if(!jeu)return;const i=jeu.ids.indexOf(id),duel=genre(jeu.id)==='duel'&&i>=0&&i<(active?.duo?.places||0);if(!duel)return
-      const item=game;if(!lien.ensemble){vider();demarrer(item,null);return}
-      if(plusPetit([lien.moi,...lien.relies])===lien.moi)convoquer(item)
-    })
+    on('membres',()=>{if(lien.etat==='seul'&&hall.lieux.size)hall.vider();asseoir();data.surHall?.()})
+    on('pose',(id,d)=>{if(!obs&&hall.avecMoi(id))copains.poser(id,d)})
     on('message',(de,t,d)=>{
-      if(t==='jeu')suivre(d)
-      else if(t==='m')active?.duo?.recevoir(de,Array.isArray(d)?d:[])
-      else if(t==='note'&&jeu&&typeof d==='string')copains.bulle(de,d)
-      else if(t==='galerie'&&jeu)update()
-      else if(t==='yeux'){const o=copains.tous.get(de);if(o)copains.voirYeux(d,{x:o.g.position.x,z:o.g.position.z,r:o.g.rotation.y})}
-      else if(t==='aller'&&['mecafab','smash-50'].includes(d)){const g=data.games.find(x=>x.id===d);if(g){vider();demarrer(g,null)}}
+      if(!hall.present(de))return
+      if(t==='jeu')suivre(de,d)
+      else if(t==='m'){if(jeu?.ids.includes(de))active?.duo?.recevoir(de,Array.isArray(d)?d:[])}
+      else if(t==='note'){if(jeu?.ids.includes(de)&&typeof d==='string')copains.bulle(de,d)}
+      else if(t==='plein'){if(hall.permis(de)){if(obs?.de===de)annoncerNon('La table est pleine pour l’instant');else observer(de)}}
+      else if(t==='voir'){if(game&&!obs&&!FERMES.has(game.id)){if(!public_.has(de))bruit('pop',.4);public_.set(de,[]);emission.recommencer()}}
+      else if(t==='vue'){if(obs?.de===de)obs.s.recevoir(d)}
+      else if(t==='oeil'){if(public_.has(de)&&Array.isArray(d))public_.set(de,d.slice(0,10))}
+      else if(t==='yeux'){
+        if(obs?.de===de)copains.voirYeux(d)
+        else if(jeu?.ids.includes(de)){const o=copains.tous.get(de);if(o)copains.voirYeux(d,{x:o.g.position.x,z:o.g.position.z,r:o.g.rotation.y})}
+      }
     })
-    copains.maj(lien.membres);auSalon()
   }
   // ---------- Regarder, ou être regardé ----------
-  let obs=null,affichette=null,yeuxVus=0
-  const emission=lien&&diffuseur(T,{lien,
-    photo:()=>({racine:game&&active?active.props:null,rig,info:{jeu:game?.id||'',theme:game?theme||mondeDe(game.id):'',texte:game&&active?.texte||''},gens:[[lien.animal,0,0,0,lirePose(tete,mains),''],...copains.places()]}),
-    recevoirYeux(l){copains.voirYeux(l);if(lien.ensemble)lien.dire('yeux',l)}})
+  let affichette=null,yeuxVus=0,prochainsYeux=0,avis=null,finAvis=0
+  const emission=lien&&diffuseur(T,{public:()=>!!game&&!obs&&public_.size,
+    async envoyer(n,cle,d){for(const f of feuilles(n,cle,d))for(const q of public_.keys())lien.dire('vue',f,q)},
+    photo:()=>({racine:game&&active?active.props:null,rig,info:{jeu:game?.id||'',theme:game?theme||mondeDe(game.id):'',texte:game&&active?.texte||''},gens:[[lien.animal,0,0,0,lirePose(tete,mains),''],...copains.places()]})})
+  /* Qui a quitté ma table ? On laisse d'abord le temps à un nouveau venu d'arriver. */
+  let ronde=0
+  function verifier(t){
+    if(!jeu||t<ronde)return
+    ronde=t+700;for(const q of [...jeu.ids]){if(q===lien.moi||absents.has(q)||performance.now()-(arrivee.get(q)||0)<6000)continue;const l=hall.lieux.get(q);if(!l||l.t!==maTable()||l.y){depart(q);return}}
+  }
+  function promenerYeux(t){
+    if(t<prochainsYeux||obs)return
+    prochainsYeux=t+900
+    if(!public_.size){if(copains.nombreYeux&&!(jeu&&tablee.relies.length))copains.voirYeux([]);if(yeuxVus&&jeu)tablee.dire('yeux',[]);return}
+    const l=[...public_].map(([id,p])=>({id:'v'+id,c:+id%6||0,p}));for(const id of public_.keys())public_.set(id,[])
+    copains.voirYeux(l);tablee.dire('yeux',l);for(const q of public_.keys())lien.dire('yeux',l.filter(o=>o.id!=='v'+q),q)
+  }
   function compterYeux(){
     const n=obs?0:copains.nombreYeux,k=active;if(n===yeuxVus&&(!n||!k||affichette?.parent===k.ui))return
-    if(n>yeuxVus)bruit('pop',.4);yeuxVus=n;affichette?.removeFromParent();affichette=null
-    if(n&&k&&game)affichette=k.tag(k.ui,'👀 '+n+(n>1?' regardent':' regarde'),.86,.83,-1.62,.42,.09,'#3a2a78')
+    yeuxVus=n;affichette?.removeFromParent();affichette=null
+    if(n&&k&&game)affichette=k.tag(k.ui,'👀 '+n+(n>1?' regardent':' regarde'),.62,.83,-1.62,.42,.09,'#3a2a78')
   }
+  /* Un petit mot qui passe, dans un jeu comme dans le hall. */
+  function annoncerNon(m){
+    if(!active)return data.surMot?.(m)
+    avis?.removeFromParent();avis=active.group(active.root,0,active.root.scale.x<1?.5:.33,-.8);active.tag(avis,m,0,.085,0,.62,.075,'#ffffff',null,false,'#3a2a78');finAvis=performance.now()+4000
+  }
+  function finRegard(m){home();data.surMot?.(m)}
   // Les places autour de la table : [x, z]. On regarde toujours vers le milieu.
   const PLACES=[[1.12,-.7],[-1.12,-.7],[.95,.25],[-.95,.25],[.9,-1.5],[-.9,-1.5]]
-  function observer(vitrine,fin){
+  /* Aller voir quelqu'un jouer. On garde sa voix, on perd ses mains, et on peut demander à jouer. */
+  function observer(id){
+    const l=hall?.lieux.get(id);if(!l?.v||l.y)return annoncerNon('Cette partie ne se regarde pas')
     const k=begin();vider();k.ui.scale.setScalar(.66);bot.g.visible=false;copains.maj([])
-    const monde=k.group(k.root),S=new T.Vector3(),haut=new T.Vector3(0,1,0),v=new T.Vector3(),q=new T.Quaternion();let place=Math.random()*PLACES.length|0,r=0,titre=null,info={},dernier='',texte=''
+    const monde=k.group(k.root),S=new T.Vector3(),haut=new T.Vector3(0,1,0),v=new T.Vector3(),q=new T.Quaternion(),qui=nomDe(animalDe(id));let place=Math.random()*PLACES.length|0,r=0,titre=null,info={},dernier='',texte='',bouton=null,demande=null
     const asseoirIci=()=>{while(info.jeu==='lutins-tannants'&&PLACES[place][1]<-1)place=(place+1)%PLACES.length;const [x,z]=PLACES[place];S.set(x,0,z);r=Math.atan2(x,z+.55)}
     asseoirIci()
     const titrer=t=>{if(t===dernier)return;dernier=t;titre?.removeFromParent();titre=k.tag(k.ui,t,0,.687,-1.61,1.35,.119,'#ffffff',null,false,'#3a2a78')}
-    k.tag(k.ui,'Quitter',-.32,.535,-1.6,.6,.105,'#3a3f9e',()=>update());k.tag(k.ui,'Autre place →',.32,.535,-1.6,.6,.105,'#b4457f',()=>{place=(place+1)%PLACES.length;asseoirIci()})
-    titrer('On ouvre les yeux…')
-    const s=spectateur(T,k,monde,{lien,vitrine,
+    // Le gros bouton du milieu dit toujours où on en est.
+    const proposer=()=>{const a=hall.attend(id);if(a===demande)return;demande=a;bouton?.removeFromParent();bouton=k.tag(k.ui,a?'On attend sa réponse…':'🙋 Demander à jouer',0,.4,-1.6,1.1,.13,a?'#4a4a78':'#17956b',a?null:()=>{hall.demander(id);bruit('pop');proposer()})}
+    k.tag(k.ui,'← Hall',-.32,.55,-1.6,.6,.105,'#3a3f9e',home);k.tag(k.ui,'Autre place →',.32,.55,-1.6,.6,.105,'#b4457f',()=>{place=(place+1)%PLACES.length;asseoirIci()})
+    titrer('On va voir '+qui+'…')
+    const s=spectateur(T,k,monde,{
       oeil(){v.copy(tete.p).applyAxisAngle(haut,r).add(S);q.setFromAxisAngle(haut,r).multiply(tete.q);return [v.x,v.y,v.z,q.x,q.y,q.z,q.w].map(n=>Math.round(n*1000))},
-      surYeux(l){copains.voirYeux(l)},surFin(m){if(obs?.s!==s)return;fin?.(m);update()},
+      montrerYeux:p=>lien.dire('oeil',p,id),redemander:()=>lien.dire('voir',1,id),surFin:finRegard,
       surImage(f){
         if(f.i){
-          const id=supports(f.i.jeu)?f.i.jeu:'',th=Object.hasOwn(MONDES,f.i.theme)?f.i.theme:'jardin'
+          const j=supports(f.i.jeu)?f.i.jeu:'',th=Object.hasOwn(MONDES,f.i.theme)?f.i.theme:'jardin'
           if(th!==info.theme){paysage?.fermer();lobby.clear();paysage=decorer(lobby,th);light.color.set(paysage.lumiere);light.intensity=2.1}
-          if(id!==info.jeu){musique.couper();if(id)musique.mettre(id)}
-          info={jeu:id,theme:th};asseoirIci();const item=data.games.find(g=>g.id===id);titrer(item?'Tu regardes · '+display(item):'Ils choisissent un jeu…');texte=String(f.i.texte||'').slice(0,90)
+          if(j!==info.jeu){musique.couper();if(j)musique.mettre(j)}
+          const change=j!==info.jeu;info={jeu:j,theme:th};if(change)asseoirIci();titrer(j?qui+' · '+nomJeu(j):qui+' choisit un jeu…');texte=String(f.i.texte||'').slice(0,90)
         }
         if(Array.isArray(f.a)){
-          const l=f.a.slice(0,4).filter(Array.isArray);copains.maj(l.map((g,i)=>({id:'o'+i,animal:nomDe(g[0])?g[0]:'renard'})))
+          const l=f.a.slice(0,8).filter(Array.isArray);copains.maj(l.map((g,i)=>({id:'o'+i,animal:nomDe(g[0])?g[0]:'renard'})))
           l.forEach((g,i)=>{const o=copains.tous.get('o'+i);if(!o||![g[1],g[2],g[3]].every(Number.isFinite))return;copains.placer(o,g[1]/1000,g[2]/1000,g[3]/1000);if(g[4])copains.poser('o'+i,g[4]);copains.bulle('o'+i,i?typeof g[5]==='string'?g[5]:'':texte)})
         }
       }})
-    obs={s,vitrine,oeil:new T.Vector3(),tick(t,dt,sources){
+    obs={s,de:id,table:l.t,jeu:l.j,oeil:new T.Vector3(),tick(t,dt,sources){
+      proposer()
       // Le bâton de la manette promène les yeux, dans le sens où l'on regarde. Jamais au milieu de la table.
       let x=0,y=0;for(const c of sources){const a=c.gamepad?.axes;if(a?.length>=2&&Math.hypot(a.at(-2),a.at(-1))>Math.hypot(x,y)){x=a.at(-2);y=a.at(-1)}}
       if(Math.hypot(x,y)>.2){v.set(x,0,y).applyQuaternion(tete.q).setY(0).applyAxisAngle(haut,r).setLength(Math.min(1,Math.hypot(x,y))*dt*1.3);S.add(v)}
@@ -128,8 +209,9 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
       for(const g of [monde,lobby.root,kitAmis.root]){g.rotation.y=-r;g.position.copy(S).multiplyScalar(-1).applyAxisAngle(haut,-r)}
       this.oeil.copy(tete.p).applyAxisAngle(haut,r).add(S)
       s.tick(t,dt)
-    },fermer(){s.fermer();lien.detourner(vitrine);for(const g of [lobby.root,kitAmis.root]){g.rotation.y=0;g.position.set(0,0,0)}copains.voirYeux([]);copains.maj([]);copains.maj(lien.membres)}}
+    },fermer(){s.fermer();for(const g of [lobby.root,kitAmis.root]){g.rotation.y=0;g.position.set(0,0,0)}copains.voirYeux([]);copains.maj([])}}
     screen.visible=false;if(salle)salle.visible=false;paysage?.fermer();lobby.clear();paysage=decorer(lobby,'jardin');info.theme='jardin'
+    lien.dire('voir',1,id);deplacer()
   }
   function scenery(){
     bot.g.position.x=game?1.42:1.06;bot.g.position.z=game?-1.3:-1.15
@@ -171,25 +253,29 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
     guide(helper,game?'jeu '+display(game):'accueil',talk)
   }
   function close(){
-    obs?.fermer();obs=null;helper?.close();active?.close();helper=active=game=undefined;jeu=null;lien?.jouer('');auSalon();bot.g.visible=!data.meta;paused=false;theme='';taire();musique.couper();musique.baisser(false);scenery()
+    const regardait=obs;obs=null;regardait?.fermer();helper?.close();active?.close();helper=active=game=undefined;jeu=null;absents.clear();arrivee.clear();public_.clear();pancarte=avis=invitation=null;enFilm=false;copains.voirYeux([]);deplacer();asseoir();bot.g.visible=!data.meta;paused=false;theme='';taire();musique.couper();musique.baisser(false);scenery();asseoir()
   }
   function begin(){
     close();active=kit(T,rig,mains);recenter()
     return active
   }
   function launch(item){
-    if(lien?.ensemble){if(supports(item.id))return convoquer(item)}
+    if(!supports(item.id))return update()
+    // On reste avec ceux de sa table; ceux qu'on attendait dans le hall reçoivent une invitation.
+    if(jeu&&tablee.relies.length)return convoquer(item,[lien.moi,...tablee.relies])
     demarrer(item,null)
+    const l=avec;avec=[];if(hall&&!FERMES.has(item.id))setTimeout(()=>{if(game===item)for(const id of l)hall.inviter(id)},60)
   }
-  const galerie=()=>{if(jeu)lien.dire('galerie');update()}
+  // Retour aux affiches : si on jouait ensemble, le prochain jeu les invitera d'un coup.
+  const galerie=()=>{avec=jeu?tablee.relies:[];update()}
   function demarrer(item,annonce){
     if(!supports(item.id))return update()
     const garde=game===item?theme:''
     if(annonce)vider()
     const k=begin()
-    theme=annonce?.theme||garde;jeu=annonce&&{...annonce,ids:[...annonce.ids],etat:null}
+    theme=annonce?.theme||garde;jeu=annonce&&{...annonce,ids:[...annonce.ids],etat:null};if(!jeu)seul++;else for(const q of jeu.ids)arrivee.set(q,performance.now())
     bot.g.visible=!data.meta&&(!jeu||jeu.ids.length<3)
-    const duel=jeu&&genre(item.id)==='duel'?partie(lien,{...annonce,ids:jeu.ids},copains):null;if(duel?.joue)k.duo=duel
+    const duel=jeu&&genre(item.id)==='duel'?partie(tablee,{...annonce,ids:jeu.ids},copains):null;if(duel?.joue)k.duo=duel
     game=item;scenery()
     // Le panneau et les anciens plateaux sont rapprochés de l'œil : même image, mais à portée de main.
     k.ui.scale.setScalar(.66)
@@ -197,7 +283,7 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
     const noms=Object.keys(MONDES)
     const tools=[
       ['Galerie',galerie],['Rejouer',()=>launch(item)],['',()=>{theme=noms[(noms.indexOf(theme||mondeDe(item.id))+1)%noms.length];scenery();themeLabel()}],
-      ['Salon 3D',home]
+      ['Hall',home]
     ]
     let themeObj,sonObj
     function themeLabel(){
@@ -210,26 +296,38 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
     }
     tools.forEach(([name,action],i)=>{if(i!==2)k.tag(k.ui,name,(i-1.5)*.49,.535,-1.6,.466,.097,'#3a3f9e',action).userData.menu=true})
     themeLabel();if(!data.meta)sonLabel()
+    if(hall&&!FERMES.has(item.id))k.tag(k.ui,'👋 Inviter',-.62,.83,-1.62,.42,.09,'#17956b',inviter).userData.menu=true
     k.tag(k.ui,display(item),0,.687,-1.61,1.35,.119,'#ffffff',null,false,'#3a2a78')
-    k.host=data.host;k.videos=sources;k.gallery=galerie;k.link=lien
+    k.host=data.host;k.videos=sources;k.gallery=galerie
     if(jeu)avecHasard(jeu.graine,()=>modes.get(item.id)(k,item.id));else modes.get(item.id)(k,item.id)
-    derniereNote='';asseoir()
+    derniereNote='';asseoir();deplacer()
     if(!data.meta&&item.id!=='riposte')musique.mettre(item.id)
-    lien?.jouer(item.id)
   }
-  // On cogne pendant une partie : une pancarte, deux boutons, sans quitter le jeu.
-  let pancarte=null,visiteur=''
+  // Quelqu'un m'invite ou veut jouer : une pancarte, deux boutons, sans quitter ce qu'on fait.
+  let pancarte=null,montre=null,invitation=null
+  const dire=a=>a.genre==='porte'?nomDe(a.animal)+' veut entrer chez vous':nomDe(animalDe(a.de))+(a.genre==='demande'?jeu&&DUELS[jeu.id]&&tablee.relies.length?' veut jouer (on recommence)':' veut jouer avec toi':' t’invite : '+nomJeu(a.jeu))
   function porte(d){
-    if((d?.id||'')===visiteur&&(!d||!!pancarte===!!active))return
-    pancarte?.removeFromParent();pancarte=null;visiteur=d?.id||'';if(!d||!active)return
-    bruit('tambour1');setTimeout(()=>bruit('tambour1'),180)
-    const dire=oui=>()=>{lien.repondre(d.id,oui);pancarte?.removeFromParent();pancarte=null}
+    if(avis&&performance.now()>finAvis){avis.removeFromParent();avis=null}
+    const a=d?{genre:'porte',id:d.id,animal:d.animal,cle:'p'+d.id}:hall?.appel,cle=a?a.cle||a.genre+a.de+a.jeu:''
+    if(!active||!cle){if(pancarte){pancarte.removeFromParent();pancarte=null}montre='';return}
+    if(cle===montre&&pancarte)return
+    pancarte?.removeFromParent();montre=cle;if(a.genre==='porte')bruit('tambour1')
+    const r=oui=>()=>{pancarte?.removeFromParent();pancarte=null;montre='';a.genre==='porte'?lien.repondre(a.id,oui):hall.repondre(a,oui)}
     pancarte=active.group(active.root,0,active.root.scale.x<1?.5:.33,-.8)
-    active.tag(pancarte,nomDe(d.animal)+' veut jouer avec vous',0,.085,0,.62,.075,'#ffffff',null,false,'#3a2a78')
-    active.tag(pancarte,'Oui, entre !',-.16,0,0,.3,.08,'#17956b',dire(true));active.tag(pancarte,'Non',.16,0,0,.3,.08,'#a83a52',dire(false))
+    active.tag(pancarte,imageDe(a.animal||animalDe(a.de))+' '+dire(a),0,.085,0,.66,.075,'#ffffff',null,false,'#3a2a78')
+    active.tag(pancarte,a.genre==='invite'?'J’y vais !':'Oui !',-.16,0,0,.3,.08,'#17956b',r(true));active.tag(pancarte,'Pas maintenant',.16,0,0,.3,.08,'#a83a52',r(false))
+  }
+  /* Pendant un jeu : la liste de ceux qui sont dans le hall. */
+  function inviter(){
+    if(invitation){invitation.removeFromParent();invitation=null;return}
+    const k=active,l=hall.gens.filter(g=>g.t!==maTable()),h=k.root.scale.x<1?.5:.33;invitation=k.group(k.root,0,h+.07+.08*Math.max(0,Math.ceil(l.length/3)-1),-.8)
+    k.tag(invitation,'✕',.38,.085,0,.07,.07,'#a83a52',inviter)
+    k.tag(invitation,l.length?'Qui veux-tu inviter ?':lien.etat==='ensemble'?'Personne d’autre dans le hall en ce moment':'Tu n’es pas dans le hall',0,.085,0,.66,.07,'#ffffff',null,false,'#3a2a78')
+    l.forEach((g,i)=>k.tag(invitation,imageDe(g.animal)+' '+nomDe(g.animal)+(g.j?' (joue)':''),(i%3-(Math.min(3,l.length-(i/3|0)*3)-1)/2)*.25,-(i/3|0)*.08,0,.235,.07,'#e0559b',()=>{hall.inviter(g.id);invitation.removeFromParent();invitation=null;annoncerNon('Invitation envoyée à '+nomDe(g.animal))}))
   }
   function film(source,mode=source.vr360?'360':'2d'){
     const k=begin()
+    enFilm=true;deplacer();asseoir()
     screen.visible=false
     if(salle)salle.visible=false
     lobby.props.visible=false;bot.g.visible=false
@@ -276,13 +374,13 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
     if(!lien||!mains)return
     const v=trame?.getViewerPose?.(espace);if(!v)return
     M.fromArray(v.transform.matrix).premultiply(rig.matrixWorld.clone().invert()).decompose(tete.p,tete.q,E)
-    const t=performance.now();if(t<prochainePose||!lien.ensemble)return
-    prochainePose=t+48;lien.vite(lirePose(tete,mains,active?.duo?.montrer?.()))
+    const t=performance.now();if(t<prochainePose||!lien.ensemble||obs||enFilm)return
+    prochainePose=t+48;const l=jeu?tablee.relies:game?[]:ici().map(g=>g.id);if(l.length)lien.vite(lirePose(tete,mains,active?.duo?.montrer?.()),l)
   }
   // Côte à côte, chacun voit où en est l'autre au-dessus de sa tête.
   function noter(t){
     if(!jeu||active?.duo||t<prochaineNote)return
-    prochaineNote=t+(lien.lent?2500:500);const n=active?.texte||'';if(n!==derniereNote){derniereNote=n;lien.dire('note',n.slice(0,110))}
+    prochaineNote=t+(lien.lent?2500:500);const n=active?.texte||'';if(n!==derniereNote){derniereNote=n;tablee.dire('note',n.slice(0,110))}
   }
   function presser(h,v){
     mains.sentir(h,.55,40,'pop');v.objet.userData.action(undefined,undefined)
@@ -290,8 +388,12 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
   return {
     suspend(){active?.suspend?.()},
     get external(){return !helper&&active?.external},get jeuEnsemble(){return jeu},get busy(){return !!(active||helper)},get game(){return game},
-    close,launch,observer,web,press,talk,porte,
-    dispose(){debrancher.forEach(f=>f());close();copains.fermer();kitAmis.close();taire();musique.couper();bot.k.close();paysage?.fermer();lobby.close()},
+    close,launch,observer,web,press,talk,porte,hall,nomJeu,dire,
+    /* Le prochain jeu choisi invitera cette personne. */
+    jouerAvec(id){avec=[id]},get avec(){return avec},oublierAvec(){avec=[]},
+    /* Vrai pendant qu'on fouille dans les affiches : les autres se rangent sur les côtés. */
+    set parcourt(oui){if(parcourt!==oui){parcourt=oui;asseoir()}},
+    dispose(){ferme=true;hall?.fermer();debrancher.forEach(f=>f());close();copains.fermer();kitAmis.close();taire();musique.couper();bot.k.close();paysage?.fermer();lobby.close()},
     hit(ray){
       const group=helper?.root||active?.root
       const targets=group?[group]:[];if(bot.g.visible)targets.push(bot.g)
@@ -314,7 +416,7 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
       const dt=Math.min(.05,Math.max(0,(t-(old??t))/1000));old=t
       bot.animate(t/1000);paysage?.tick(dt);musique.battre()
       if(!paused)active?.step(dt,sources)
-      obs?.tick(t,dt,sources);copains.tick(dt,obs?obs.oeil:tete.p);noter(t);emission?.tick(t);compterYeux()
+      obs?.tick(t,dt,sources);copains.tick(dt,obs?obs.oeil:tete.p);noter(t);if(hall){verifier(t);emission.tick(t);promenerYeux(t)}compterYeux()
       helper?.step(dt,sources)
       toucher()
     }

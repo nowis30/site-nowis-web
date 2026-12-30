@@ -1,42 +1,39 @@
-# Jouer ensemble dans le Salon VR
+# Le hall du Salon VR
 
-Deux à quatre casques se rejoignent depuis `/vr` et vont ensemble dans un jeu.
+En entrant dans `/vr`, tout le monde arrive dans le même hall. On se voit, on se parle, et chacun choisit son jeu.
 
 ## Pour les joueurs
-1. Galerie → **Jouer ensemble** → **Ouvrir un salon**. Le code est fait de quatre animaux.
-2. L'ami choisit **J'ai un code**, ou touche **Rejoindre** si le salon paraît déjà (même maison, ou ami déjà accepté).
-3. L'hôte dit **Oui, entre !** Ensuite, un seul choisit le jeu et tout le monde suit.
+1. **Le hall** : jusqu'à 8 personnes debout en cercle. Quand il est plein, un autre s'ouvre. On y retrouve d'abord ceux de sa maison.
+2. **Toucher quelqu'un** : *Jouer avec lui* (on choisit un jeu, l'invitation part toute seule), *Aller voir* s'il joue déjà, *Couper sa voix* ou *Bloquer*.
+3. **Aller voir** : on se promène autour de sa table. Il voit nos yeux et nous entend. **🙋 Demander à jouer** : il répond *Oui* ou *Pas maintenant*.
+4. **Dans un jeu** : **👋 Inviter** montre ceux du hall.
+5. **La voix** va seulement à ceux qui sont au même endroit : le hall ensemble, chaque table ensemble. Le micro est fermé en arrivant.
+6. **Réglages** : son animal, *Rester seul*, ou un **salon privé** (code de quatre animaux, l'hôte dit oui).
 
-- 👥 : l'un contre l'autre (échecs, parchési, jetons, morpion, pierre-papier-ciseaux, ping-pong, paires, Menteur, quiz, machine à oui, dés, Smash 50, MécaFab).
-- Les autres jeux partent du même tirage, côte à côte. Le pointage de chacun flotte au-dessus de sa tête.
-- La voix s'active avec **Activer le micro** sur la page, avant d'entrer en VR.
+- 👥 : l'un contre l'autre. La partie recommence quand un joueur s'ajoute; une table pleine se regarde.
+- Les autres jeux : côte à côte, même tirage, le pointage de chacun au-dessus de sa tête.
+- MécaFab et La Terre prennent toute la place : on ne peut pas s'y joindre à partir du hall. Ils ont leur propre multijoueur.
 
 ## Où est quoi
 | Quoi | Fichier |
 | --- | --- |
-| Se trouver : ouvrir, cogner, accepter | `src/lib/salon-vr/service.ts`, `src/app/api/vr/salon/route.ts` |
+| Halls communs, salons privés | `src/lib/salon-vr/service.ts`, `src/app/api/vr/salon/route.ts` |
 | Le fil entre les casques (WebRTC, relais, voix) | `public/vr/lien.js` |
-| Les écrans « Jouer ensemble » | `public/vr/salle.js` |
-| Têtes d'animaux et gants des amis | `public/vr/compagnons.js` |
-| Places, tours, état partagé, liste des duels | `public/vr/duo.js` |
-| Smash 50 contre un ami | `public/jeux/smash-50/ami.js` |
-| MécaFab : arriver ensemble | `suivreSalon` dans `public/jeux/mecafab/friends.js` |
+| Qui est où, invitations, demandes, blocages | `public/vr/hall.js` |
+| Les écrans du hall | `public/vr/salle.js` |
+| Tables : s'asseoir, partir, regarder | `public/vr/studio.js` |
+| Têtes d'animaux et gants | `public/vr/compagnons.js` |
+| Tours et état partagé d'un duel | `public/vr/duo.js` |
+| Images envoyées à ceux qui regardent | `public/vr/miroir.js` |
 
 ## Ajouter un duel
 1. Inscrire le jeu et son nombre de places dans `DUELS` (`duo.js`).
-2. Dans le jeu, lire `k.duo` : `moi` (ma place), `asseoir` (où mettre les amis), `etat(lire, poser)` puis `publier()` après chaque coup.
+2. Dans le jeu, lire `k.duo` : `moi`, `asseoir`, `etat(lire, poser)` puis `publier()` après chaque coup.
 3. Quand plusieurs jouent en même temps, passer par `demander` : l'arbitre (première place occupée) tranche.
-4. `npm run test:vr` ouvre chaque duel à deux et à trois et simule un ami qui revient.
+4. `npm run test:vr` ouvre chaque duel à deux et à trois.
 
 ## Réseau et vie privée
-- Le site présente les casques, puis ils se parlent directement. Si leur réseau l'empêche, les messages passent par le site, plus lentement : bon pour les jeux à tour de rôle, trop lent pour le ping-pong.
-- Les salons utilisent la table `yes_no_rooms` sous une clé `VR-0000`. Aucune migration. Un salon vide s'efface, et tout expire après 20 minutes sans activité.
-- Aucun nom, aucun texte libre. L'adresse de la maison n'est gardée qu'en empreinte, le temps du salon. La voix n'est pas enregistrée.
-
-## Regarder sans toucher
-- **Jouer ensemble** → **👀 Regarder** montre les salons ouverts aux regards. On choisit une partie et on se promène autour avec le bâton de la manette, ou avec **Autre place**.
-- Les joueurs ne voient de l'observateur que ses yeux. Il n'a ni mains, ni voix, et n'entend pas les joueurs.
-- L'hôte ouvre ou ferme les regards avec **👀 Regards · oui / non**. Le choix reste dans son casque. Huit observateurs au plus par salon.
-- `public/vr/miroir.js` : le casque de l'hôte photographie sa table huit fois par seconde et n'envoie que ce qui bouge. L'observateur reçoit des formes, jamais les règles : tout nouveau jeu se regarde donc sans rien ajouter.
-- Tout passe par le site, avec environ deux secondes de retard. L'observateur ne reçoit ni le code du salon, ni l'adresse des casques. Rien ne part quand personne ne regarde.
-- Smash 50 et MécaFab ont leur propre page : on ne peut pas encore les regarder.
+- Rien n'arrive sans un oui : `suivre` refuse toute table qu'on n'a ni demandée ni acceptée (`hall.permis`).
+- Aucun nom, aucun texte libre : des animaux seulement. Rien n'est enregistré.
+- Le site présente les casques, puis ils se parlent directement; chacun peut donc techniquement connaître l'adresse Internet des autres, comme dans tout appel direct. Si le réseau bloque le direct, les messages passent par le site, plus lentement et **sans voix**. Un serveur TURN réglerait ça.
+- Un casque silencieux depuis 15 secondes disparaît. Tables `yes_no_rooms`, clés `VR-0000` à `VR-0049` pour les halls, les autres pour les salons privés. Aucune migration.

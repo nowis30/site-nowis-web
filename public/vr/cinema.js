@@ -75,7 +75,7 @@ export function cinema(k,source,back,change,toggle,home){
   film.onplaying=()=>{wait.visible=false}
   audio.onended=()=>{stop();audio.currentTime=0;sync()}
   if(source.vr360&&toggle)tag(props,immersive?'Version 2D originale':'Version VR 360',0,-.58,-1.77,.9,.104,'#7a2d5e',toggle)
-  if(home)tag(props,'Salon 3D',.91,-.58,-1.77,.42,.104,'#15605e',home)
+  if(home)tag(props,'Hall',.91,-.58,-1.77,.42,.104,'#15605e',home)
   row('Vidéothèque',-2,back);row('− 15 s',-1,()=>skip(-15))
   row('Lecture / Pause',0,()=>wanted?stop():start())
   row('+ 15 s',1,()=>skip(15));row('Suivant',2,change)

@@ -10,13 +10,13 @@ const garde=(boite,cle,v)=>{try{if(v===undefined)return JSON.parse(boite().getIt
 const L=()=>localStorage,S=()=>sessionStorage
 
 /* Une édition sans multijoueur (Meta Horizon) : le salon reste en solo. */
-export const SEUL={etat:'seul',ensemble:false,membres:[],demandes:[],relies:[],yeux:0,sur:()=>()=>{}}
+export const SEUL={etat:'seul',ensemble:false,membres:[],demandes:[],relies:[],sur:()=>()=>{}}
 
 export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPeerConnection,delaiDirect=12000}={}){
   const inst=hasard(10),ecoute=new Map(),pairs=new Map()
   let secret=garde(L,'nowis-vr-casque');if(typeof secret!=='string'||secret.length<20){secret=hasard(32);garde(L,'nowis-vr-casque',secret)}
   let animal=garde(L,'nowis-vr-animal')||ANIMAUX[Math.random()*ANIMAUX.length|0][0],amis=garde(L,'nowis-vr-amis')||[]
-  let place=null,vue=null,etat='seul',sortie=[],ordres={},minuterie=0,enCours=false,erreurs=0,dernier=0,micro=null,monAmi='',presse=false,ouvert=garde(L,'nowis-vr-regards')!==false,jeu=''
+  let place=null,vue=null,etat='seul',sortie=[],ordres={},minuterie=0,enCours=false,erreurs=0,dernier=0,micro=null,monAmi='',presse=false,audible=()=>true
   const emettre=(t,...a)=>{for(const f of [...(ecoute.get(t)||[])])try{f(...a)}catch(e){console.warn('Salon',t,e)}}
   const poster=async corps=>{
     const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(corps),keepalive:!!corps.quitter,signal:AbortSignal.timeout?.(12000)})
@@ -26,7 +26,9 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
 
   // ---------- Se trouver ----------
   function poser(p,e){place=p;etat=e;if(p.ami)monAmi=p.ami;garde(S,'nowis-vr-salon',{...p,etat:e,t:Date.now()});erreurs=0}
-  async function creer(){fermer();const r=await poster({action:'creer',...base(),public:ouvert});poser({code:r.salon.code,jeton:r.jeton,id:r.id},'ensemble');lireVue(r.salon);prochain(600);return r.salon.code}
+  async function creer(){fermer();const r=await poster({action:'creer',...base()});poser({code:r.salon.code,jeton:r.jeton,id:r.id},'ensemble');lireVue(r.salon);prochain(600);return r.salon.code}
+  /* Le hall commun : on y entre sans code, avec sa maison et ses amis d'abord. */
+  async function hall(){fermer();const r=await poster({action:'hall',...base(),amis});poser({code:r.salon.code,jeton:r.jeton,id:r.id,hall:true},'ensemble');lireVue(r.salon);prochain(400)}
   async function entrer(code){fermer();const r=await poster({action:'entrer',code,...base()});poser({code,jeton:r.jeton,id:r.id},'attente');emettre('membres');prochain(700)}
   const proches=async()=>(await poster({action:'proches',ami:secret,amis})).salons
   /* Une autre page du site (Smash 50, MécaFab) reprend la place gardée dans l'onglet. */
@@ -42,7 +44,7 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
     const l=[...pairs.values()]
     if(l.some(p=>p.etat==='relais'))return 700
     if(l.some(p=>p.etat!=='direct'))return 900
-    return !l.length?2200:vue?.membres[0]?.id===place.id&&(vue.membres.length<4||ouvert)?4500:12000
+    return !l.length?2200:vue?.membres[0]?.id===place.id?place.hall?3000:4500:12000
   }
   function prochain(ms){clearTimeout(minuterie);if(place)minuterie=setTimeout(battre,ms)}
   const vider=()=>{if(!presse&&!enCours){presse=true;prochain(Math.max(20,260-(Date.now()-dernier)))}}
@@ -50,9 +52,16 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
     if(!place||enCours)return
     enCours=true;presse=false;dernier=Date.now();const ici=place,envoi=sortie.splice(0,30),o=ordres;ordres={}
     try{
+      let budget=72000
       // Les messages relayés partent groupés, un paquet par joueur.
-      for(const p of pairs.values())if(p.etat==='relais'&&p.file.length)envoi.push({a:p.id,d:{k:'relais',pour:p.inst,m:p.file.splice(0,60)}})
-      const r=await poster({action:'tour',code:ici.code,jeton:ici.jeton,inst,page,animal,...(vue?.membres[0]?.id===ici.id?{public:ouvert,jeu}:{}),...o,...(envoi.length?{signaux:envoi}:{})})
+      for(const p of pairs.values())if(p.etat==='relais')for(let tours=0;budget>0&&tours<(p.file.length||p.pose?6:0);tours++){
+        // Une lettre a une taille limite : on en remplit quelques-unes, dans l'ordre.
+        const m=[];let taille=0;while(p.file.length&&m.length<60){const l=JSON.stringify(p.file[0]).length+1;if(m.length&&taille+l>12800)break;taille+=l;m.push(p.file.shift())}
+        budget-=taille
+        const v=!tours&&p.pose||undefined;p.pose=null;if(!m.length&&!v)break
+        envoi.push({a:p.id,d:{k:'relais',pour:p.inst,m,v}})
+      }
+      const r=await poster({action:'tour',code:ici.code,jeton:ici.jeton,inst,page,animal,...o,...(envoi.length?{signaux:envoi}:{})})
       if(place!==ici)return
       erreurs=0;garde(S,'nowis-vr-salon',{...ici,etat,t:Date.now()})
       if(r.attente){etat='attente';return}
@@ -67,12 +76,12 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
     }finally{enCours=false;if(place)prochain(sortie.length?120:Math.min(9000,rythme()*(erreurs?1+erreurs:1)))}
   }
   function lireVue(v){
-    const avant=JSON.stringify([vue?.membres,vue?.demandes,vue?.aller,vue?.yeux]);vue=v
+    const avant=JSON.stringify([vue?.membres,vue?.demandes,vue?.aller]);vue=v
     // Un ami déjà accepté entre tout de suite.
     const connu=v.demandes.find(d=>amis.includes(d.ami));if(connu&&!ordres.accepter)repondre(connu.id,true)
     for(const m of v.membres){if(m.id===place.id)continue;const p=pairs.get(m.id);if(!p||p.inst!==m.inst){if(p)couper(p);ouvrir(m)}else if(p.animal!==m.animal)p.animal=m.animal}
     for(const [id,p] of pairs)if(!v.membres.some(m=>m.id===id)){couper(p);pairs.delete(id);emettre('parti',id,p.animal)}
-    if(avant!==JSON.stringify([v.membres,v.demandes,v.aller,v.yeux]))emettre('membres')
+    if(avant!==JSON.stringify([v.membres,v.demandes,v.aller]))emettre('membres')
   }
   function repondre(id,oui){ordres[oui?'accepter':'refuser']=id;if(vue)vue.demandes=vue.demandes.filter(d=>d.id!==id);emettre('membres');vider()}
 
@@ -93,12 +102,14 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
     const perdu=()=>{if(!actif()||p.reprise)return;p.reprise=setTimeout(()=>{p.reprise=0;if(!actif())return;if(pc.connectionState==='connected'&&p.sur.readyState==='open')return
       p.etat='relais';emettre('membres');if(p.offre)negocier(p);else{sortie.push({a:p.id,d:{k:'refaire',pour:p.inst}});vider()}},pc.connectionState==='failed'?400:4000)}
     p.sur.onclose=perdu;pc.onconnectionstatechange=()=>{if(['failed','disconnected'].includes(pc.connectionState))perdu()}
-    pc.ontrack=e=>{p.son??=Object.assign(new Audio(),{autoplay:true});p.son.srcObject=e.streams[0]||new MediaStream([e.track]);p.son.play?.().catch(()=>{})}
+    pc.ontrack=e=>{p.son??=Object.assign(new Audio(),{autoplay:true});p.son.srcObject=e.streams[0]||new MediaStream([e.track]);p.son.muted=!audible(p.id);p.son.play?.().catch(()=>{})}
     return pc
   }
   // On attend toutes les adresses du casque avant d'envoyer : un aller, un retour, c'est tout.
   const adresses=pc=>new Promise(r=>{if(pc.iceGatheringState==='complete')return r();const t=setTimeout(r,2500);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);r()}})})
-  const voix=(p,pc)=>{const t=pc.getTransceivers()[0];if(t){t.direction='sendrecv';p.voix=t.sender;t.sender.replaceTrack(micro).catch(()=>{})}}
+  const voix=(p,pc)=>{const t=pc.getTransceivers()[0];if(t){t.direction='sendrecv';p.voix=t.sender;t.sender.replaceTrack(ma(p)).catch(()=>{})}}
+  // Ma voix ne part que vers ceux qui sont au même endroit que moi.
+  const ma=p=>micro&&audible(p.id)?micro:null
   async function negocier(p){
     const pc=brancher(p);pc.addTransceiver('audio',{direction:'sendrecv'});voix(p,pc)
     await pc.setLocalDescription(await pc.createOffer());await adresses(pc);if(p.pc!==pc)return
@@ -106,7 +117,7 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
   }
   async function recevoirSignal({de,inst:i,d}){
     const p=pairs.get(de);if(!p||p.inst!==i||d?.pour!==inst)return
-    if(d.k==='relais'){for(const m of d.m)recevoir(p,m);return}
+    if(d.k==='relais'){for(const m of d.m)recevoir(p,m);if(d.v)emettre('pose',p.id,d.v);return}
     if(!RTC)return
     if(d.k==='refaire'&&p.offre)return void negocier(p)
     if(d.k==='offre'&&!p.offre){
@@ -115,7 +126,9 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
       sortie.push({a:de,d:{k:'reponse',pour:p.inst,sdp:pc.localDescription.sdp}});vider()
     }else if(d.k==='reponse'&&p.offre&&p.pc?.signalingState==='have-local-offer')await p.pc.setRemoteDescription({type:'answer',sdp:d.sdp})
   }
-  const salut=p=>{envoyerA(p,'_salut',{ami:monAmi});emettre('relie',p.id)}
+  const salut=p=>{envoyerA(p,'_salut',place.hall?{}:{ami:monAmi}) ;emettre('relie',p.id) // dans le hall commun, on ne laisse aucune trace
+    // Un nouveau : on le dit aux autres, qui le chercheront tout de suite.
+    if(!p.dit){p.dit=true;for(const x of pairs.values())if(x!==p&&x.etat==='direct')envoyerA(x,'_neuf',p.id)}}
   function envoyerA(p,t,d){p.file.push(JSON.stringify([++p.n,t,d]));if(p.file.length>200)p.file.shift();ecouler(p)}
   function ecouler(p){
     if(p.etat==='direct'&&p.sur?.readyState==='open')while(p.file.length)try{p.sur.send(p.file[0]);p.file.shift()}catch{return}
@@ -125,20 +138,21 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
     let m;try{m=JSON.parse(brut)}catch{return}
     const [n,t,d]=m;if(t==='_adieu'){couper(p);pairs.delete(p.id);if(vue)vue.membres=vue.membres.filter(x=>x.id!==p.id);emettre('parti',p.id,p.animal);emettre('membres');return}
     if(n<=p.vu)return;p.vu=n
-    if(t==='_salut'){if(/^[a-f0-9]{24}$/.test(d?.ami)&&!amis.includes(d.ami)){amis=[d.ami,...amis].slice(0,30);garde(L,'nowis-vr-amis',amis)}return}
+    if(t==='_salut'){if(!place?.hall&&/^[a-f0-9]{24}$/.test(d?.ami)&&!amis.includes(d.ami)){amis=[d.ami,...amis].slice(0,30);garde(L,'nowis-vr-amis',amis)}return}
+    if(t==='_neuf'){if(!pairs.has(String(d)))vider();return}
     emettre('message',p.id,t,d)
   }
   // ---------- Voix ----------
   async function parler(oui){
     if(!oui){micro?.stop();micro=null}
     else if(!micro){const f=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});micro=f.getAudioTracks()[0]}
-    for(const p of pairs.values())p.voix?.replaceTrack(micro).catch(()=>{});emettre('membres');return !!micro
+    for(const p of pairs.values())p.voix?.replaceTrack(ma(p)).catch(()=>{});emettre('membres');return !!micro
   }
   crypto.subtle?.digest('SHA-256',new TextEncoder().encode('ami:'+secret)).then(b=>{monAmi=Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('').slice(0,24)}).catch(()=>{})
 
   return {
     sur(t,f){if(!ecoute.has(t))ecoute.set(t,new Set());ecoute.get(t).add(f);return()=>ecoute.get(t).delete(f)},
-    creer,entrer,proches,reprendre,quitter,repondre,parler,
+    creer,entrer,hall,proches,reprendre,quitter,repondre,parler,
     get etat(){return etat},get code(){return place?.code||''},get moi(){return place?.id||''},get animal(){return animal},get micro(){return !!micro},get aller(){return vue?.aller||null},
     choisir(a){animal=a;garde(L,'nowis-vr-animal',a);if(place)vider();emettre('membres')},
     get demandes(){return vue?.demandes||[]},
@@ -148,19 +162,13 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
     get ensemble(){return etat==='ensemble'&&[...pairs.values()].some(p=>p.etat!=='cherche')},
     get lent(){return [...pairs.values()].some(p=>p.etat==='relais')},
     dire(t,d,a){for(const p of pairs.values())if(!a||p.id===a)envoyerA(p,t,d)},
-    vite(d){let s;for(const p of pairs.values())if(p.etat==='direct'&&p.vite?.readyState==='open'&&p.vite.bufferedAmount<8000)p.vite.send(s??=JSON.stringify(d))},
+    vite(d,a){let s;for(const p of pairs.values())if(a&&!a.includes(p.id))continue;else if(p.etat==='relais')p.pose=d;else if(p.etat==='direct'&&p.vite?.readyState==='open'&&p.vite.bufferedAmount<8000)p.vite.send(s??=JSON.stringify(d))},
     annoncer(x){ordres.aller=x;vider()},
-    // ---------- Les regards ----------
-    get hote(){return etat==='ensemble'&&vue?.membres[0]?.id===place.id},
-    get ouvert(){return ouvert},ouvrir(oui){ouvert=!!oui;garde(L,'nowis-vr-regards',ouvert);if(place)vider();emettre('membres')},
-    get yeux(){return vue?.public?vue.yeux||0:0},
-    /* Vrai seulement quand quelqu'un regarde : sinon rien ne part. */
-    get diffuse(){return page==='salon'&&this.hote&&ouvert&&this.yeux>0},
-    jouer(id){if(jeu!==id){jeu=id;if(place&&vue?.membres[0]?.id===place.id)vider()}},
-    async diffuser(n,cle,d){const r=await poster({action:'diffuser',code:place?.code,jeton:place?.jeton,n,cle,d});if(vue)vue.yeux=(r.yeux||[]).length;return r},
-    ouverts:async()=>(await poster({action:'ouverts',ami:secret})).salons,
-    regarder:(vitrine,depuis,oeil)=>poster({action:'regarder',ami:secret,vitrine,depuis,oeil}),
-    detourner:vitrine=>poster({action:'regarder',ami:secret,vitrine,partir:true}).catch(()=>{}),
+    get commun(){return !!place?.hall},
+    /* Qui m'entend et que j'entends : f(id) dit vrai pour ceux qui sont au même endroit. */
+    entendre(f){audible=f;for(const p of pairs.values()){if(p.son)p.son.muted=!f(p.id);const t=ma(p);if(p.voix&&p.voix.track!==t)p.voix.replaceTrack(t).catch(()=>{})}},
+    /* Aller dans le hall commun en arrivant, ou rester seul. */
+    get accueil(){return garde(L,'nowis-vr-hall')!==false},set accueil(oui){garde(L,'nowis-vr-hall',!!oui)},
     get amis(){return amis.length},oublier(){amis=[];garde(L,'nowis-vr-amis',null);emettre('membres')},
     /* Attendre que les derniers messages soient partis avant de changer de page. */
     async partir(){const t=Date.now();while(Date.now()-t<1500&&[...pairs.values()].some(p=>p.file.length||p.sur?.bufferedAmount))await new Promise(r=>setTimeout(r,60));await new Promise(r=>setTimeout(r,250))}
