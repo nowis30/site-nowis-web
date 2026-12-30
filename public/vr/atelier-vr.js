@@ -1,5 +1,5 @@
-import {enterXR} from '/jeux/mecafab/vr.js?v=23'
-import {friends} from '/jeux/mecafab/friends.js?v=23'
+import {enterXR} from '/jeux/mecafab/vr.js?v=26'
+import {friends} from '/jeux/mecafab/friends.js?v=26'
 import {plans} from '/jeux/mecafab/parts.js'
 import {migrateFrames} from '/jeux/mecafab/frames.js'
 

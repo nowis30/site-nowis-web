@@ -1,8 +1,8 @@
 // Vertige : laveur de vitres au 88e étage. Un monde à part, réaliste, à l'échelle réelle.
 // Le corps ne ment jamais : le plancher est le vrai plancher, la tête et les mains sont celles du joueur.
 // On se déplace en se tirant avec les mains; rien ne tourne jamais à la place du joueur.
-import {ville,HAUT,ETAGE,FACE} from './vertige-ville.js'
-import {matieres,atelier} from './vertige-corps.js'
+import {ville,HAUT,ETAGE,FACE} from './vertige-ville.js?v=26'
+import {matieres,atelier} from './vertige-corps.js?v=26'
 import {mains as creerMains} from './mains.js'
 import {contexte,dire} from './sons.js'
 const borne=(n,a,b)=>Math.max(a,Math.min(b,n)),doux=u=>{u=borne(u,0,1);return u*u*(3-2*u)}
@@ -42,7 +42,7 @@ export async function play(k,bruit){
     v.photo(v.scene,x,y,z);v.texture.needsPMREMUpdate=true;S.environment=essai.environment=v.texture;S.environmentIntensity=1.5
     const cible=renderer.getRenderTarget(),xr=renderer.xr.enabled;renderer.xr.enabled=false;renderer.setRenderTarget(petit);renderer.render(essai,oe);renderer.setRenderTarget(cible);renderer.xr.enabled=xr
   }
-  refleter(0,2.2,3)
+  refleter(-9.1,2.4,4)
 
   // ---------- Le joueur : l'origine est au plancher, sous la tête ----------
   const repere=new T.Group(),joueur=new T.Group(),porteur=new T.Group();porteur.matrixAutoUpdate=false;S.add(joueur,porteur);porteur.add(cam);joueur.position.set(0,SOL_JEU,0)
@@ -52,11 +52,6 @@ export async function play(k,bruit){
 
   // ---------- La nacelle et la vitre miroir ----------
   const N=at.nacelle(),nacelle=N.g,racl=at.raclette();S.add(nacelle,racl);nacelle.position.y=SOL_JEU
-  const rx0=-2.56,rx1=2.56,trou=v.u.uTrou.value
-  const fond=new T.Mesh(J(new T.PlaneGeometry(5.2,4.6)),J(new T.ShaderMaterial({uniforms:v.u,depthWrite:false,vertexShader:'varying vec3 vP;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
-    fragmentShader:v.COMMUN+v.FACADE+`varying vec3 vP;void main(){vec3 d=normalize(vP-uOeil);vec2 q=vec2((vP.x+2.55)/1.7,vP.y/${ETAGE.toFixed(1)}),id=floor(q);float F=.60+.40*pow(1.-max(-d.z,0.),5.);
-      vec3 dedans=piece(fract(q)*vec2(1.7,${ETAGE.toFixed(1)}),vec2(1.7,${ETAGE.toFixed(1)}),vec3(d.x,d.y,max(-d.z,.02)),id+4.,.55);vec3 c=dedans*(1.-F)*.7+miroir(reflect(d,vec3(0.,0.,1.)))*F*vec3(.84,.94,1.);gl_FragColor=vec4(c,1.);${v.FIN}}`})))
-  fond.position.set(0,0,FACE-.004);fond.renderOrder=3;S.add(fond)
   // L'autre côté du miroir : la même nacelle, le même laveur, retournés derrière la vitre.
   const miroir=new T.Group();miroir.position.z=2*FACE;miroir.scale.z=-1;S.add(miroir)
   const nacelleM=nacelle.clone(),raclM=racl.clone(),joueurM=new T.Group();miroir.add(nacelleM,raclM,joueurM);const porteM=nacelleM.children[nacelle.children.indexOf(N.porte)]
@@ -79,7 +74,7 @@ export async function play(k,bruit){
     }}
   }
   const corpsMoi=corps(joueur,false),corpsMiroir=corps(joueurM,true),pose={cap:0,capPieds:0,pieds:[V(-.11,0,.05),V(.11,0,.05)]}
-  miroir.traverse(o=>{if(o.isMesh)o.renderOrder=4});const voile=new T.Mesh(fond.geometry,J(new T.MeshBasicMaterial({color:0x27405c,transparent:true,opacity:.16,depthWrite:false})));voile.position.z=FACE-.002;voile.renderOrder=5;S.add(voile)
+  miroir.traverse(o=>{if(o.isMesh)o.renderOrder=4})
   // La saleté : une image qu'on efface pour vrai, là où passe la lame.
   const LV=1.66,HV=1.2,CY=1.28,toile=document.createElement('canvas');toile.width=512;toile.height=370;const px=toile.getContext('2d'),texSale=J(new T.CanvasTexture(toile));texSale.colorSpace=T.SRGBColorSpace
   const sale=new T.Mesh(J(new T.PlaneGeometry(LV,HV)),J(new T.MeshBasicMaterial({map:texSale,transparent:true,depthWrite:false,color:0xa9a7a2})));sale.renderOrder=7;S.add(sale);sale.visible=false
@@ -280,7 +275,7 @@ export async function play(k,bruit){
     // Un treuil qui lâche un cran : la nacelle descend et penche, jamais la tête du joueur.
     if(secousse>0){secousse=Math.max(0,secousse-dt*.55)}const vise=etape==='lave'&&vitre===2&&glissade&&total?1:0;descente+=((vise*.24)-descente)*Math.min(1,dt*(vise?9:1.2));roulis+=(vise*.045-roulis)*Math.min(1,dt*(vise?8:1));const tangue=Math.sin(temps*1.1)*.004*borne(nacelle.position.y/200,0,1);nacelle.rotation.z=roulis+tangue+Math.sin(temps*21)*secousse*.012
     if(['choix','pret','monte','lave'].includes(etape))jp.y=nacelle.position.y-descente
-    if(sale.visible)sale.position.y=ARRETS[vitre]+CY+bas_;const Y=['fil','terrasse','planche','vers','pendu','saut','voile','sol'].includes(etape)?NY:nacelle.position.y;fond.position.y=voile.position.y=Y+1.6;trou.set(rx0,rx1,Y-.6,Y+3.8);nacelle.position.x=0;N.cable.scale.y=Math.max(1,HAUT+14-nacelle.position.y);N.cable.position.y=1.7
+    if(sale.visible)sale.position.y=ARRETS[vitre]+CY+bas_;N.cable.scale.y=Math.max(1,HAUT+14-nacelle.position.y);N.cable.position.y=1.7
     N.porte.rotation.y+=((['fil','pendu'].includes(etape)?1.75:0)-N.porte.rotation.y)*Math.min(1,dt*2.5)
     // ---------- Sur le fil ----------
     let force=0
@@ -333,7 +328,7 @@ export async function play(k,bruit){
     a.set(0,0,-1).applyQuaternion(tq);const bas=borne((-a.y-.25)*1.6,0,1),peur=borne(oeil.y/300,0,1)*(.25+bas*.75);penche+=(peur-penche)*Math.min(1,dt*1.4);coeur-=dt;if(coeur<=0&&penche>.18){coeur=1.05-penche*.5;son.battre(.12+penche*.6);if(penche>.45)main.cotes.forEach(h=>main.vibrer(h,.12*penche,45))}
     son.regler(oeil.y,force,tombe)
     v.u.uBrume.value=1+16*Math.exp(-(((oeil.y-168)/8)**2))*(etape==='saut'?.2:1)
-    if(photoA>0&&temps>photoA){photoA=-1;const y=oeil.y;setTimeout(()=>{if(k.alive)refleter(0,y,1.4)})} // entre deux images, jamais pendant
+    if(photoA>0&&temps>photoA){photoA=-1;const y=oeil.y;setTimeout(()=>{if(k.alive)refleter(-9.1,y,1)})} // entre deux images, jamais pendant
     noir=Math.max(0,noir-dt*1.3);const f=Math.max(tombe*.75,glisse?.3:0,etape==='monte'?0:0),cu=cache.material.uniforms;cu.f.value+=(f-cu.f.value)*Math.min(1,dt*5);cu.n.value=noir;cache.visible=cu.f.value>.02||noir>0;tetiere.position.copy(tp);tetiere.quaternion.copy(tq)
     v.tick(temps,oeil)
     laser.forEach((o,i)=>{const x=viser(i);o.visible=!!x&&x.h.distance>.12;if(o.visible)o.matrix.multiplyMatrices(porteur.matrix,controllers[i].matrix).scale(a.set(1,1,x.h.distance)),o.matrixWorldNeedsUpdate=true})

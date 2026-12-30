@@ -1,5 +1,5 @@
 // Tout ce qui est à portée de main dans « Vertige » : le laveur de vitres, sa nacelle, le fil, la terrasse.
-import {coller} from './vertige-ville.js'
+import {coller} from './vertige-ville.js?v=26'
 export function matieres(T){
   const jeter=[],J=x=>(jeter.push(x),x)
   const image=(w,h,f,couleur=true)=>{const C=document.createElement('canvas');C.width=w;C.height=h;f(C.getContext('2d'),w,h);const t=J(new T.CanvasTexture(C));if(couleur)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return t}

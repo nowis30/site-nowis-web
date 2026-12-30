@@ -23,7 +23,7 @@ export async function play(k){
       try{
         const doc=frame.contentDocument
         const bridge=doc.createElement('script')
-        bridge.src='/vr/terre-salon.js?v=23'
+        bridge.src='/vr/terre-salon.js?v=26'
         bridge.onload=resolve;bridge.onerror=fail;doc.head.append(bridge)
       }catch{fail()}
     }

@@ -40,7 +40,7 @@ Page : `/vr`. Tout le code est dans `public/vr/`, sans étape de compilation.
 
 - `vertige.js` (le jeu), `vertige-ville.js` (la ville), `vertige-corps.js` (le laveur, la nacelle). Le jeu a sa propre scène et sa propre lumière; tout est remis en place dans `k.dispose`.
 - 1 unité = 1 mètre, le vrai plancher du joueur est le plancher du jeu. On ne tourne jamais la tête du joueur à sa place.
-- Les pièces derrière les vitres, les reflets et la rue mouillée sont calculés dans la carte graphique. Le reflet du joueur est un double retourné derrière la vitre.
+- Les pièces derrière les vitres, les reflets et la rue mouillée sont calculés dans la carte graphique. Le reflet du joueur est un double retourné derrière la vitre. La ville l'est aussi (`envers`, `uInverse`, `filtrer`) : la grande façade est un vrai miroir plan, qui suit la tête au millimètre. Les autres tours n'ont qu'un reflet flou, tiré de la photo de `refleter()`.
 - `refleter()` photographie la ville pour les miroirs : toujours entre deux images, jamais pendant.
 - Si le casque passe sous 60 images par seconde, les pièces derrière les vitres se simplifient toutes seules.
 - Il n'est offert que dans le Salon VR : aucune carte sur la page Jeux.

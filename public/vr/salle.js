@@ -2,7 +2,7 @@
 // Rien à taper : le code d'un salon privé est fait de quatre animaux qu'on se dit de vive voix.
 import {ANIMAUX,nomDe,imageDe} from './lien.js'
 import {HALL} from './hall.js'
-import {genre} from './duo.js?v=23'
+import {genre} from './duo.js?v=26'
 export function salle({lien,scene,panel,button,label,text,accent,update,go,voir}){
   let vue='accueil',saisie='',proches=[],mot='',finMot=0,occupe=false,prochain=0,cherche=false,fiche='',essai=performance.now()+8000
   const essayer=async fn=>{if(occupe)return;occupe=true;mot='Un instant…';update();try{await fn();mot=''}catch(e){mot=e.message}finally{occupe=false;essai=0;update()}}

@@ -1,7 +1,7 @@
 import {creerLien} from './lien.js'
 import {reveiller} from './sons.js'
 import {collection,sleeve} from './library.mjs?v=13'
-import {films} from './cinema.js?v=23'
+import {films} from './cinema.js?v=26'
 const $=id=>document.getElementById(id)
 const notice=message=>$('status').textContent=message
 const names={accueil:'Hall',jeux:'Jeux',clips:'Vidéothèque',tarot:'Tarot',ensemble:'Réglages'}
@@ -128,7 +128,7 @@ async function prepare(){
     return
   }
   notice('Préparation du salon…')
-  const [room,list]=await Promise.all([import('./room.js?v=25'),get('/vr/games.json'),import('/jeux/mecafab/three.js')])
+  const [room,list]=await Promise.all([import('./room.js?v=26'),get('/vr/games.json'),import('/jeux/mecafab/three.js')])
   games=list.filter(g=>g.id!=='village'&&room.supports(g.id))
   startRoom=room.enterRoom
   lien=creerLien()
