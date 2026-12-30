@@ -4,7 +4,7 @@ import {bruit} from './sons.js'
 export function special(k,id){
   k.msg('Préparation du jeu…')
   const load={
-    'smash-50':()=>import('./smash.js?v=23'),
+    'smash-50':()=>import('./smash.js?v=25'),
     vertige:()=>import('./vertige.js?v=23'),
     mecafab:()=>import('./atelier-vr.js?v=23'),
     terre:()=>import('./ile.js?v=23'),

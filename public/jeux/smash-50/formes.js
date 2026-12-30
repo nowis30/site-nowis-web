@@ -1,5 +1,5 @@
 // Fabrique de formes : plusieurs morceaux colorés fondus en un seul maillage, léger pour le casque et le cellulaire.
-import * as T from './three.js';
+import * as T from '../mecafab/three.js';
 const E = new T.Euler(), Q = new T.Quaternion(), M = new T.Matrix4(), C = new T.Color();
 export const boite = (l, h, p) => new T.BoxGeometry(l, h, p);
 export const boule = (r, a = 20, b = 14) => new T.SphereGeometry(r, a, b);

@@ -1,5 +1,5 @@
 // Le monde 3D : salles, table, personnages, balle, foule et confettis.
-import * as T from './three.js';
+import * as T from '../mecafab/three.js';
 import { piece, boite, boule, tube, pilule, anneau, dome, plaque, image, mat, fondre } from './formes.js';
 import { DL, DW, H, FILET } from './engine.js';
 const PI = Math.PI, TIT = '"Bowlby One",sans-serif';

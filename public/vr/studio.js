@@ -7,7 +7,7 @@ import {mots} from './mots.js'
 import {voyage} from './voyage.js'
 import {lutins} from './lutins.js'
 import {cinema} from './cinema.js?v=23'
-import {special} from './special.js?v=24'
+import {special} from './special.js?v=25'
 import {adresse} from './adresse.js'
 import {atelier} from './atelier.js'
 import {MONDES,mondeDe,decorer} from './decor.js'
@@ -220,8 +220,8 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
     screen.visible=!game
     if(salle)salle.visible=!game
     if(game){
-      // Riposte has its own original concert and needs no cartoon scenery.
-      if(game.id==='riposte'){light.color.set(0xffe7cd);light.intensity=1.84;bot.g.visible=false;return}
+      // The original Riposte and Smash 50 engines render their own scenery.
+      if(['riposte','smash-50'].includes(game.id)){light.color.set(0xffe7cd);light.intensity=1.84;bot.g.visible=false;return}
       paysage=decorer(lobby,theme||mondeDe(game.id))
       light.color.set(paysage.lumiere);light.intensity=2.1
       return
@@ -297,13 +297,13 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
       sonObj=k.tag(k.ui,reglage.musique?'Musique · oui':'Musique · non',0,.83,-1.62,.6,.09,'#17756b',()=>{choisirMusique(!reglage.musique);sonLabel()})
     }
     tools.forEach(([name,action],i)=>{if(i!==2)k.tag(k.ui,name,(i-1.5)*.49,.535,-1.6,.466,.097,'#3a3f9e',action).userData.menu=true})
-    if(item.id!=='riposte'){themeLabel();if(!data.meta)sonLabel()}
+    if(!['riposte','smash-50'].includes(item.id)){themeLabel();if(!data.meta)sonLabel()}
     if(hall&&!FERMES.has(item.id))k.tag(k.ui,'👋 Inviter',-.62,.83,-1.62,.42,.09,'#17956b',inviter).userData.menu=true
     k.tag(k.ui,display(item),0,.687,-1.61,1.35,.119,'#ffffff',null,false,'#3a2a78')
     k.host=data.host;k.videos=sources;k.gallery=galerie
     if(jeu)avecHasard(jeu.graine,()=>modes.get(item.id)(k,item.id));else modes.get(item.id)(k,item.id)
     derniereNote='';asseoir();deplacer()
-    if(!data.meta&&item.id!=='riposte')musique.mettre(item.id)
+    if(!data.meta&&!['riposte','smash-50'].includes(item.id))musique.mettre(item.id)
   }
   // Quelqu'un m'invite ou veut jouer : une pancarte, deux boutons, sans quitter ce qu'on fait.
   let pancarte=null,montre=null,invitation=null

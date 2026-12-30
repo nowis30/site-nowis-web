@@ -45,7 +45,7 @@ test('les adversaires sont de plus en plus difficiles', () => {
 test('une partie se termine avec chaque balle arcade', () => { for (const b of BALLES) partie(12, 5, b); });
 test('la page est autonome et reliée à la section Jeux', async () => {
   const html = readFileSync('public/jeux/smash-50/index.html', 'utf8'); assert.doesNotMatch(html, /<script(?![^>]*src=)/);
-  for (const [, f] of html.matchAll(/(?:src|href)="(\/jeux\/smash-50\/[^"]+)"/g)) assert.ok(existsSync(`public${f}`), f);
+  for (const [, f] of html.matchAll(/(?:src|href)="(\/jeux\/smash-50\/[^"]+)"/g)) assert.ok(existsSync(`public${f.split('?')[0]}`), f);
   assert.match(readFileSync('src/components/jeux/GamesScreen.tsx', 'utf8'), /href: '\/jeux\/smash-50'/);
   const { default: config } = await import('../next.config.js');
   assert.ok((await config.rewrites()).some((r) => r.source === '/jeux/smash-50' && r.destination === '/jeux/smash-50/index.html'));
