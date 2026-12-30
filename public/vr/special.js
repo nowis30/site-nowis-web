@@ -8,7 +8,7 @@ export function special(k,id){
     vertige:()=>import('./vertige.js?v=23'),
     mecafab:()=>import('./atelier-vr.js?v=23'),
     terre:()=>import('./ile.js?v=23'),
-    riposte:()=>import('./concert.js?v=23')
+    riposte:()=>import('./concert.js?v=24')
   }
   load[id]().then(m=>{if(k.alive)return m.play(k,bruit)}).catch(error=>{
     if(k.alive)k.host.recover(error)

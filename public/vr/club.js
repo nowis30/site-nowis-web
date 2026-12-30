@@ -128,7 +128,7 @@ async function prepare(){
     return
   }
   notice('Préparation du salon…')
-  const [room,list]=await Promise.all([import('./room.js?v=23'),get('/vr/games.json'),import('/jeux/mecafab/three.js')])
+  const [room,list]=await Promise.all([import('./room.js?v=24'),get('/vr/games.json'),import('/jeux/mecafab/three.js')])
   games=list.filter(g=>g.id!=='village'&&room.supports(g.id))
   startRoom=room.enterRoom
   lien=creerLien()

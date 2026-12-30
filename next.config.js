@@ -87,6 +87,12 @@ const nextConfig = {
   // Proxy /games/* and /audio/* vers S3 (évite les problèmes cross-origin dans les iframes)
   rewrites: async () => {
     return [
+      // Riposte's published audio and chart data, same-origin in the VR salon.
+      // Only these existing, read-only media endpoints are exposed.
+      { source: '/vr/riposte-media/api/segment', destination: 'https://riposte-nowis.nowismorin.chatgpt.site/api/segment' },
+      { source: '/vr/riposte-media/api/piste', destination: 'https://riposte-nowis.nowismorin.chatgpt.site/api/piste' },
+      { source: '/vr/riposte-media/audio/album-05/:file', destination: 'https://riposte-nowis.nowismorin.chatgpt.site/audio/album-05/:file' },
+      { source: '/vr/riposte-media/audio/radio-132.mp3', destination: 'https://riposte-nowis.nowismorin.chatgpt.site/audio/radio-132.mp3' },
       ...[83, 84, 118].map(id => ({
         source: `/vr/film/${id}.mp4`,
         destination: `https://riposte-nowis.nowismorin.chatgpt.site/clips/riposte-${id}.mp4`,

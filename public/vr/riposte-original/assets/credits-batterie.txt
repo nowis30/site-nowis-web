@@ -1,0 +1,23 @@
+Riposte • Batterie
+
+Sons acoustiques
+Big Rusty Drums par Karoryfer Samples, mix Punchy d’Audizer (CC0 1.0).
+Sélection de deux intensités par instrument, coupe, fondu et conversion en MP3.
+https://audizer.com/free-drum-kits/big-rusty/
+https://shop.karoryfer.com/pages/free-big-rusty-drums
+Licence des prises acoustiques dans /batterie-licence.txt
+
+Transcription des chansons NOWIS
+Outil de préparation hors ligne pour le jeu gratuit, sans distribution du modèle.
+ADTOF Frame_RNN de Zehren, Alunno et Bientinesi, conversion ONNX par Silly MIDI Tools.
+https://github.com/MZehren/ADTOF
+https://huggingface.co/thebluescreen/adtof-drums-onnx
+Licence du modèle CC BY-NC-SA 4.0
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+Calcul local, affinage des attaques par bandes de fréquences, sélection pour cinq pitons et trois niveaux.
+Les enregistrements NOWIS restent la propriété de leurs titulaires.
+
+Batterie VR à huit éléments
+Prises Big Rusty, mix Audizer (CC0), Tom 14, Tom 18, Floor Tom 22 et Ride.
+Deux intensités par voix, fondus et encodage MP3. Les nuances de tom et de cymbale
+dans le mix NOWIS sont estimées à partir des frappes de la transcription.

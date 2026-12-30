@@ -1,5 +1,5 @@
-import {enterRoom} from '/vr/room.js?v=meta-1'
-import {supports} from '/vr/studio.js'
+import {enterRoom} from '/vr/room.js?v=24'
+import {supports} from '/vr/studio.js?v=24'
 import {reveiller} from '/vr/sons.js'
 
 const elem=id=>document.getElementById(id)
