@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ramasse un peu, on s’aime à deux • Nowis Morin</title>
+<style>
+:root{color-scheme:dark;--honey:#ffda8f;--ink:#241319;--milk:#fff5df}
+*{box-sizing:border-box}body{margin:0;background:#2b1920;color:var(--milk);font:500 15px system-ui,sans-serif;overflow:hidden;user-select:none}
+canvas,main{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+canvas{cursor:grab}canvas:active{cursor:grabbing}
+main{padding:max(4vh,env(safe-area-inset-top)) 4.3vw max(4.5vh,env(safe-area-inset-bottom));pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(#150908ac,transparent 28%,transparent 60%,#0d090bbf 93%);transition:opacity .4s}
+body.clean main{opacity:0}body.clean main *{pointer-events:none}
+header,section,nav,footer{display:flex;gap:10px;align-items:center}
+header{justify-content:space-between;text-shadow:0 2px 12px #3e1714}
+mark{background:transparent;color:var(--honey);display:flex;gap:.55em;align-items:center;font-size:12px;letter-spacing:.18em;font-weight:760}
+mark svg{width:33px;height:33px}button,select,label{border:1px solid #ffebd846;background:#241516c7;cursor:pointer;color:var(--milk);font:600 14px system-ui,sans-serif;padding:11px 17px;border-radius:50px;pointer-events:auto}
+button:hover,label:hover,select:hover{background:#4e3231}button:focus-visible,select:focus-visible{outline:2px solid white}
+#go{background:var(--honey);color:var(--ink);border-color:transparent;min-width:128px}#go:disabled{opacity:.6;cursor:wait}
+h1{font:italic 500 clamp(34px,4.6vw,74px)/.95 Georgia,serif;margin:0;letter-spacing:-.045em;text-shadow:0 2px 18px #2c1009}
+h1 span{color:var(--honey)}p{margin:.8em 0 .5em;line-height:1.45;text-shadow:0 1px 6px #100916}
+section{justify-content:space-between;align-items:flex-end;flex-wrap:wrap}
+nav{flex-wrap:wrap}footer{font-size:13px;font-variant-numeric:tabular-nums;margin-top:12px;gap:16px}input{width:100%;accent-color:var(--honey);pointer-events:auto;cursor:pointer}
+#chapter{max-width:190px}#tip{font-size:14px}#vr{color:var(--honey)}
+body.hasplayed h1{font-size:28px}body.hasplayed h1 br{display:none}body.hasplayed h1 span:before{content:' '}
+@media(max-width:750px){h1{font-size:38px}section{display:block}nav{gap:6px}#go{min-width:auto}button,select,label{font-size:12px;padding:10px 10px}mark{font-size:10px}#chapter{max-width:161px}#tip{font-size:13px}header{gap:4px}footer{margin-top:6px}}
+@media(max-height:480px){main{padding:12px 3vw}h1,body.hasplayed h1{font-size:23px}#tip{font-size:12px}section{display:flex}mark{font-size:10px}footer{margin-top:3px}button,select{padding:7px 14px}}
+</style></head><body>
+<canvas id="view" aria-label="À l’intérieur de l’appartement, tourne la vue avec le doigt ou la souris."></canvas>
+<main><header><a style="pointer-events:auto;color:inherit;text-decoration:none" href="/vr" aria-label="Retour au salon NOWIS VR"><mark><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.65"><ellipse cx="18" cy="18" rx="16" ry="8"/><ellipse cx="18" cy="18" rx="8" ry="16" transform="rotate(37 18 18)"/><circle cx="18" cy="18" r="2" fill="currentColor"/></svg> NOWIS MORIN</mark></a>
+<nav><button id="vr" hidden>Entrer en VR</button><select id="chapter" aria-label="Aller à une scène">
+<option value="0">Le salon</option><option value="17.32">Sa réponse</option><option value="39.66">Ramasse !</option><option value="62.97">Le cellulaire</option><option value="95.56">À deux</option><option value="127.15">La trêve</option><option value="142.86">Le lavage</option><option value="151.35">Le balai</option><option value="162.34">Tout contre toi</option><option value="176.91">Dernier refrain</option><option value="225.12">On s’aime pareil</option>
+</select></nav></header>
+<div><section><div><h1>Ramasse un peu,<br><span>on s’aime à deux</span></h1><p id="tip">Glisse pour regarder autour de toi.</p></div>
+<nav><button id="go" disabled>Chargement…</button><button id="back">Le chat</button><button id="home">Le couple</button><button id="full" hidden>Plein écran</button></nav></section>
+<footer><time id="now">0:00</time><input type="range" id="time" aria-label="Position dans la chanson" min="0" max="233.24" step=".01" value="0"><time>3:53</time></footer></div></main>
+<audio id="song" preload="auto" src="/vr/ramasse/chanson.mp3"></audio>
+<img id="plate" hidden alt="" src="/vr/ramasse/appartement.png">
+<script type="module" src="/vr/ramasse/lecteur.js"></script></body></html>

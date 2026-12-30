@@ -1,4 +1,4 @@
-import {studio,display,supports} from './studio.js?v=20'
+import {studio,display,supports} from './studio.js?v=21'
 export {supports}
 import {mains} from './mains.js'
 import {salle as coin,pourNous} from './salle.js?v=20'
@@ -173,8 +173,9 @@ export async function enterRoom(session,state,data) {
     }
     // Cette scène WebXR ne doit jamais être envoyée aux lecteurs MP4 des jeux.
     const lutins={id:'lutins-3d',scene:'lutins',title:'Les petits lutins tannants',duration:'2:42'}
+    const ramasse={id:'ramasse-3d',scene:'ramasse',title:'Ramasse un peu, on s’aime à deux',duration:'3:53'}
     const library=()=>{
-      const films=[lutins,...data.videos]
+      const films=[ramasse,lutins,...data.videos]
       return sorted?films.sort((a,b)=>a.title.localeCompare(b.title,'fr-CA')):films
     }
     function go(room) {
@@ -239,7 +240,7 @@ export async function enterRoom(session,state,data) {
         state.page=T.MathUtils.clamp(state.page,0,lastPage)
         state.items.slice(state.page*8,state.page*8+8).forEach((item,i)=>{
           const w=clips?.85:.62
-          poster((i%4-1.5)*(w+.065),.34-Math.floor(i/4)*.755,w,.70,clips?(item.scene==='lutins'?'3D 360° · ':item.vr360?(item.video?'360° / 2D · ':'360° · '):'')+item.title:(lien.ensemble&&genre(item.id)!=='course'?'👥 ':'')+display(item),data.thumbnail(item),()=>enter(()=>clips?stage.web(item):stage.launch(item)),clips?.65:.73)
+          poster((i%4-1.5)*(w+.065),.34-Math.floor(i/4)*.755,w,.70,clips?(item.scene==='lutins'||item.scene==='ramasse'?'3D 360° · ':item.vr360?(item.video?'360° / 2D · ':'360° · '):'')+item.title:(lien.ensemble&&genre(item.id)!=='course'?'👥 ':'')+display(item),data.thumbnail(item),()=>enter(()=>clips?stage.web(item):stage.launch(item)),clips?.65:.73)
         })
         if (!state.items.length)label('Aucun résultat. Sélectionne la salle pour tout voir.',0,3.1)
         button(-1.12,-.965,.76,'← Avant',()=>move(-1))
@@ -324,7 +325,8 @@ export async function enterRoom(session,state,data) {
     update()
     refresh()
     const initial=data.games.find(x=>x.id===data.initial&&supports(x.id))
-    if(data.initial==='lutins')enter(()=>stage.web(lutins))
+    if(data.initial==='ramasse')enter(()=>stage.web(ramasse))
+    else if(data.initial==='lutins')enter(()=>stage.web(lutins))
     else if(initial)enter(()=>stage.launch(initial))
     else if(data.initial==='cinema')go('clips')
     else if(data.initial==='boulon')enter(()=>stage.talk())

@@ -1,8 +1,11 @@
 // Le repère du salon suit le recentrage du casque. On réutilise sa session,
 // sa caméra stéréo et sa boucle de rendu. Le son donne le temps du film.
-export function projeter(k,retour,salon,eclairages) {
-  const decor=k.group(k.rig,0,-1.22,0)
-  const audio=new Audio('/vr/lutins/chanson.mp3')
+export function projeter(k,retour,salon,eclairages,film='lutins') {
+  const ramasse=film==='ramasse'
+  const decor=k.group(k.rig,0,ramasse?0:-1.22,0)
+  const audio=new Audio(ramasse?'/vr/ramasse/chanson.mp3':'/vr/lutins/chanson.mp3')
+  // Garder les commandes sous la table et devant les personnages.
+  if(ramasse){k.ui.scale.setScalar(.58);k.ui.position.y=-.29}
   const attente=k.tag(k.ui,'Préparation du film…',0,0,-1.8,1.36,.13)
   const invitation=k.tag(k.ui,'Sélectionne Lecture pour démarrer.',0,-.63,-1.33,1.5,.106)
   invitation.visible=false
@@ -58,12 +61,24 @@ export function projeter(k,retour,salon,eclairages) {
     for(const resource of resources)resource.dispose()
     decor.clear();animer=null
   }
-  import('./scene.js').then(({world})=>{
-    if(!k.alive||erreur)return
-    animer=world(decor)
+  async function charger(){
+    if(ramasse){
+      const image=new Image()
+      image.src='/vr/ramasse/appartement.png'
+      const [{createScene}]=await Promise.all([import('../ramasse/scene.js'),image.decode()])
+      if(!k.alive||erreur)return
+      const scene=createScene(image)
+      decor.add(scene.group)
+      animer=scene.animate
+    }else{
+      const {world}=await import('./scene.js')
+      if(!k.alive||erreur)return
+      animer=world(decor)
+    }
     for(const l of eclairages)l.visible=false
     k.tick()
     if(lecture)jouer()
     else attente.visible=false
-  }).catch(e=>{console.warn('Film des lutins',e);panne()})
+  }
+  charger().catch(e=>{console.warn('Film 360',film,e);panne()})
 }

@@ -1,5 +1,5 @@
 import {kit} from './kit.js'
-import {projeter} from './lutins/projection.js'
+import {projeter} from './lutins/projection.js?v=2'
 import {guide,robot} from './guide.js'
 import {chess,parch} from './royal.js'
 import {casse} from './casse.js'
@@ -233,8 +233,8 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
     screen.visible=false
     if(salle)salle.visible=false
     lobby.props.visible=false;bot.g.visible=false
-    if(source.scene==='lutins'){
-      projeter(k,update,home,[light,sun])
+    if(source.scene==='lutins'||source.scene==='ramasse'){
+      projeter(k,update,home,[light,sun],source.scene)
       return
     }
     const chosen=mode==='360'&&source.vr360?{...source,video:source.vr360,vr360Mode:true}:source

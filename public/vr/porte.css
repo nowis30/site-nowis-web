@@ -26,3 +26,17 @@ summary{cursor:pointer;font-weight:700}
   .hero.lutins{background-image:linear-gradient(0deg,#09071d 51%,#100926de 60%,transparent 85%),url('/vr/lutins/affiche.webp');background-position:top center;background-size:cover,100% auto;padding-top:clamp(134px,43vw,268px)}
   .hero.lutins h1{max-width:100%;font-size:2.3rem}
 }
+
+.hero.ramasse{position:relative;isolation:isolate;background:#120c1b}
+.hero.ramasse::before{content:"";position:absolute;z-index:-1;inset:0 0 0 40%;background:linear-gradient(90deg,#120c1b,transparent 30%),url('/vr/ramasse/affiche.webp') center 20%/cover}
+.hero.ramasse h1{font-size:clamp(2.5rem,4.3vw,4.6rem);max-width:48%;text-wrap:balance;letter-spacing:-.045em}
+.hero.ramasse #status{max-width:min(41%,430px)}
+.hero.ramasse p{max-width:min(42%,400px)}
+.hero.ramasse .alternative{display:inline-block;max-width:44%;margin-top:14px;font-weight:700;line-height:1.45}
+@media(max-width:800px){
+  .hero.ramasse::before{display:none}
+  .hero.ramasse #status{max-width:100%}
+  .hero.ramasse{background:linear-gradient(0deg,#120c1b 0%,#120c1b 61%,transparent 80%),url('/vr/ramasse/affiche.webp') top center/100% auto no-repeat,#120c1b;padding:48vw 21px 28px}
+  .hero.ramasse h1{font-size:clamp(2.1rem,7vw,3.25rem);max-width:16ch}
+  .hero.ramasse p,.hero.ramasse .alternative{max-width:100%}
+}
