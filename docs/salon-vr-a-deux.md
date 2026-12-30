@@ -1,14 +1,14 @@
-# Le hall du Salon VR
+# Se rejoindre dans le Salon VR
 
-En entrant dans `/vr`, tout le monde arrive dans le même hall. On se voit, on se parle, et chacun choisit son jeu.
+En entrant dans `/vr`, chacun arrive **dans son salon privé**. Ses amis l'y rejoignent, ou on passe par le **hall public**, au choix, à chaque visite. Les deux marchent pareil : on se voit, on se parle, et chacun choisit son jeu.
 
 ## Pour les joueurs
-1. **Le hall** : jusqu'à 8 personnes debout en cercle. Quand il est plein, un autre s'ouvre. On y retrouve d'abord ceux de sa maison.
+0. **Chez soi** : personne n'entre sans un oui. *Inviter mes amis* montre quatre animaux à dire à voix haute. Ceux de la même maison et les amis déjà acceptés voient un bouton *Rejoindre*.
+1. **Le hall public** : une page prévient qu'on y croise des inconnus. Jusqu'à 8 personnes debout en cercle; quand il est plein, un autre s'ouvre. *Mon salon* ramène en privé.
 2. **Toucher quelqu'un** : *Jouer avec lui* (on choisit un jeu, l'invitation part toute seule), *Aller voir* s'il joue déjà, *Couper sa voix* ou *Bloquer*.
 3. **Aller voir** : on se promène autour de sa table. Il voit nos yeux et nous entend. **🙋 Demander à jouer** : il répond *Oui* ou *Pas maintenant*.
 4. **Dans un jeu** : **👋 Inviter** montre ceux du hall.
 5. **La voix** va seulement à ceux qui sont au même endroit : le hall ensemble, chaque table ensemble. Le micro est fermé en arrivant.
-6. **Réglages** : son animal, *Rester seul*, ou un **salon privé** (code de quatre animaux, l'hôte dit oui).
 
 - 👥 : l'un contre l'autre. La partie recommence quand un joueur s'ajoute; une table pleine se regarde.
 - Les autres jeux : côte à côte, même tirage, le pointage de chacun au-dessus de sa tête.

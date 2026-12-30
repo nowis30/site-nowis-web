@@ -49,12 +49,12 @@ test('les salons de la maison et des amis s’affichent, pas ceux des inconnus',
   assert.deepEqual(await salonsProches(db, '', [], B), []);
   assert.deepEqual(await salonsProches(db, 'maison1', [], A), [], 'pas le sien');
 });
-test('quatre places au plus, l’hôte change s’il disparaît, et le salon vide s’efface', async () => {
+test('huit places au plus, l’hôte change s’il disparaît, et le salon vide s’efface', async () => {
   const db = await base(), t = Date.now();
   const a = await creerSalon(db, { ami: A }, '', t);
   const autres = [];
-  for (const x of 'bcd') { const j = await frapper(db, a.salon.code, { ami: x.repeat(24) }, t); await tour(db, a.salon.code, a.jeton, { accepter: j.id }, t); autres.push(j); }
-  await assert.rejects(frapper(db, a.salon.code, { ami: 'e'.repeat(24) }, t), /plein/);
+  for (const x of 'bcdefgh') { const j = await frapper(db, a.salon.code, { ami: x.repeat(24) }, t); await tour(db, a.salon.code, a.jeton, { accepter: j.id }, t); autres.push(j); }
+  await assert.rejects(frapper(db, a.salon.code, { ami: 'i'.repeat(24) }, t), /plein/);
   const tard = t + PARTI_MS - 1000;
   for (const j of autres) await tour(db, a.salon.code, j.jeton, {}, tard);
   const r = await tour(db, a.salon.code, autres[0].jeton, {}, t + PARTI_MS + 1000) as Rep;

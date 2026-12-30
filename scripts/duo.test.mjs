@@ -68,6 +68,15 @@ test('sans réseau direct, le salon relaie les messages, dans l’ordre et une s
     await attendre(()=>recu.length>=6);assert.deepEqual(recu,[0,1,2,3,4,5]);a.quitter();b.quitter()
   }finally{globalThis.fetch=vrai}
 })
+test('on arrive en privé, et changer d’idée ne laisse qu’une seule place',async()=>{
+  const vrai=globalThis.fetch,vus=[],vue=code=>({code,membres:[{id:'1',animal:'ours',inst:'x',page:'salon'}],demandes:[]});let n=0
+  globalThis.fetch=async(_,{body})=>{const x=JSON.parse(body),i=++n;vus.push(x.action+(x.quitter?'-quitter':''));if(x.action==='creer')await new Promise(r=>setTimeout(r,60));return {ok:true,json:async()=>({jeton:'j'+i,id:'1',salon:vue(x.action==='hall'?'0000':'0123'),signaux:[]})}}
+  try{
+    const l=creerLien({RTC:null});assert.equal(l.public,false);const p=l.chezMoi();await l.dehors();await p
+    assert.ok(l.commun&&l.public&&l.code==='0000');assert.ok(vus.includes('tour-quitter'),'le salon arrivé trop tard est rendu')
+    await l.chezMoi();assert.ok(!l.commun&&!l.public&&l.code==='0123');l.quitter()
+  }finally{globalThis.fetch=vrai}
+})
 test('Smash 50 à deux : les deux tables racontent la même partie',()=>{
   const file=[],faire=(i)=>new Match({niveau:24,cible:3,vr:true,premier:i,duel:{x:0,mx:0,my:1,mz:-1.6,balle:null},sur:(e,x)=>{
     if(e==='frappe'&&x.qui===0)file.push([1-i,'recevoirFrappe',{p:{...M[i].p},v:{...M[i].v},w:{...M[i].w},service:!!x.service,force:.3,score:[...M[i].score]}])

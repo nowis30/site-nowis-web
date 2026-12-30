@@ -222,10 +222,9 @@ export async function enterRoom(session,state,data) {
         label(notice||'NOWIS    /    Choisis ta salle',.60)
         const home=[['jeux','Arcade','mecafab'],['clips','Vidéothèque','musique'],['tarot','Tirage de tarot','tarot']]
         home.forEach(([key,name,img],i)=>poster((i-1)*1.02,-.11,.93,1.07,name,data.icons(img),()=>go(key),.79))
-        button(-1.13,-.825,.86,'Cinéma 3D',()=>go('clips'))
-        if(data.lien)panel(0,-.825,1.28,.24,()=>go('ensemble'),(c,W,H)=>{c.fillStyle='#e0559b';c.fillRect(0,0,W,H);text(c,'Réglages du hall',W/2,H/2,W-30,52)})
+        if(data.lien)ensemble.portes();else button(-1.13,-.825,.86,'Cinéma 3D',()=>go('clips'))
         button(1.13,-.825,.86,'Boulon · IA',()=>enter(()=>stage.talk()))
-        label(data.lien?ensemble.ligne():'Gâchette · choisir    /    Y · recentrer    /    B maintenu · salon',-1.13,3.15)
+        if(!data.lien)label('Gâchette · choisir    /    Y · recentrer    /    B maintenu · salon',-1.13,3.15)
       } else if(state.room==='ensemble'){
         ensemble.dessiner()
       } else if(state.room==='tarot'){
@@ -252,7 +251,7 @@ export async function enterRoom(session,state,data) {
         button(-1.12,-.965,.76,'← Avant',()=>move(-1))
         label((clips?'Cinéma · '+state.items.length:'Arcade · '+state.items.length)+'   '+(state.page+1)+' / '+(lastPage+1),-.965,1.24)
         button(1.12,-.965,.76,'Après →',()=>move(1))
-        if(!clips&&data.lien)button(0,-1.23,2.2,stage?.avec.length?'Choisis un jeu : l’invitation part toute seule':ensemble.seul?'← Retour au hall':'← Hall · '+(stage.hall.gens.length+1)+' personnes · 👥 : l’un contre l’autre',()=>go('accueil'))
+        if(!clips&&data.lien)button(0,-1.23,2.2,stage?.avec.length?'Choisis un jeu : l’invitation part toute seule':ensemble.seul?'← Retour à mon salon':'← Hall · '+(stage.hall.gens.length+1)+' personnes · 👥 : l’un contre l’autre',()=>go('accueil'))
         if(clips){
           button(-.68,-1.23,1.29,loading?'Chargement…':failed?'Réessayer':'Actualiser',refresh)
           button(.68,-1.23,1.29,sorted?'Ordre initial':'Titres A à Z',()=>{sorted=!sorted;state.page=0;update()})
@@ -323,7 +322,7 @@ export async function enterRoom(session,state,data) {
     debrancher.push(lien.sur('membres',()=>{
       if(state.room==='jeux')state.items=lien.ensemble?pourNous(data.games):data.games
       data.surHall()
-    }),lien.sur('fini',m=>{if(!lien.accueil)ensemble.message=m;redessiner()}),lien.sur('panne',m=>{ensemble.message=m;redessiner()}))
+    }),lien.sur('fini',m=>{if(m)ensemble.message=m;redessiner()}),lien.sur('panne',m=>{ensemble.message=m;redessiner()}))
     await renderer.xr.setSession(session)
     if(ended)return closed
     renderer.xr.setFoveation?.(.35)

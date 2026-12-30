@@ -322,7 +322,7 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
     if(invitation){invitation.removeFromParent();invitation=null;return}
     const k=active,l=hall.gens.filter(g=>g.t!==maTable()),h=k.root.scale.x<1?.5:.33;invitation=k.group(k.root,0,h+.07+.08*Math.max(0,Math.ceil(l.length/3)-1),-.8)
     k.tag(invitation,'✕',.38,.085,0,.07,.07,'#a83a52',inviter)
-    k.tag(invitation,l.length?'Qui veux-tu inviter ?':lien.etat==='ensemble'?'Personne d’autre dans le hall en ce moment':'Tu n’es pas dans le hall',0,.085,0,.66,.07,'#ffffff',null,false,'#3a2a78')
+    k.tag(invitation,l.length?'Qui veux-tu inviter ?':lien.etat==='ensemble'?'Personne d’autre ici en ce moment':'On se reconnecte…',0,.085,0,.66,.07,'#ffffff',null,false,'#3a2a78')
     l.forEach((g,i)=>k.tag(invitation,imageDe(g.animal)+' '+nomDe(g.animal)+(g.j?' (joue)':''),(i%3-(Math.min(3,l.length-(i/3|0)*3)-1)/2)*.25,-(i/3|0)*.08,0,.235,.07,'#e0559b',()=>{hall.inviter(g.id);invitation.removeFromParent();invitation=null;annoncerNon('Invitation envoyée à '+nomDe(g.animal))}))
   }
   function film(source,mode=source.vr360?'360':'2d'){

@@ -100,9 +100,8 @@ async function start(){
   try{
     try{reveiller()}catch{ /* Le casque peut refuser le son. */ }
     const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking','local-floor']})
-    // Tout le monde arrive dans le même hall, à moins d'avoir choisi de rester seul.
-    lien.accueil=$('hall').checked
-    if(!lien.reprendre()&&lien.accueil)lien.hall().catch(()=>{/* le hall se réessaie de lui-même */})
+    // Chacun arrive dans son salon privé. Un essai manqué se reprend de lui-même.
+    if(lien.etat==='seul'&&!lien.reprendre())lien.chezMoi().catch(()=>{})
     const initial=direct?film:games.some(x=>x.id===requested)?requested:''
     const room=direct?'clips':initial?'jeux':initialRoom
     const videos=[...collection([],[],films),...local]
@@ -136,7 +135,7 @@ async function prepare(){
 
   const choice=games.find(g=>g.id===requested)
   if(choice&&!direct)$('xr').textContent='Jouer en VR · '+choice.title+' →'
-  $('setup').hidden=false;$('hall').checked=lien.accueil
+  $('setup').hidden=false
   ready=true;$('xr').disabled=false
   notice('Gâchette pour choisir · Y pour recentrer · Maintiens B une seconde pour revenir au salon.')
   if(granted)start()

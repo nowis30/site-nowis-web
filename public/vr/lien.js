@@ -16,7 +16,7 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
   const inst=hasard(10),ecoute=new Map(),pairs=new Map()
   let secret=garde(L,'nowis-vr-casque');if(typeof secret!=='string'||secret.length<20){secret=hasard(32);garde(L,'nowis-vr-casque',secret)}
   let animal=garde(L,'nowis-vr-animal')||ANIMAUX[Math.random()*ANIMAUX.length|0][0],amis=garde(L,'nowis-vr-amis')||[]
-  let place=null,vue=null,etat='seul',sortie=[],ordres={},minuterie=0,enCours=false,erreurs=0,dernier=0,micro=null,monAmi='',presse=false,audible=()=>true
+  let place=null,vue=null,etat='seul',sortie=[],ordres={},minuterie=0,enCours=false,erreurs=0,dernier=0,micro=null,monAmi='',presse=false,audible=()=>true,veutPublic=false
   const emettre=(t,...a)=>{for(const f of [...(ecoute.get(t)||[])])try{f(...a)}catch(e){console.warn('Salon',t,e)}}
   const poster=async corps=>{
     const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(corps),keepalive:!!corps.quitter,signal:AbortSignal.timeout?.(12000)})
@@ -26,13 +26,19 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
 
   // ---------- Se trouver ----------
   function poser(p,e){place=p;etat=e;if(p.ami)monAmi=p.ami;garde(S,'nowis-vr-salon',{...p,etat:e,t:Date.now()});erreurs=0}
-  async function creer(){fermer();const r=await poster({action:'creer',...base()});poser({code:r.salon.code,jeton:r.jeton,id:r.id},'ensemble');lireVue(r.salon);prochain(600);return r.salon.code}
-  /* Le hall commun : on y entre sans code, avec sa maison et ses amis d'abord. */
-  async function hall(){fermer();const r=await poster({action:'hall',...base(),amis});poser({code:r.salon.code,jeton:r.jeton,id:r.id,hall:true},'ensemble');lireVue(r.salon);prochain(400)}
-  async function entrer(code){fermer();const r=await poster({action:'entrer',code,...base()});poser({code,jeton:r.jeton,id:r.id},'attente');emettre('membres');prochain(700)}
+  /* Prendre une place, en quittant proprement l'ancienne. Si on a changé d'idée entre-temps, seule la dernière demande compte. */
+  let demande=0
+  async function prendre(corps,plus,suite){
+    const n=++demande;quitter();const r=await poster({...corps,...base()}),p={code:r.salon?.code||corps.code,jeton:r.jeton,id:r.id,...plus}
+    if(n!==demande){poster({action:'tour',code:p.code,jeton:p.jeton,inst,page,quitter:true}).catch(()=>{});return false}
+    poser(p,r.salon?'ensemble':'attente');if(r.salon)lireVue(r.salon);else emettre('membres');prochain(suite);return p.code
+  }
+  const creer=()=>prendre({action:'creer'},{},600),entrer=code=>prendre({action:'entrer',code},{},700)
+  /* Le hall public : on y entre sans code, avec sa maison et ses amis d'abord. */
+  const hall=()=>prendre({action:'hall',amis},{hall:true},400)
   const proches=async()=>(await poster({action:'proches',ami:secret,amis})).salons
   /* Une autre page du site (Smash 50, MécaFab) reprend la place gardée dans l'onglet. */
-  function reprendre(){const p=garde(S,'nowis-vr-salon');if(!p?.jeton||Date.now()-p.t>120000)return false;poser(p,p.etat==='attente'?'attente':'ensemble');prochain(10);return true}
+  function reprendre(){const p=garde(S,'nowis-vr-salon');if(!p?.jeton||p.hall||Date.now()-p.t>120000)return false;poser(p,p.etat==='attente'?'attente':'ensemble');prochain(10);return true}
   function fermer(){
     clearTimeout(minuterie);for(const p of pairs.values())couper(p);pairs.clear()
     place=vue=null;etat='seul';sortie=[];ordres={};garde(S,'nowis-vr-salon',null)
@@ -44,7 +50,7 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
     const l=[...pairs.values()]
     if(l.some(p=>p.etat==='relais'))return 700
     if(l.some(p=>p.etat!=='direct'))return 900
-    return !l.length?2200:vue?.membres[0]?.id===place.id?place.hall?3000:4500:12000
+    return !l.length?place.hall?2200:3500:vue?.membres[0]?.id===place.id?place.hall?3000:4500:12000
   }
   function prochain(ms){clearTimeout(minuterie);if(place)minuterie=setTimeout(battre,ms)}
   const vider=()=>{if(!presse&&!enCours){presse=true;prochain(Math.max(20,260-(Date.now()-dernier)))}}
@@ -167,8 +173,9 @@ export function creerLien({page='salon',url='/api/vr/salon',RTC=globalThis.RTCPe
     get commun(){return !!place?.hall},
     /* Qui m'entend et que j'entends : f(id) dit vrai pour ceux qui sont au même endroit. */
     entendre(f){audible=f;for(const p of pairs.values()){if(p.son)p.son.muted=!f(p.id);const t=ma(p);if(p.voix&&p.voix.track!==t)p.voix.replaceTrack(t).catch(()=>{})}},
-    /* Aller dans le hall commun en arrivant, ou rester seul. */
-    get accueil(){return garde(L,'nowis-vr-hall')!==false},set accueil(oui){garde(L,'nowis-vr-hall',!!oui)},
+    /* On arrive toujours chez soi, en privé. Le hall public se choisit à chaque visite, jamais tout seul. */
+    get public(){return veutPublic},
+    chezMoi(){veutPublic=false;return creer()},dehors(){veutPublic=true;return hall()},
     get amis(){return amis.length},oublier(){amis=[];garde(L,'nowis-vr-amis',null);emettre('membres')},
     /* Attendre que les derniers messages soient partis avant de changer de page. */
     async partir(){const t=Date.now();while(Date.now()-t<1500&&[...pairs.values()].some(p=>p.file.length||p.sur?.bufferedAmount))await new Promise(r=>setTimeout(r,60));await new Promise(r=>setTimeout(r,250))}

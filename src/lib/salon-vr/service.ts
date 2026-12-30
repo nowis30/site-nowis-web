@@ -8,7 +8,7 @@ import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
 import { GameError } from '@/lib/yes-no-game/engine';
 import type { RoomDb, SqlQuery } from '@/lib/yes-no-game/service';
 
-export const MAX_MEMBRES = 4; // dans un salon privé
+export const MAX_MEMBRES = 8; // dans un salon privé
 export const MAX_HALL = 8; // dans un hall commun; au-delà, un autre hall s'ouvre
 const HALLS = 50; // les codes 0000 à 0049 leur sont réservés
 export const PARTI_MS = 75_000; // sans nouvelles depuis ce temps : le joueur est parti

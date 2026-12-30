@@ -12,7 +12,7 @@ export const runtime = 'nodejs';
 
 const MAX_OCTETS = 100_000;
 const LIMITES = {
-  creer: { limit: 12, windowMs: 10 * 60_000 },
+  creer: { limit: 40, windowMs: 10 * 60_000 },
   entrer: { limit: 30, windowMs: 10 * 60_000 }, // un code se devine mal à ce rythme, et l'hôte doit dire oui
   proches: { limit: 60, windowMs: 60_000 },
   tour: { limit: 600, windowMs: 60_000 },
