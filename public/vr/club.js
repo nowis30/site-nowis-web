@@ -6,7 +6,7 @@ const $=id=>document.getElementById(id)
 const notice=message=>$('status').textContent=message
 const names={accueil:'Salon 3D',jeux:'Jeux',clips:'Vidéothèque',tarot:'Tarot',ensemble:'Jouer ensemble'}
 const icons=id=>'/vr/art/'+id+'.webp'
-const thumbnail=item=>(item.video||item.vr360)?(item.local?icons('musique'):sleeve(item)):icons(item.id)
+const thumbnail=item=>item.scene==='lutins'?'/vr/lutins/affiche.webp':(item.video||item.vr360)?(item.local?icons('musique'):sleeve(item)):icons(item.id)
 async function get(path){
   const response=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(12000)})
   if(!response.ok)throw Error(path)
@@ -54,6 +54,14 @@ const turn=i=>{revealed|=1<<i}
 const local=[]
 let startRoom, games, lien, active=false, ready=false, granted=false
 const requested=new URLSearchParams(location.search).get('jeu')
+const direct=new URLSearchParams(location.search).get('film')==='lutins'
+if(direct){
+  document.querySelector('.hero').classList.add('lutins')
+  document.title='Les petits lutins tannants · NOWIS VR'
+  document.querySelector('.hero h1').textContent='Les petits lutins tannants'
+  document.querySelector('.hero p').textContent='Un film de Nowis Morin à 360° · 2 min 42 s. Regarde autour de toi. Maintiens B une seconde pour revenir au salon.'
+  $('xr').textContent='Voir le film en VR →'
+}
 const destination=location.hash.slice(1)
 const initialRoom=['jeux','clips','tarot','ensemble'].includes(destination)?destination:'accueil'
 async function catalog(){
@@ -78,10 +86,10 @@ async function start(){
     try{reveiller()}catch{ /* Le casque peut refuser le son. */ }
     const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['hand-tracking','local-floor']})
     lien.reprendre()
-    const initial=games.some(x=>x.id===requested)?requested:''
-    const room=initial?'jeux':initialRoom
+    const initial=direct?'lutins':games.some(x=>x.id===requested)?requested:''
+    const room=direct?'clips':initial?'jeux':initialRoom
     const videos=[...collection([],[],films),...local]
-    const state={room,page:initial?Math.floor(games.findIndex(x=>x.id===initial)/8):0,items:room==='clips'?videos:games}
+    const state={room,page:initial&&!direct?Math.floor(games.findIndex(x=>x.id===initial)/8):0,items:room==='clips'?videos:games}
     notice('Session en cours dans ton casque.')
     await startRoom(session,state,{games,videos,icons,thumbnail,names,cards,turn,shuffle,initial,local:[],lien,
       loadVideos:async()=>[...await catalog(),...local]})
@@ -104,13 +112,13 @@ async function prepare(){
     return
   }
   notice('Préparation du salon…')
-  const [room,list]=await Promise.all([import('./room.js?v=18'),get('/vr/games.json'),import('/jeux/mecafab/three.js')])
+  const [room,list]=await Promise.all([import('./room.js?v=19'),get('/vr/games.json'),import('/jeux/mecafab/three.js')])
   games=list.filter(g=>g.id!=='village'&&room.supports(g.id))
   startRoom=room.enterRoom
   lien=creerLien()
 
   const choice=games.find(g=>g.id===requested)
-  if(choice)$('xr').textContent='Jouer en VR · '+choice.title+' →'
+  if(choice&&!direct)$('xr').textContent='Jouer en VR · '+choice.title+' →'
   $('setup').hidden=false
   ready=true;$('xr').disabled=false
   notice('Gâchette pour choisir · Y pour recentrer · Maintiens B une seconde pour revenir au salon.')

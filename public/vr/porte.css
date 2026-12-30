@@ -20,3 +20,9 @@ summary{cursor:pointer;font-weight:700}
   .hero .eyebrow{text-shadow:0 1px 6px #000}
 }
 #files{clip-path:none}
+.hero.lutins{background-image:linear-gradient(90deg,#080721fc 2%,#100b2ada 36%,#100c2710 80%),url('/vr/lutins/affiche.webp');background-position:center,center}
+.hero.lutins h1{max-width:11ch;font-size:clamp(3rem,5vw,5rem)}
+@media(max-width:680px){
+  .hero.lutins{background-image:linear-gradient(0deg,#09071d 51%,#100926de 60%,transparent 85%),url('/vr/lutins/affiche.webp');background-position:top center;background-size:cover,100% auto;padding-top:clamp(134px,43vw,268px)}
+  .hero.lutins h1{max-width:100%;font-size:2.3rem}
+}
