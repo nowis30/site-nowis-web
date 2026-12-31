@@ -222,10 +222,11 @@ for (const width of [390, 768, 900, 1199, 1200, 1440]) {
     await page.goto('/');
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.locator('main')).toHaveCount(1);
-    const cover = page.getByRole('link', {name: 'Fin 2026 — Voir les albums de Nowis Morin sur Spotify'});
+    const cover = page.getByRole('link', {name: 'Écouter sur Spotify — Fin 2026 de Nowis Morin'});
     await expect(cover).toBeVisible();
+    await expect(cover).toContainText('Écouter sur Spotify');
     await expect.poll(() => cover.locator('img').evaluate(img => img.naturalWidth)).toBe(2048);
-    await expect(cover).toHaveAttribute('href', 'https://open.spotify.com/artist/2zH00JaaHdcg4eII8dZUts/discography/album');
+    await expect(cover).toHaveAttribute('href', 'https://open.spotify.com/album/4yfHA5SB4NKEU2RbFGdTAz');
     await expect(cover).not.toHaveAttribute('popovertarget');
     const art = page.locator('main img[src*="atelier-nowis"]');
     await expect(art).toBeVisible();

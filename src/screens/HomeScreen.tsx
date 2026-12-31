@@ -5,12 +5,11 @@ import {
   Film, Gamepad2, Glasses, Headphones, MoonStar, Radio, Users,
 } from 'lucide-react';
 import { FaSpotify } from 'react-icons/fa';
-import { socialLinks } from '@/config/socialLinks';
 import styles from './HomeScreen.module.css';
 
 const cover = '/nowis-morin-fin-2026.webp';
 
-const spotifyDestination = socialLinks.spotify + '/discography/album';
+const spotifyDestination = 'https://open.spotify.com/album/4yfHA5SB4NKEU2RbFGdTAz';
 
 const destinations = [
   { title: 'Jeux', href: '/jeux', icon: Gamepad2, tone: styles.teal,
@@ -56,13 +55,13 @@ export function HomeScreen() {
               <a href="/vr"><Glasses aria-hidden="true" size={21} /> Salon VR <ArrowUpRight aria-hidden="true" size={16} /></a>
             </div>
             <h1 id="home-title">Jeux, musique<br /><em>et applis IA.</em></h1>
-            <a className={styles.album} href={spotifyDestination} aria-label="Fin 2026 — Voir les albums de Nowis Morin sur Spotify">
+            <a className={styles.album} href={spotifyDestination} aria-label="Écouter sur Spotify — Fin 2026 de Nowis Morin">
               <Image src={cover} alt="" width={2048} height={2048} loading="eager" unoptimized />
               <span>
                 <span className={styles.label}>Nouvel album</span>
                 <strong>Fin 2026</strong>
                 <span>Nowis Morin</span>
-                <span className={styles.listen}><FaSpotify size={18} aria-hidden="true" />Mes albums sur Spotify</span>
+                <span className={styles.listen}><FaSpotify size={18} aria-hidden="true" />Écouter sur Spotify</span>
               </span>
             </a>
             <p className={styles.lead}>
