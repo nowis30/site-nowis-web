@@ -1,12 +1,12 @@
 import {creerLien} from './lien.js'
 import {reveiller} from './sons.js'
-import {collection,sleeve} from './library.mjs?v=13'
-import {films} from './cinema.js?v=27'
+import {collection,sleeve} from './library.mjs?v=14'
+import {films} from './cinema.js?v=28'
 const $=id=>document.getElementById(id)
 const notice=message=>$('status').textContent=message
 const names={accueil:'Hall',jeux:'Jeux',clips:'Vidéothèque',tarot:'Tarot',ensemble:'Réglages'}
 const icons=id=>'/vr/art/'+id+'.webp'
-const thumbnail=item=>item.scene==='ramasse'?'/vr/ramasse/affiche.webp':item.scene==='lutins'?'/vr/lutins/affiche.webp':(item.video||item.vr360)?(item.local?icons('musique'):sleeve(item)):icons(item.id)
+const thumbnail=item=>item.scene==='ramasse'?'/vr/ramasse/affiche.webp':item.scene==='lutins'?'/vr/lutins/affiche.webp':(item.video||item.vr360||item.stereo)?(item.local?icons('musique'):sleeve(item)):icons(item.id)
 async function get(path){
   const response=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(12000)})
   if(!response.ok)throw Error(path)
@@ -55,7 +55,7 @@ const local=[]
 let startRoom, games, lien, active=false, ready=false, granted=false
 const requested=new URLSearchParams(location.search).get('jeu')
 const film=new URLSearchParams(location.search).get('film')
-const direct=film==='lutins'||film==='ramasse'
+const direct=film==='lutins'||film==='ramasse'||film==='party-3d'
 if(film==='ramasse'){
   const hero=document.querySelector('.hero')
   hero.classList.add('ramasse')
@@ -70,6 +70,12 @@ if(film==='ramasse'){
   web.href='/ramasse-360.html'
   web.textContent='Voir sur téléphone ou ordinateur →'
   hero.querySelector('.actions').after(web)
+}else if(film==='party-3d'){
+  document.title='Le party qui dérape · 3D relief · NOWIS VR'
+  document.querySelector('.hero h1').textContent='Le party qui dérape'
+  document.querySelector('.hero p').textContent='Le vidéoclip original converti en relief stéréoscopique · 2 min 57 s. Regarde sur le grand écran 3D de ton cinéma VR.'
+  document.querySelector('.hero .eyebrow').textContent='FILM 3D RELIEF'
+  $('xr').textContent='Voir le film en 3D →'
 }else if(direct){
   document.querySelector('.hero').classList.add('lutins')
   document.title='Les petits lutins tannants · NOWIS VR'
@@ -128,7 +134,7 @@ async function prepare(){
     return
   }
   notice('Préparation du salon…')
-  const [room,list]=await Promise.all([import('./room.js?v=27'),get('/vr/games.json'),import('/jeux/mecafab/three.js')])
+  const [room,list]=await Promise.all([import('./room.js?v=28'),get('/vr/games.json'),import('/jeux/mecafab/three.js')])
   games=list.filter(g=>g.id!=='village'&&room.supports(g.id))
   startRoom=room.enterRoom
   lien=creerLien()

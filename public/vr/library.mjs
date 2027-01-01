@@ -9,17 +9,25 @@ export const vr360Versions = {
   'nowisVR0051': 'nowis360004', // Le party qui dérape
 }
 
+// Full side-by-side, left-eye-first stereoscopic cinema films. Keep the source clip intact.
+export const stereoVersions = {
+  'nowisVR0051': 'nowis3DS001', // Le party qui dérape
+}
+
 // Only server-confirmed MP4s and the original in-house films are playable.
 export function collection(catalog, ids, originals) {
   const available = new Set(ids)
-  const variants = new Set(Object.values(vr360Versions))
+  const variants = new Set([...Object.values(vr360Versions),...Object.values(stereoVersions)])
   // Only offer media actually available in the NOWIS cinema.
   const published = catalog.filter(v=>!variants.has(v.id) &&
-    (available.has(v.id) || (vr360Versions[v.id] && available.has(vr360Versions[v.id])))).map(v=>({
+    (available.has(v.id) || (vr360Versions[v.id] && available.has(vr360Versions[v.id])) ||
+      (stereoVersions[v.id] && available.has(stereoVersions[v.id])))).map(v=>({
     ...v, immersive:true,
     video:available.has(v.id) ? '/api/vr/cinema?id='+encodeURIComponent(v.id) : '',
     ...(vr360Versions[v.id] && available.has(vr360Versions[v.id])
-      ? {vr360:'/api/vr/cinema?id='+encodeURIComponent(vr360Versions[v.id])} : {})
+      ? {vr360:'/api/vr/cinema?id='+encodeURIComponent(vr360Versions[v.id])} : {}),
+    ...(stereoVersions[v.id] && available.has(stereoVersions[v.id])
+      ? {stereo:'/api/vr/cinema?id='+encodeURIComponent(stereoVersions[v.id])} : {})
   }))
   return [...published.filter(v=>v.id.startsWith("auto-")), ...published.filter(v=>!v.id.startsWith("auto-")), ...originals.map((v,i)=>({...v, id:'nowis-film-'+i,immersive:true}))]
 }

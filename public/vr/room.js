@@ -1,4 +1,4 @@
-import {studio,display,supports} from './studio.js?v=27'
+import {studio,display,supports} from './studio.js?v=28'
 export {supports}
 import {mains} from './mains.js'
 import {salle as coin,pourNous} from './salle.js?v=27'
@@ -153,6 +153,7 @@ export async function enterRoom(session,state,data) {
     },image)
     const pages={jeux:0,clips:0}
     let confirmExit=false, loading=false, failed=false, sorted=false, notice=''
+    let directStereo=data.initial==='party-3d'
     async function refresh(){
       if(loading||!data.loadVideos)return
       loading=true
@@ -168,6 +169,11 @@ export async function enterRoom(session,state,data) {
         if(!ended&&state.room==='clips'){
           state.items=library()
           if(!stage.busy)update()
+          if(directStereo){
+            directStereo=false
+            const film=data.videos.find(v=>v.id==='nowisVR0051'&&v.stereo)
+            if(film&&!stage.busy)enter(()=>stage.web(film))
+          }
         }
       }
     }
@@ -245,7 +251,7 @@ export async function enterRoom(session,state,data) {
         state.page=T.MathUtils.clamp(state.page,0,lastPage)
         state.items.slice(state.page*8,state.page*8+8).forEach((item,i)=>{
           const w=clips?.85:.62
-          poster((i%4-1.5)*(w+.065),.34-Math.floor(i/4)*.755,w,.70,clips?(item.scene==='lutins'||item.scene==='ramasse'?'3D 360° · ':item.vr360?(item.video?'360° / 2D · ':'360° · '):'')+item.title:(lien.ensemble&&genre(item.id)!=='course'?'👥 ':'')+display(item),data.thumbnail(item),()=>enter(()=>clips?stage.web(item):stage.launch(item)),clips?.65:.73)
+          poster((i%4-1.5)*(w+.065),.34-Math.floor(i/4)*.755,w,.70,clips?(item.scene==='lutins'||item.scene==='ramasse'?'3D 360° · ':item.stereo?'3D relief · ':item.vr360?(item.video?'360° / 2D · ':'360° · '):'')+item.title:(lien.ensemble&&genre(item.id)!=='course'?'👥 ':'')+display(item),data.thumbnail(item),()=>enter(()=>clips?stage.web(item):stage.launch(item)),clips?.65:.73)
         })
         if (!state.items.length)label('Aucun résultat. Sélectionne la salle pour tout voir.',0,3.1)
         button(-1.12,-.965,.76,'← Avant',()=>move(-1))

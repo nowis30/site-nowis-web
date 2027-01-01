@@ -3,6 +3,33 @@ export const films=[
   [83,'Les feux de l’horloge',0],[84,'Louise du Soleil Levant (Country Pop)',0],[118,'les Morin',.047]
 ].map(([id,title,offset])=>({title,offset,video:'/vr/film/'+id+'.mp4',audio:'/audio/nowis-radio/'+encodeURIComponent(title)+'.mp3'}))
 
+// The bundled renderer is Three.js r170, where XR layer masks can overlap.
+// Select the rendered eye by actual XR sub-camera instead of using layer 1/2.
+export function stereoEye(renderer,camera){
+  if(!renderer.xr?.isPresenting)return 0
+  const cameras=renderer.xr.getCamera()?.cameras||[]
+  return cameras.indexOf(camera)===1?1:0
+}
+
+export function stereoScreen(T,map){
+  const group=new T.Group()
+  for(let eye=0;eye<2;eye++){
+    const geometry=new T.PlaneGeometry(1,1)
+    const uv=geometry.attributes.uv
+    for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*.5+eye*.5)
+    const material=new T.MeshBasicMaterial({map})
+    const mesh=new T.Mesh(geometry,material)
+    mesh.onBeforeRender=(renderer,scene,camera)=>{
+      const show=stereoEye(renderer,camera)===eye
+      material.colorWrite=show;material.depthWrite=show
+    }
+    // Restore render state after each sub-camera. Never change the shared video texture.
+    mesh.onAfterRender=()=>{material.colorWrite=true;material.depthWrite=true}
+    group.add(mesh)
+  }
+  return group
+}
+
 export function cinema(k,source,back,change,toggle,home){
   const {T,props,tag,box}=k
   const film=document.createElement('video'),audio=source.audio?new Audio():film
@@ -10,7 +37,7 @@ export function cinema(k,source,back,change,toggle,home){
   film.src=source.video
   if(audio!==film)audio.src=source.audio
   const map=new T.VideoTexture(film);map.colorSpace=T.SRGBColorSpace
-  const immersive=!!source.vr360Mode
+  const immersive=!!source.vr360Mode, stereo=!!source.stereoMode&&!immersive
   let screen
   if(immersive){
     // Equirectangular 360: the viewer stands inside the recreated scene.
@@ -19,7 +46,7 @@ export function cinema(k,source,back,change,toggle,home){
     screen.rotation.y=-Math.PI/2
     props.add(screen)
   }else{
-    screen=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map}))
+    screen=stereo?stereoScreen(T,map):new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map}))
     props.add(screen);screen.position.set(0,.025,-2.25)
     box(props,0x05040e,0,.025,-2.31,3.23,1.62,.085)
     for(const h of [-.79,.84])box(props,0xaf437a,0,h,-2.26,3.26,.018,.027)
@@ -42,7 +69,7 @@ export function cinema(k,source,back,change,toggle,home){
   }
   const fit=()=>{
     if(immersive)return
-    const r=(film.videoWidth||16)/(film.videoHeight||9)
+    const r=(film.videoWidth&&film.videoHeight?film.videoWidth/film.videoHeight/(stereo?2:1):16/9)
     screen.scale.set(Math.min(3.19,r*1.6),Math.min(1.6,3.19/r),1)
   }
   film.onloadedmetadata=fit;fit()
@@ -74,12 +101,12 @@ export function cinema(k,source,back,change,toggle,home){
   film.onerror=audio.onerror=error
   film.onplaying=()=>{wait.visible=false}
   audio.onended=()=>{stop();audio.currentTime=0;sync()}
-  if(source.vr360&&toggle)tag(props,immersive?'Version 2D originale':'Version VR 360',0,-.58,-1.77,.9,.104,'#7a2d5e',toggle)
+  if(toggle)tag(props,source.nextModeLabel||(immersive?'Version 2D originale':'Version VR 360'),0,-.58,-1.77,.9,.104,'#7a2d5e',toggle)
   if(home)tag(props,'Hall',.91,-.58,-1.77,.42,.104,'#15605e',home)
   row('Vidéothèque',-2,back);row('− 15 s',-1,()=>skip(-15))
   row('Lecture / Pause',0,()=>wanted?stop():start())
   row('+ 15 s',1,()=>skip(15));row('Suivant',2,change)
-  tag(props,source.title,0,.76,-1.78,1.73,.108,'#160e26')
+  tag(props,(stereo?'3D relief · ':'')+source.title,0,.76,-1.78,1.73,.108,'#160e26')
   k.tick=()=>{
     if(wanted&&film!==audio&&film.readyState>1&&Math.abs(film.currentTime-audio.currentTime+offset)>.27&&!film.seeking)sync()
     progress.scale.x=Math.max(.001,(audio.currentTime/audio.duration||0)*2.2)
@@ -88,7 +115,7 @@ export function cinema(k,source,back,change,toggle,home){
   k.dispose=()=>{
     document.removeEventListener('visibilitychange',hidden)
     stop();for(const el of new Set([film,audio])){el.onerror=el.onended=el.onplaying=el.onloadedmetadata=null;el.removeAttribute('src');el.load()}
-    screen.geometry.dispose();screen.material.dispose();map.dispose()
+    screen.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});map.dispose()
   }
   start()
 }
