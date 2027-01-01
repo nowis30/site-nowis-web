@@ -6,6 +6,7 @@ export const vr360Versions = {
   'n8LPysVfMog': 'nowis360001', // Un plaster sur l’âme
   'XSieRmVdeIw': 'nowis360002', // J'ai cru à nous
   'BJeLpZptHlU': 'nowis360003', // Les farces des lutins du Pôle Nord
+  'nowisVR0051': 'nowis360004', // Le party qui dérape
 }
 
 // Only server-confirmed MP4s and the original in-house films are playable.
