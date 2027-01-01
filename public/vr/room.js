@@ -1,4 +1,4 @@
-import {studio,display,supports} from './studio.js?v=28'
+import {studio,display,supports} from './studio.js?v=29'
 export {supports}
 import {mains} from './mains.js'
 import {salle as coin,pourNous} from './salle.js?v=27'

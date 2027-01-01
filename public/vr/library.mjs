@@ -9,10 +9,8 @@ export const vr360Versions = {
   'nowisVR0051': 'nowis360004', // Le party qui dérape
 }
 
-// Full side-by-side, left-eye-first stereoscopic cinema films. Keep the source clip intact.
-export const stereoVersions = {
-  'nowisVR0051': 'nowis3DS001', // Le party qui dérape
-}
+import {stereoVersions,stereoUrl,isStereoSource} from './stereoscopic.mjs'
+export {stereoVersions} from './stereoscopic.mjs'
 
 // Only server-confirmed MP4s and the original in-house films are playable.
 export function collection(catalog, ids, originals) {
@@ -27,7 +25,7 @@ export function collection(catalog, ids, originals) {
     ...(vr360Versions[v.id] && available.has(vr360Versions[v.id])
       ? {vr360:'/api/vr/cinema?id='+encodeURIComponent(vr360Versions[v.id])} : {}),
     ...(stereoVersions[v.id] && available.has(stereoVersions[v.id])
-      ? {stereo:'/api/vr/cinema?id='+encodeURIComponent(stereoVersions[v.id])} : {})
+      ? {stereo:stereoUrl(stereoVersions[v.id])} : {})
   }))
   return [...published.filter(v=>v.id.startsWith("auto-")), ...published.filter(v=>!v.id.startsWith("auto-")), ...originals.map((v,i)=>({...v, id:'nowis-film-'+i,immersive:true}))]
 }
@@ -45,6 +43,13 @@ export function mountFilm(host,item,mode='2d') {
   const movie=document.createElement('video')
   movie.controls=true;movie.playsInline=true;movie.preload='metadata'
   movie.setAttribute('aria-label',item.title)
+  // Never play the raw SBS file in a standard HTML video element.
+  if(isStereoSource(item)){
+    const link=document.createElement('a')
+    link.href='/vr?film=party-3d';link.textContent='Ouvrir le lecteur 3D dans ton casque VR'
+    host.replaceChildren(link)
+    return ()=>host.replaceChildren()
+  }
   movie.src=(mode==='360'||!item.video)&&item.vr360?item.vr360:item.video
   host.replaceChildren(movie)
   const audio=item.audio&&mode!=='360'?new Audio(item.audio):null

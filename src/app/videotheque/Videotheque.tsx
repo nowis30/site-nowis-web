@@ -7,7 +7,7 @@ import { collection, mountFilm, sleeve } from '../../../public/vr/library.mjs';
 import { films } from '../../../public/vr/cinema.js';
 import styles from './Videotheque.module.css';
 
-type Clip = { id: string; title: string; video: string; duration?: string; vr360?: string };
+type Clip = { id: string; title: string; video: string; duration?: string; vr360?: string; stereo?: string };
 const batch = 16;
 const normalize = (s: string) => s.normalize('NFD').toLowerCase().replace(/œ/g, 'oe')
   .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
@@ -121,6 +121,11 @@ export function Videotheque() {
           <h2 id="current-title" aria-live="polite">{results[index]?.title}</h2>
           <button aria-label="Fermer" onClick={() => dialog.current?.close()}><X size={24} /></button>
         </div>
+        {results[index]?.stereo && (
+          <div className={styles.bar}>
+            <a href="/vr?film=party-3d">Voir en 3D relief dans le casque VR <ArrowRight size={16} aria-hidden="true" /></a>
+          </div>
+        )}
         {results[index]?.vr360 && (
           <div className={styles.bar} role="group" aria-label="Choisir la version">
             <button aria-pressed={mode === '360'} onClick={() => play(index, '360')}>

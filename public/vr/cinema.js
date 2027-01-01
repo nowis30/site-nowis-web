@@ -3,41 +3,17 @@ export const films=[
   [83,'Les feux de l’horloge',0],[84,'Louise du Soleil Levant (Country Pop)',0],[118,'les Morin',.047]
 ].map(([id,title,offset])=>({title,offset,video:'/vr/film/'+id+'.mp4',audio:'/audio/nowis-radio/'+encodeURIComponent(title)+'.mp3'}))
 
-// The bundled renderer is Three.js r170, where XR layer masks can overlap.
-// Select the rendered eye by actual XR sub-camera instead of using layer 1/2.
-export function stereoEye(renderer,camera){
-  if(!renderer.xr?.isPresenting)return 0
-  const cameras=renderer.xr.getCamera()?.cameras||[]
-  return cameras.indexOf(camera)===1?1:0
-}
-
-export function stereoScreen(T,map){
-  const group=new T.Group()
-  for(let eye=0;eye<2;eye++){
-    const geometry=new T.PlaneGeometry(1,1)
-    const uv=geometry.attributes.uv
-    for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*.5+eye*.5)
-    const material=new T.MeshBasicMaterial({map})
-    const mesh=new T.Mesh(geometry,material)
-    mesh.onBeforeRender=(renderer,scene,camera)=>{
-      const show=stereoEye(renderer,camera)===eye
-      material.colorWrite=show;material.depthWrite=show
-    }
-    // Restore render state after each sub-camera. Never change the shared video texture.
-    mesh.onAfterRender=()=>{material.colorWrite=true;material.depthWrite=true}
-    group.add(mesh)
-  }
-  return group
-}
+import {isStereoSource,stereoScreen,stereoPlaybackUrl} from './stereoscopic.mjs'
+export {stereoEye,stereoScreen} from './stereoscopic.mjs'
 
 export function cinema(k,source,back,change,toggle,home){
   const {T,props,tag,box}=k
   const film=document.createElement('video'),audio=source.audio?new Audio():film
   film.playsInline=true;film.preload='auto';film.muted=film!==audio
-  film.src=source.video
+  const stereo=isStereoSource(source), immersive=!!source.vr360Mode&&!stereo
+  film.src=stereo?stereoPlaybackUrl(source):source.video
   if(audio!==film)audio.src=source.audio
   const map=new T.VideoTexture(film);map.colorSpace=T.SRGBColorSpace
-  const immersive=!!source.vr360Mode, stereo=!!source.stereoMode&&!immersive
   let screen
   if(immersive){
     // Equirectangular 360: the viewer stands inside the recreated scene.

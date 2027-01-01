@@ -17,6 +17,8 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const maxDuration = 120;
 const mimeType = 'video/mp4';
+// SBS assets are not standalone 2D catalog entries. The explicit 3D player opts in.
+const stereoIds = new Set(['nowis3DS001']);
 const valid = new Set([...catalog.videos, ...imports].map(v => v.id));
 const video = z.string().max(69).refine(id => valid.has(id) || autoId.test(id));
 const fields = { id: video, size: z.number().int().min(4096).max(CINEMA_MAX_BYTES) };
@@ -74,7 +76,7 @@ export async function GET(request: NextRequest) {
     if (id !== null && !valid.has(id) && !autoId.test(id)) return fail('Titre inconnu.',404);
     const available = await published();
     if (id === null) return NextResponse.json({ids:[...available.keys()],limit:CINEMA_MAX_BYTES,
-      extras:[...newClips(available),...imports.filter(song => available.has(song.id)).map(({id,title}) => ({id,title}))]},{
+      extras:[...newClips(available),...imports.filter(song => available.has(song.id) && !stereoIds.has(song.id)).map(({id,title}) => ({id,title}))]},{
       headers:{'Cache-Control':'public, max-age=0, s-maxage=30, stale-while-revalidate=30'}
     });
     const clip=available.get(id);
@@ -87,6 +89,9 @@ export async function GET(request: NextRequest) {
     }
     const key=clip?.key;
     if (!key) return fail('Film absent.',404);
+    if (stereoIds.has(id) && request.nextUrl.searchParams.get('layout') !== 'sbs') {
+      return NextResponse.redirect(new URL('/vr?film=party-3d',request.nextUrl), {status:307, headers:{'Cache-Control':'private, no-store'}});
+    }
     const range=request.headers.get('range');
     if (range && !/^bytes=(?:\d{1,12}-\d{0,12}|-\d{1,12})$/.test(range)) return fail('Plage invalide.',416);
     const file=await getObjectForProxy(key,range);

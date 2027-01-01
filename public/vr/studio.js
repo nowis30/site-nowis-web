@@ -6,7 +6,8 @@ import {casse} from './casse.js'
 import {mots} from './mots.js'
 import {voyage} from './voyage.js'
 import {lutins} from './lutins.js'
-import {cinema} from './cinema.js?v=28'
+import {cinema} from './cinema.js?v=29'
+import {isStereoSource} from './stereoscopic.mjs'
 import {special} from './special.js?v=27'
 import {adresse} from './adresse.js'
 import {atelier} from './atelier.js'
@@ -327,7 +328,7 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
     k.tag(invitation,l.length?'Qui veux-tu inviter ?':lien.etat==='ensemble'?'Personne d’autre ici en ce moment':'On se reconnecte…',0,.085,0,.66,.07,'#ffffff',null,false,'#3a2a78')
     l.forEach((g,i)=>k.tag(invitation,imageDe(g.animal)+' '+nomDe(g.animal)+(g.j?' (joue)':''),(i%3-(Math.min(3,l.length-(i/3|0)*3)-1)/2)*.25,-(i/3|0)*.08,0,.235,.07,'#e0559b',()=>{hall.inviter(g.id);invitation.removeFromParent();invitation=null;annoncerNon('Invitation envoyée à '+nomDe(g.animal))}))
   }
-  function film(source,mode=source.stereo?'stereo':source.vr360?'360':'2d'){
+  function film(source,mode=(source.stereo||isStereoSource(source))?'stereo':source.vr360?'360':'2d'){
     const k=begin()
     enFilm=true;deplacer();asseoir()
     screen.visible=false
@@ -337,12 +338,13 @@ export function studio(T,rig,data,update,home,recenter,screen,mains,salle,vider=
       projeter(k,update,home,[light,sun],source.scene)
       return
     }
-    const modes=[source.stereo&&'stereo',source.video&&'2d',source.vr360&&'360'].filter(Boolean)
+    const rawStereo=isStereoSource(source)
+    const modes=[(source.stereo||rawStereo)&&'stereo',source.video&&!rawStereo&&'2d',source.vr360&&!rawStereo&&'360'].filter(Boolean)
     if(!modes.includes(mode))mode=modes[0]
     const next=modes[(modes.indexOf(mode)+1)%modes.length]
     const labels={stereo:'Version 3D relief','2d':'Version 2D originale','360':'Version VR 360'}
     const chosen={...source,nextModeLabel:labels[next],
-      ...(mode==='stereo'?{video:source.stereo,stereoMode:true,audio:undefined}:
+      ...(mode==='stereo'?{video:source.stereo||source.video,stereoMode:true,vr360Mode:false,audio:undefined}:
         mode==='360'?{video:source.vr360,vr360Mode:true,audio:undefined}:{})}
     cinema(k,chosen,update,()=>film(sources[(sources.indexOf(source)+1)%sources.length]),
       modes.length>1?()=>film(source,next):null,home)
