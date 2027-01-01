@@ -1,7 +1,7 @@
 import {creerLien} from './lien.js'
 import {reveiller} from './sons.js'
-import {collection,sleeve} from './library.mjs?v=15'
-import {films} from './cinema.js?v=29'
+import {collection,sleeve} from './library.mjs?v=16'
+import {films} from './cinema.js?v=30'
 const $=id=>document.getElementById(id)
 const notice=message=>$('status').textContent=message
 const names={accueil:'Hall',jeux:'Jeux',clips:'Vidéothèque',tarot:'Tarot',ensemble:'Réglages'}
@@ -55,7 +55,9 @@ const local=[]
 let startRoom, games, lien, active=false, ready=false, granted=false
 const requested=new URLSearchParams(location.search).get('jeu')
 const film=new URLSearchParams(location.search).get('film')
-const direct=film==='lutins'||film==='ramasse'||film==='party-3d'
+const requestedClip=new URLSearchParams(location.search).get('clip')||''
+const directClip=film==='relief'&&/^[A-Za-z0-9_-]{1,100}$/.test(requestedClip)?requestedClip:''
+const direct=film==='lutins'||film==='ramasse'||film==='party-3d'||!!directClip
 if(film==='ramasse'){
   const hero=document.querySelector('.hero')
   hero.classList.add('ramasse')
@@ -76,6 +78,21 @@ if(film==='ramasse'){
   document.querySelector('.hero p').textContent='Le vidéoclip en relief stéréoscopique · 2 min 57 s. Entre dans le cinéma VR : chaque œil recevra sa propre image.'
   document.querySelector('.hero .eyebrow').textContent='FILM 3D RELIEF'
   $('xr').textContent='Entrer dans le cinéma 3D →'
+}else if(directClip){
+  document.title='Cinéma 3D relief · NOWIS VR'
+  const hero=document.querySelector('.hero')
+  hero.querySelector('h1').textContent='Cinéma 3D relief'
+  hero.querySelector('p').textContent='Découvre les vidéos en relief. Quand la carte de profondeur est disponible, bouge légèrement la tête pour découvrir la parallaxe.'
+  hero.querySelector('.eyebrow').textContent='RELIEF 3D'
+  $('xr').textContent='Entrer dans le cinéma 3D →'
+  catalog().then(videos=>{
+    const clip=videos.find(v=>v.id===directClip)
+    if(!clip)return
+    hero.querySelector('h1').textContent=clip.title
+    document.title=clip.title+' · Cinéma 3D · NOWIS VR'
+    hero.querySelector('.eyebrow').textContent=clip.depth?'RELIEF + PARALLAXE':clip.stereo?'FILM 3D RELIEF':'VIDÉOTHÈQUE'
+    hero.querySelector('p').textContent=clip.depth?'Bouge légèrement la tête à gauche ou à droite : les éléments proches se déplacent différemment de l’arrière-plan.':clip.stereo?'Chaque œil reçoit sa propre image du vidéoclip.':'Le relief n’est pas encore disponible pour ce titre. Retrouve sa version originale dans la vidéothèque VR.'
+  }).catch(()=>{})
 }else if(direct){
   document.querySelector('.hero').classList.add('lutins')
   document.title='Les petits lutins tannants · NOWIS VR'
@@ -86,8 +103,8 @@ if(film==='ramasse'){
 const destination=location.hash.slice(1)
 const initialRoom=['jeux','clips','tarot','ensemble'].includes(destination)?destination:'accueil'
 async function catalog(){
-  const [library,{ids,extras=[]}]=await Promise.all([get('/vr/clips.json'),get('/api/vr/cinema')])
-  return collection([...library.videos,...extras],ids,films)
+  const [library,{ids,extras=[],depths={}}]=await Promise.all([get('/vr/clips.json'),get('/api/vr/cinema')])
+  return collection([...library.videos,...extras],ids,films,depths)
 }
 $('files').onchange=()=>{
   for(const film of local)URL.revokeObjectURL(film.video)
@@ -113,7 +130,7 @@ async function start(){
     const videos=[...collection([],[],films),...local]
     const state={room,page:initial&&!direct?Math.floor(games.findIndex(x=>x.id===initial)/8):0,items:room==='clips'?videos:games}
     notice('Session en cours dans ton casque.')
-    await startRoom(session,state,{games,videos,icons,thumbnail,names,cards,turn,shuffle,initial,local:[],lien,
+    await startRoom(session,state,{games,videos,icons,thumbnail,names,cards,turn,shuffle,initial,directClip,local:[],lien,
       loadVideos:async()=>[...await catalog(),...local]})
     notice('Tu as quitté le salon. Tu peux y revenir avec ton casque.')
   }catch(e){
@@ -134,7 +151,7 @@ async function prepare(){
     return
   }
   notice('Préparation du salon…')
-  const [room,list]=await Promise.all([import('./room.js?v=29'),get('/vr/games.json'),import('/jeux/mecafab/three.js')])
+  const [room,list]=await Promise.all([import('./room.js?v=30'),get('/vr/games.json'),import('/jeux/mecafab/three.js')])
   games=list.filter(g=>g.id!=='village'&&room.supports(g.id))
   startRoom=room.enterRoom
   lien=creerLien()
@@ -147,3 +164,4 @@ async function prepare(){
   if(granted)start()
 }
 prepare().catch(e=>{console.warn(e);notice('Chargement interrompu. Vérifie la connexion et recharge cette page.')})
+

@@ -1,6 +1,6 @@
 import { cinemaDevice } from '@/lib/cinema-devices';
 import { randomUUID } from 'node:crypto';
-import { autoId, safeTitle, cinemaIndex, newClips, publicationFolder, readPoster } from '@/lib/cinema-publications';
+import { autoId, safeTitle, cinemaIndex, newClips, publicationFolder, readPoster, DEPTH_MAX_BYTES, historicTitles, depthOriginalId, isDepthSource, hasDepthOriginal, publishedDepths } from '@/lib/cinema-publications';
 import { CINEMA_MAX_BYTES, CINEMA_UPLOAD_SECONDS } from '@/lib/cinema-limits';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -20,7 +20,11 @@ const mimeType = 'video/mp4';
 // SBS assets are not standalone 2D catalog entries. The explicit 3D player opts in.
 const stereoIds = new Set(['nowis3DS001']);
 const valid = new Set([...catalog.videos, ...imports].map(v => v.id));
-const video = z.string().max(69).refine(id => valid.has(id) || autoId.test(id));
+const known = (id: string) => {
+  const original = depthOriginalId(id);
+  return valid.has(id) || autoId.test(id) || (original !== null && isDepthSource(original, valid));
+};
+const video = z.string().max(75).refine(known);
 const fields = { id: video, size: z.number().int().min(4096).max(CINEMA_MAX_BYTES) };
 const receipt = { ...fields, storageKey:z.string().max(500), intent:z.string().max(4096) };
 const uploadId = z.string().min(1).max(2048);
@@ -35,6 +39,22 @@ const fail = (error:string,status:number) => json({error},status);
 
 async function published() {
   return cinemaIndex(await listCinemaObjects(), valid);
+}
+
+const originalIds = (rows: Awaited<ReturnType<typeof published>>) =>
+  [...rows.keys()].filter(id => !depthOriginalId(id));
+
+function depthTargets(rows: Awaited<ReturnType<typeof published>>) {
+  const candidates = [...catalog.videos, ...imports, ...newClips(rows)];
+  const targets = new Map<string,{id:string;title:string;depthId:string}>();
+  for (const {id,title} of candidates) {
+    if (hasDepthOriginal(id,rows,valid)) targets.set(id,{id,title,depthId:'depth-'+id});
+  }
+  for (const [i,title] of historicTitles.entries()) {
+    const id = 'nowis-film-'+i;
+    targets.set(id,{id,title,depthId:'depth-'+id});
+  }
+  return [...targets.values()];
 }
 
 // A publication can include a small inline JPEG. Keep the general CRM limits unchanged.
@@ -70,13 +90,15 @@ export async function GET(request: NextRequest) {
       if (guard.error) return guard.error;
       if (guard.session.role !== 'ADMIN') return fail('Accès administrateur requis.',403);
       const rows=await published();
-      return json({ids:[...rows.keys()],imports:[...imports,...newClips(rows).map(v=>({...v,files:[],matches:[]}))]});
+      return json({ids:originalIds(rows),imports:[...imports,...newClips(rows).map(v=>({...v,files:[],matches:[]}))],
+        depthTargets:depthTargets(rows),depths:publishedDepths(rows),depthLimit:DEPTH_MAX_BYTES});
     }
     const id = request.nextUrl.searchParams.get('id');
-    if (id !== null && !valid.has(id) && !autoId.test(id)) return fail('Titre inconnu.',404);
+    if (id !== null && !known(id)) return fail('Titre inconnu.',404);
+    if (id !== null && depthOriginalId(id) && request.nextUrl.searchParams.get('layout') !== 'depth') return fail('Titre inconnu.',404);
     const available = await published();
-    if (id === null) return NextResponse.json({ids:[...available.keys()],limit:CINEMA_MAX_BYTES,
-      extras:[...newClips(available),...imports.filter(song => available.has(song.id) && !stereoIds.has(song.id)).map(({id,title}) => ({id,title}))]},{
+    if (id === null) return NextResponse.json({ids:originalIds(available),limit:CINEMA_MAX_BYTES,
+      depths:publishedDepths(available),extras:[...newClips(available),...imports.filter(song => available.has(song.id) && !stereoIds.has(song.id)).map(({id,title}) => ({id,title}))]},{
       headers:{'Cache-Control':'public, max-age=0, s-maxage=30, stale-while-revalidate=30'}
     });
     const clip=available.get(id);
@@ -123,14 +145,23 @@ export async function POST(request: NextRequest) {
     }
     const draft=requestSchema.parse(await readCinemaJson(request,device));
     const automatic=autoId.test(draft.id);
+    const depthOriginal=depthOriginalId(draft.id);
     if (device && !automatic) return fail("Ce PC peut seulement ajouter de nouvelles vidéos.",403);
+    if (depthOriginal) {
+      if (draft.size>DEPTH_MAX_BYTES) return fail('Carte de relief trop volumineuse (maximum 64 Mio).',413);
+      if (draft.action==='publish' && (draft.title || draft.poster)) return fail('Carte de relief invalide.',400);
+    }
     const poster=automatic && draft.action==='publish' ? readPoster(draft.poster || '') : null;
     if (automatic && draft.action==='publish' && (!poster || !draft.title)) return fail('Titre ou miniature invalide.',400);
     const actor={actorType:'crm' as const,actorId};
     const folder=getUploadFolder(actor)+'/staging/cinema/'+draft.id;
     const budget=await consumeContactRateLimit({scope:'file-upload:crm',identifier:'cinema:'+draft.action+':'+actor.actorId,max:120,windowMs:3600000});
     if (!budget.allowed) return fail('Limite de dépôts atteinte. Réessaie dans une heure.',429);
-    if (draft.action==='prepare' && (await published()).has(draft.id)) return fail('Ce titre est déjà disponible en VR.',409);
+    if (draft.action==='prepare') {
+      const rows = await published();
+      if (depthOriginal && !hasDepthOriginal(depthOriginal,rows,valid)) return fail('Le film original doit être publié avant sa carte de relief.',409);
+      if (rows.has(draft.id)) return fail('Ce titre est déjà disponible en VR.',409);
+    }
     const meta={mimeType,size:draft.size,originalName:'film.mp4'};
     if (draft.action==='prepare') {
       if (draft.multipart && draft.size > 128 * 1024 ** 2) {
@@ -154,7 +185,7 @@ export async function POST(request: NextRequest) {
       await claimFileUploadIntent(draft.intent,actor,file,'cinema-upload');
     } catch (error) {
       // Honour single PUTs started on the previous version until their original grant expires.
-      if (automatic || !(error instanceof InvalidUploadIntent) || draft.uploadId || file.size>getMaxUploadSizeBytes()) throw error;
+      if (depthOriginal || automatic || !(error instanceof InvalidUploadIntent) || draft.uploadId || file.size>getMaxUploadSizeBytes()) throw error;
       await claimFileUploadIntent(draft.intent,actor,file);
     }
     if (draft.action==='abort') {
@@ -163,7 +194,9 @@ export async function POST(request: NextRequest) {
     }
     let pending=draft.uploadId;
     try {
-      if ((await published()).has(draft.id)) return fail('Ce titre est déjà disponible en VR.',409);
+      const rows = await published();
+      if (depthOriginal && !hasDepthOriginal(depthOriginal,rows,valid)) return fail('Film original indisponible.',409);
+      if (rows.has(draft.id)) return fail('Ce titre est déjà disponible en VR.',409);
       if (pending) {
         await completeCinemaUpload(file.storageKey,pending,draft.size);
         pending=undefined;

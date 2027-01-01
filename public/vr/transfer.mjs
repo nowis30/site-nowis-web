@@ -42,11 +42,11 @@ export function metadata(file) {
     function finish(seconds) {
       clearTimeout(timer)
       video.onloadedmetadata = video.onerror = null
-      const pixels=video.videoWidth*video.videoHeight
+      const width=video.videoWidth,height=video.videoHeight,pixels=width*height
       video.removeAttribute('src')
       video.load()
       URL.revokeObjectURL(url)
-      resolve({duration:seconds,pixels})
+      resolve({duration:seconds,pixels,width,height})
     }
     video.preload = 'metadata'
     video.onloadedmetadata = () => finish(video.videoWidth && video.videoHeight ? video.duration : NaN)

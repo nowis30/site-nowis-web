@@ -12,12 +12,24 @@ export const vr360Versions = {
 import {stereoVersions,stereoUrl,isStereoSource} from './stereoscopic.mjs'
 export {stereoVersions} from './stereoscopic.mjs'
 
+// A depth sidecar is metadata for its original, never a standalone title.
+export function reliefHref(id){
+  return '/vr?film=relief&clip='+encodeURIComponent(id)+'&v=30'
+}
+
 // Only server-confirmed MP4s and the original in-house films are playable.
-export function collection(catalog, ids, originals) {
+export function collection(catalog, ids, originals, depths={}) {
   const available = new Set(ids)
   const variants = new Set([...Object.values(vr360Versions),...Object.values(stereoVersions)])
+  const withDepth=item=>{
+    const {depth:ignored,...original}=item
+    const id='depth-'+original.id
+    return original.video&&depths?.[original.id]===id
+      ? {...original,depth:'/api/vr/cinema?id='+encodeURIComponent(id)+'&layout=depth'}
+      : original
+  }
   // Only offer media actually available in the NOWIS cinema.
-  const published = catalog.filter(v=>!variants.has(v.id) &&
+  const published = catalog.filter(v=>!v.id.startsWith('depth-')&&!variants.has(v.id) &&
     (available.has(v.id) || (vr360Versions[v.id] && available.has(vr360Versions[v.id])) ||
       (stereoVersions[v.id] && available.has(stereoVersions[v.id])))).map(v=>({
     ...v, immersive:true,
@@ -27,7 +39,7 @@ export function collection(catalog, ids, originals) {
     ...(stereoVersions[v.id] && available.has(stereoVersions[v.id])
       ? {stereo:stereoUrl(stereoVersions[v.id])} : {})
   }))
-  return [...published.filter(v=>v.id.startsWith("auto-")), ...published.filter(v=>!v.id.startsWith("auto-")), ...originals.map((v,i)=>({...v, id:'nowis-film-'+i,immersive:true}))]
+  return [...published.filter(v=>v.id.startsWith("auto-")), ...published.filter(v=>!v.id.startsWith("auto-")), ...originals.map((v,i)=>({...v, id:'nowis-film-'+i,immersive:true}))].map(withDepth)
 }
 
 // Both galleries use the same small still, keyed by clip rather than list order.
@@ -81,3 +93,4 @@ export function mountFilm(host,item,mode='2d') {
     host.replaceChildren()
   }
 }
+

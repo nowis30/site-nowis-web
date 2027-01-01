@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr-CA"><head>
+<meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>NOWIS · Cartes de relief VR</title>
+<link rel="stylesheet" href="/vr/club.css"><script type="module" src="/vr/depth-import.js?v=1"></script>
+<style>
+.wrap{max-width:980px;padding-bottom:45px}header{padding:18px 0}header .wrap{padding:0;min-height:0!important}header a,a{color:#93ffdf}
+h1{font-size:clamp(2.2rem,6vw,4rem);line-height:1.05;margin:28px 0 18px;letter-spacing:-.035em}
+p{max-width:76ch;color:#d6d7e7;line-height:1.5}fieldset{background:#1c1a32;border:1px solid #ffffff24;border-radius:16px;padding:18px;margin:24px 0}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}button{min-height:44px}#status{font-weight:bold}
+#progress{height:1.4rem;min-height:1.4rem;width:100%;accent-color:#75ffe0}
+.rows{display:grid;gap:6px;margin-top:12px}.item{background:#1c1a32;border:1px solid #ffffff16;border-radius:9px;padding:10px 12px;display:grid;grid-template-columns:1fr minmax(160px,2fr);gap:12px}
+.item strong{overflow-wrap:anywhere}.item span{color:#c8d1e4;font-size:.92rem;overflow-wrap:anywhere}.item[data-tone=success] span{color:#93ffcc}.item[data-tone=error] span{color:#ffc9a2}
+#notice{color:#ffc9a2} .muted{font-size:.92rem;color:#aeb3d2}
+@media(max-width:600px){.item{grid-template-columns:1fr;gap:4px}.actions>*{flex:1}.wrap{padding-bottom:30px}}
+</style></head><body>
+<header><div class="wrap row"><a href="/vr/import.html">← Import du cinéma</a><a href="/crm/login" target="_blank" rel="noopener">Connexion administrateur →</a></div></header>
+<main class="wrap">
+<h1>Publier les cartes de relief VR</h1>
+<p>Sélectionne uniquement le dossier de sortie des cartes calculées. Le navigateur lit les cartes MP4 et leurs reçus locaux, et vérifie chaque carte contre la vidéo originale déjà publiée.</p>
+<fieldset>
+<p><strong>Les vidéos originales restent inchangées.</strong> Seuls les fichiers <code>nowis-depth-…</code> admissibles du dossier choisi et de ses sous-dossiers <code>worker-1</code> et <code>worker-2</code> sont envoyés. Une carte dont la durée, la taille ou la signature de source diffère sera bloquée.</p>
+<div class="actions">
+<button class="primary" id="choose" disabled>Choisir le dossier de sortie et surveiller</button>
+<button class="outline" id="pause" disabled>Pause après le fichier en cours</button>
+<button class="outline" id="resume" disabled>Reprendre</button>
+<button class="outline" id="stop" disabled>Arrêter et oublier le dossier</button>
+</div>
+<p id="status" role="status">Vérification de la session administrateur…</p>
+<p id="notice" role="alert"></p>
+<progress id="progress" max="100" value="0" aria-label="Progression du fichier en cours"></progress>
+<p id="counts" aria-live="polite"></p>
+<p class="muted">Garde cet onglet ouvert. Les autorisations de ce dossier restent limitées à cette session du navigateur. Rien n'est enregistré pour un accès ultérieur. Fermer l’onglet arrête la surveillance.</p>
+</fieldset>
+<h2>État des titres</h2><div id="titles" class="rows"></div>
+</main></body></html>
