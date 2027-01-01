@@ -1,5 +1,5 @@
 import {metadata,transfer} from './transfer.mjs?v=8';
-import {checkReceipt,checkDecodedMetadata,verifyPublishedSource,validTarget,DepthCheckError} from './depth-import-checks.mjs?v=1';
+import {checkReceipt,checkDecodedMetadata,verifyPublishedSource,validTarget,DepthCheckError} from './depth-import-checks.mjs?v=2';
 const $=id=>document.getElementById(id);
 const API='/api/vr/cinema';
 const WORKERS=['worker-1','worker-2'];

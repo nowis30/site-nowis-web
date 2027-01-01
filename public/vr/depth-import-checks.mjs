@@ -3,6 +3,7 @@
 export const EDGE = 65536;
 export const MAX_DEPTH_BYTES = 64 * 1024 ** 2;
 const HARD_SOURCE_LIMIT = 4 * 1024 ** 3;
+const HISTORICAL_FULL_LIMIT = 16 * 1024 ** 2;
 const history = [83,84,118];
 const idPattern = /^(?:[\w-]{11}|nowis-film-[0-2]|auto-[a-f0-9]{64})$/;
 const integer = n=>Number.isSafeInteger(n)&&n>0;
@@ -80,9 +81,32 @@ async function getRange(url,start,end,expectedTotal,fetcher) {
 }
 export async function verifyPublishedSource(id,check,fetcher=fetch) {
   const url=originalUrl(id);
-  const first=await getRange(url,0,Math.min(EDGE,check.bytes)-1,check.bytes,fetcher);
-  const last=check.bytes>EDGE
-    ?await getRange(url,check.bytes-EDGE,check.bytes-1,check.bytes,fetcher):new Uint8Array(0);
+  let first,last;
+  // The three legacy static videos are small files served without reliable
+  // Range support. Download ONLY those explicit same-origin originals under
+  // a strict 16 MiB cap, verify the exact byte count, and hash their edges.
+  // All other originals retain the bounded Range verification.
+  if(/^nowis-film-[0-2]$/.test(id)&&integer(check.bytes)&&check.bytes<=HISTORICAL_FULL_LIMIT){
+    let response;
+    try{
+      response=await fetcher(url,{method:'GET',headers:{},cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(30000)});
+    }catch{throw new DepthCheckError('Connexion au film historique indisponible.',{retry:true})}
+    if(response.status!==200){
+      await response.body?.cancel().catch(()=>{});
+      throw new DepthCheckError('Lecture complète du film historique indisponible.',{retry:response.status>=500||response.status===429,status:response.status});
+    }
+    const declared=response.headers.get('Content-Length');
+    if(declared!==null&&Number(declared)!==check.bytes){
+      await response.body?.cancel().catch(()=>{});invalid('Taille du film historique différente du fichier utilisé au calcul.');
+    }
+    const complete=await readBounded(response,check.bytes);
+    first=complete.subarray(0,Math.min(EDGE,check.bytes));
+    last=check.bytes>EDGE?complete.subarray(check.bytes-EDGE):new Uint8Array(0);
+  }else{
+    first=await getRange(url,0,Math.min(EDGE,check.bytes)-1,check.bytes,fetcher);
+    last=check.bytes>EDGE
+      ?await getRange(url,check.bytes-EDGE,check.bytes-1,check.bytes,fetcher):new Uint8Array(0);
+  }
   const pair=new Uint8Array(first.length+last.length);
   pair.set(first);pair.set(last,first.length);
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pair)),n=>n.toString(16).padStart(2,'0')).join('');
