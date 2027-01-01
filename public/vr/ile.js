@@ -23,7 +23,7 @@ export async function play(k){
       try{
         const doc=frame.contentDocument
         const bridge=doc.createElement('script')
-        bridge.src='/vr/terre-salon.js?v=26'
+        bridge.src='/vr/terre-salon.js?v=27'
         bridge.onload=resolve;bridge.onerror=fail;doc.head.append(bridge)
       }catch{fail()}
     }
@@ -53,8 +53,14 @@ export async function play(k){
       material.uniformsNeedUpdate=true
     }
     scene.add(quad)
+    let size=''
     k.external=(t,f)=>{
-      island.draw(t,f);texture.needsUpdate=true
+      island.draw(t,f)
+      // L'île baisse sa netteté quand le casque peine. three.js réserve la texture
+      // une seule fois : sans la libérer, l'image plus petite se colle dans un coin.
+      const now=island.canvas.width+'x'+island.canvas.height
+      if(size&&size!==now)texture.dispose()
+      size=now;texture.needsUpdate=true
       host.renderer.render(scene,camera)
     }
   }

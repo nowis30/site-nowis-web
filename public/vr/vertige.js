@@ -1,8 +1,8 @@
 // Vertige : laveur de vitres au 88e étage. Un monde à part, réaliste, à l'échelle réelle.
 // Le corps ne ment jamais : le plancher est le vrai plancher, la tête et les mains sont celles du joueur.
 // On se déplace en se tirant avec les mains; rien ne tourne jamais à la place du joueur.
-import {ville,HAUT,ETAGE,FACE} from './vertige-ville.js?v=26'
-import {matieres,atelier} from './vertige-corps.js?v=26'
+import {ville,HAUT,ETAGE,FACE} from './vertige-ville.js?v=27'
+import {matieres,atelier} from './vertige-corps.js?v=27'
 import {mains as creerMains} from './mains.js'
 import {contexte,dire} from './sons.js'
 const borne=(n,a,b)=>Math.max(a,Math.min(b,n)),doux=u=>{u=borne(u,0,1);return u*u*(3-2*u)}
